@@ -935,7 +935,7 @@ static func ap_die_value(id: String) -> float:
 ## Autoplay: an Oath that names the focus face suits the build.
 static func ap_oath_value(id: String) -> float:
 	var o: Dictionary = OATHS[id]
-	var text := (o.get("short", "") + " " + o.get("desc", "")).to_lower()
+	var text: String = (str(o.get("short", "")) + " " + str(o.get("desc", ""))).to_lower()
 	var name: String = FACE_INFO.get(ap_focus(), {}).get("name", ap_focus())
 	var v := float(RARITY_ORDER.find(o.get("rarity", "common")))
 	if name.to_lower() in text or ap_focus() in text:
