@@ -1096,7 +1096,7 @@ static func night_step(night: int) -> float:
 ## Ramp for one wave: wave 1 opens partway back toward the night before and
 ## each wave climbs to the full night, so a night's jump is spread over its
 ## waves. Never above the night (a new leg's step down stays a step down).
-const WAVE_RAMP_FROM := 0.5
+const WAVE_RAMP_FROM := 0.3
 
 static func wave_step(night: int, wave: int) -> float:
 	var cur := night_step(night)
