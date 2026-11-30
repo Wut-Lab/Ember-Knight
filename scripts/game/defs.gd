@@ -46,6 +46,8 @@ const DICE := {
 	"forge": {"name": "Forge Die", "faces": ["bellows", "torch", "vent", "ashes", "torch", "bellows"]},
 	## Fire Support Die: no attackers at all, only patch buffs (opposite faces match).
 	"fire_support": {"name": "Fire Support Die", "faces": ["guide", "bellows", "brazier", "brazier", "bellows", "guide"]},
+	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
+	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
 	## Bog Die: Mire patches on the trails hold spirits for the Torches.
 	"bog": {"name": "Bog Die", "faces": ["mire", "torch+", "vent", "ashes", "torch+", "mire"]},
