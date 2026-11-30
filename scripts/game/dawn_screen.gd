@@ -299,12 +299,12 @@ func _auto_pick(kind: String) -> void:
 		if Run.flame < Run.max_flame * 0.3:
 			best = ids.size()   # the Skip card
 		elif kind == "die":
-			for i in ids.size():   # the best-looking die, with a little whim
-				if Defs.ap_die_value(ids[i]) + Run.rng.randf() > Defs.ap_die_value(ids[best]) + Run.rng.randf():
+			for i in ids.size():   # the die that feeds the build, with a little whim
+				if Defs.ap_die_value(ids[i]) + Run.rng.randf() * 0.5 > Defs.ap_die_value(ids[best]) + Run.rng.randf() * 0.5:
 					best = i
 		else:
-			for i in ids.size():
-				if Defs.RARITY_ORDER.find(Defs.OATHS[ids[i]].get("rarity", "common")) > Defs.RARITY_ORDER.find(Defs.OATHS[ids[best]].get("rarity", "common")):
+			for i in ids.size():   # the Oath that suits the build
+				if Defs.ap_oath_value(ids[i]) > Defs.ap_oath_value(ids[best]):
 					best = i
 		r["cards"][best].emit_signal("pressed")
 

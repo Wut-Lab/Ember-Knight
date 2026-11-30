@@ -902,18 +902,44 @@ const LEG_REWARD_DIE := "ember"
 
 
 ## Dice slots on a 0-based night: LOADOUT_SIZE, +1 per leg finished (3, 4, 5).
-## Autoplay: roughly how good a die looks to an average player: real faces
-## over blanks, upgraded faces more, and a little extra for faces the starter
-## die lacks (range, walls, support).
+## Autoplay (a focused player): the attack face the run owns most of, which
+## it builds around.
+static func ap_focus() -> String:
+	var n := {}
+	for id in Run.pool:
+		for f in DICE.get(id, {}).get("faces", []):
+			var b := base_face(f)
+			if b != "ashes" and not b in FIRE_FACES and not b in SUPPORT_FACES:
+				n[b] = n.get(b, 0) + 1
+	var best := "torch"
+	for k in n:
+		if n[k] > n.get(best, 0):
+			best = k
+	return best
+
+
+## Autoplay: how good a die is for a focused build: its focus faces count
+## most, other attack and fire faces a little, upgrades a bit more.
 static func ap_die_value(id: String) -> float:
+	var focus := ap_focus()
 	var v := 0.0
 	for f in DICE.get(id, {}).get("faces", []):
 		var b := base_face(f)
 		if b == "ashes":
 			continue
-		v += (0.7 if b in FIRE_FACES else 1.0) + 0.6 * (f.length() - b.length())
-		if not b in STARTER_DIE:
-			v += 0.3
+		var w := 1.5 if b == focus else (0.5 if b in FIRE_FACES else (0.2 if b in SUPPORT_FACES else 0.4))
+		v += w * (1.0 + 0.6 * (f.length() - b.length()))
+	return v
+
+
+## Autoplay: an Oath that names the focus face suits the build.
+static func ap_oath_value(id: String) -> float:
+	var o: Dictionary = OATHS[id]
+	var text := (o.get("short", "") + " " + o.get("desc", "")).to_lower()
+	var name: String = FACE_INFO.get(ap_focus(), {}).get("name", ap_focus())
+	var v := float(RARITY_ORDER.find(o.get("rarity", "common")))
+	if name.to_lower() in text or ap_focus() in text:
+		v += 3.0
 	return v
 
 
