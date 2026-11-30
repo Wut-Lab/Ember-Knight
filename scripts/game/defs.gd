@@ -252,6 +252,13 @@ const OATHS := {
 		"short": "Rerolls never land on Ashes.",
 		"desc": "Char's hands are steady now; nothing slips into the ashes.\n\nWhen you reroll, dice never land on an Ashes face. The first roll each wave is unchanged.",
 	},
+	"night_watch": {
+		"name": "Oath of the Night Watch",
+		"rarity": "uncommon",
+		"icon": "night_watch",
+		"short": "Char and defenses deal +15% damage in wave 3.",
+		"desc": "Char keeps the last watch of the night, when the dark presses closest.\n\nIn wave 3 of each night, Char and every defense deal +15% damage. Stacks with the Banked Fire.",
+	},
 	"ash_clouds": {
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
@@ -405,6 +412,7 @@ const HEALTHY_NIGHTS_MAX := 4.0  ## Oath of Healthy Nights: cap on the bonus hea
 const ASH_BUCKET_HEAL := 1.0     ## Oath of Ash Buckets: flame per unused Ashes
 const BANKED_PER_ASH := 0.06     ## Oath of the Banked Fire: + damage per unused Ashes
 const BANKED_CAP := 0.30
+const NIGHT_WATCH := 0.15   ## Oath of the Night Watch: + damage in wave 3
 const SIMPLICITY_DAWN := 3.0     ## Oath of Simplicity: + dawn heal per leg number
 const SIMPLICITY_RATE := 1.05    ## ... and Char's fire rate
 ## Ember Wall, levels 1..3: hp, and burn damage per second to spirits held at it.

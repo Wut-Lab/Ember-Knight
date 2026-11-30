@@ -393,6 +393,9 @@ func begin_wave() -> void:
 			if not d.placed and d.face == "ashes":
 				_ash_clouds += 1
 	_warm_ashes()
+	if Run.has_oath("night_watch") and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
+		banked += Defs.NIGHT_WATCH
+		_add_fx("text", Vector2(0, -155), Color("#c9d4ff"), 100.0, "Night Watch +%d%%" % roundi(Defs.NIGHT_WATCH * 100.0))
 	for d in _dice:
 		if not d.placed:
 			d.placed = true  # unused dice fade back into the bag

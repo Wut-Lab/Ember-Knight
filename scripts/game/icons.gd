@@ -35,6 +35,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_devotion(ci, c, s, col)
 		"hourglass":
 			_hourglass(ci, c, s, col)
+		"night_watch":
+			_night_watch(ci, c, s, col)
 		"ash_cloud":
 			_ash_cloud(ci, c, s, col)
 		"swamp":
@@ -431,6 +433,30 @@ static func _ash_cloud(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void
 	ci.draw_line(base + Vector2(-s * 0.2, s * 0.12), base + Vector2(s * 0.2, s * 0.11), col, w, true)
 	for f in [Vector2(-0.16, 0.3), Vector2(0.0, 0.36), Vector2(0.15, 0.29), Vector2(-0.07, 0.43), Vector2(0.09, 0.45)]:
 		ci.draw_circle(c + f * s, s * 0.032, col)
+
+
+## A crescent moon keeping watch over a small flame (Oath of the Night Watch).
+static func _night_watch(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	var m := c + Vector2(-s * 0.12, -s * 0.1)
+	var r := s * 0.3
+	var off := Vector2(r * 0.5, -r * 0.18)
+	var r2 := r * 0.82
+	var pts := PackedVector2Array()
+	for i in 21:   # outer rim, round the left side
+		var a := deg_to_rad(lerpf(-60.0, -300.0, i / 20.0))
+		pts.append(m + Vector2(cos(a), sin(a)) * r)
+	for i in 21:   # inner bite, back the other way
+		var a := deg_to_rad(lerpf(-250.0, -110.0, i / 20.0))
+		pts.append(m + off + Vector2(cos(a), sin(a)) * r2)
+	ci.draw_colored_polygon(pts, col)
+	var f := c + Vector2(s * 0.2, s * 0.32)
+	ci.draw_colored_polygon(_flame_pts(f + Vector2(-s * 0.08, s * 0.01), s * 0.07, s * 0.2), col)   # side tongues
+	ci.draw_colored_polygon(_flame_pts(f + Vector2(s * 0.08, s * 0.01), s * 0.07, s * 0.24), col)
+	ci.draw_colored_polygon(_flame_pts(f, s * 0.11, s * 0.36), col)
+	ci.draw_colored_polygon(_flame_pts(f + Vector2(0, s * 0.02), s * 0.05, s * 0.17), col.lightened(0.55))
+	ci.draw_line(f + Vector2(-s * 0.15, s * 0.04), f + Vector2(s * 0.15, s * 0.04), col, s * 0.04, true)   # log
+	ci.draw_circle(c + Vector2(s * 0.3, -s * 0.28), s * 0.025, col)   # a star
+	ci.draw_circle(c + Vector2(s * 0.12, -s * 0.38), s * 0.018, col)
 
 
 static func _hourglass(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
