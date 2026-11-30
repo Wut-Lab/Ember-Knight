@@ -1500,6 +1500,15 @@ func _autoplay_step(delta: float) -> void:
 			_tap_fork(i)
 			board.links[i]["cross"] = _fork_score(board.links[i]["path"]) > _fork_score(board.links[i]["from"])
 			return
+	if _rerolls > 0:   # reroll blanks, keeping the rest
+		var blanks := false
+		for d in _dice:
+			if not d.placed:
+				d.held = d.face != "ashes"
+				blanks = blanks or d.face == "ashes"
+		if blanks:
+			reroll()
+			return
 	for d in _dice:
 		if d.placed or d.face == "ashes":
 			continue
@@ -1518,29 +1527,42 @@ func _autoplay_step(delta: float) -> void:
 			d.placed = true   # nowhere left: let it go
 			return
 		var best := -1
-		for i in board.tiles.size():
+		var best_cover := -1.0
+		for i in board.tiles.size():   # upgrade the best-placed match
 			var t = board.tile_defense[i]
-			if t != null and t.kind == d.face and t.level < 3:
+			if t != null and t.kind == d.face and t.level < 3 and _tile_cover(i, d.face) > best_cover:
 				best = i
-				break
+				best_cover = _tile_cover(i, d.face)
 		if best == -1 and Defs.base_face(d.face) in Defs.SUPPORT_FACES:   # next to an existing defense
 			for i in board.tiles.size():
 				if board.tile_defense[i] == null and _has_neighbour(i):
 					best = i
 					break
-		if best == -1:
-			var order := range(board.tiles.size())   # tiles nearest the fire first
-			order.sort_custom(func(x, y): return board.tiles[x].length() < board.tiles[y].length())
-			for i in order:
-				if board.tile_defense[i] == null:
+		if best == -1:   # the empty tile that covers the most trail
+			for i in board.tiles.size():
+				if board.tile_defense[i] == null and _tile_cover(i, d.face) > best_cover:
 					best = i
-					break
+					best_cover = _tile_cover(i, d.face)
 		if best != -1:
 			_try_place(d, board.proj(board.tiles[best]))
 		else:
 			begin_wave()
 		return
 	begin_wave()   # only Ashes left
+
+
+## Autoplay: how much trail a defense of this face would reach from tile i
+## (trail near the fire counts a little more), with a nudge toward the fire.
+func _tile_cover(i: int, face: String) -> float:
+	var kind := Defs.base_face(face)
+	var r: float = Defs.DEFENSES[kind][0]["range"] if Defs.DEFENSES.has(kind) else 120.0
+	var at: Vector2 = board.tiles[i]
+	var score := 0.0
+	for pts in board.paths:
+		for p in pts:
+			if p.distance_to(at) < r:
+				score += 1.0 + 200.0 / (200.0 + p.length())
+	return score - at.length() * 0.002
 
 
 ## Autoplay: how much defense covers a route past the forks.
