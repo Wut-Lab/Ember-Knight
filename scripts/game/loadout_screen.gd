@@ -126,7 +126,11 @@ func _start_slots() -> Array:
 	var out := []
 	if Run.gates > Defs.GATES_FREE and _forks > Defs.GATES_FREE:   # kept the gate kit last night
 		out.append(GATE_KIT)
-	for id in Run.loadout:
+	var keep: Array = Run.loadout
+	if Run.autoplay:   # an average player fields their best-looking dice
+		keep = Run.pool.duplicate()
+		keep.sort_custom(func(a, b): return Defs.ap_die_value(a) > Defs.ap_die_value(b))
+	for id in keep:
 		if out.count(id) < Run.owned(id) and out.size() < Defs.dice_slots(Run.night):
 			out.append(id)
 	for id in Run.pool:

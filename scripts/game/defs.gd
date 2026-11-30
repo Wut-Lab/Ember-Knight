@@ -902,6 +902,21 @@ const LEG_REWARD_DIE := "ember"
 
 
 ## Dice slots on a 0-based night: LOADOUT_SIZE, +1 per leg finished (3, 4, 5).
+## Autoplay: roughly how good a die looks to an average player: real faces
+## over blanks, upgraded faces more, and a little extra for faces the starter
+## die lacks (range, walls, support).
+static func ap_die_value(id: String) -> float:
+	var v := 0.0
+	for f in DICE.get(id, {}).get("faces", []):
+		var b := base_face(f)
+		if b == "ashes":
+			continue
+		v += (0.7 if b in FIRE_FACES else 1.0) + 0.6 * (f.length() - b.length())
+		if not b in STARTER_DIE:
+			v += 0.3
+	return v
+
+
 static func dice_slots(night: int) -> int:
 	return LOADOUT_SIZE + leg_of(night)
 

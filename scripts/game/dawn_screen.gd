@@ -299,8 +299,8 @@ func _auto_pick(kind: String) -> void:
 		if Run.flame < Run.max_flame * 0.3:
 			best = ids.size()   # the Skip card
 		elif kind == "die":
-			for i in ids.size():
-				if Run.owned(ids[i]) > Run.owned(ids[best]):
+			for i in ids.size():   # the best-looking die, with a little whim
+				if Defs.ap_die_value(ids[i]) + Run.rng.randf() > Defs.ap_die_value(ids[best]) + Run.rng.randf():
 					best = i
 		else:
 			for i in ids.size():
