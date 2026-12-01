@@ -884,7 +884,7 @@ const LEGS := 3
 const NIGHTS_PER_LEG := 4
 ## Each new leg starts this far up the night ramp. It's less than a full leg
 ## (3 steps), so difficulty steps back a little when a leg begins.
-const LEG_RAMP := 1.75
+const LEG_RAMP := 1.5
 
 
 ## Which leg (0-based) a 0-based night is in, and its place in that leg.
@@ -1091,7 +1091,7 @@ static func roll_wave_mod(night: int, rng: RandomNumberGenerator) -> String:
 ## its own (0..3 inside a leg, bent by DIFF_K: 1 = straight line, below 1
 ## front-loads it) and starts LEG_RAMP higher than the last leg did, so each
 ## leg's 4th night is its peak and the next leg opens a step easier.
-## night is 0-based: legs run 0-3, 1.75-4.75, 3.5-6.5.
+## night is 0-based: legs run 0-3, 1.5-4.5, 3-6.
 ## Every per-night step below scales by this instead of the raw night number.
 const DIFF_K := 0.95
 
@@ -1124,8 +1124,8 @@ static func wave_step(night: int, wave: int) -> float:
 
 ## Build scaling, against snowballing: more spirits and spirit health per
 ## dice slot beyond the first 3 and per Oath sworn this run.
-const SLOT_COUNT_SCALE := 0.15   ## +15% spirits per extra dice slot
-const SLOT_HP_SCALE := 0.08      ## +8% spirit health per extra dice slot
+const SLOT_COUNT_SCALE := 0.10   ## +10% spirits per extra dice slot
+const SLOT_HP_SCALE := 0.05      ## +5% spirit health per extra dice slot
 const OATH_COUNT_SCALE := 0.02   ## +2% spirits per Oath sworn
 const OATH_HP_SCALE := 0.01      ## +1% spirit health per Oath sworn
 
