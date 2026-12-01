@@ -891,6 +891,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	if lane < 0:
 		lane = Run.rng.randi() % board.lane_count
 	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size(), wave)
+	if Defs.SPIRITS[kind].get("boss", false):
+		hp_scale = Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
 	if Run.shrine_curse:
 		hp_scale *= Defs.SHRINE_CURSE_HP
 	sp.setup(board, kind, lane, hp_scale * (Defs.HEARTY_HP if hearty else 1.0))

@@ -873,7 +873,9 @@ static func roll_bosses(rng: RandomNumberGenerator) -> Array:
 			pick = bag.pop_at(rng.randi() % (bag.size() - 1))
 		out.append(pick)
 	return out
-const BOSS_ESCORT := 0.5         ## the boss wave brings this share of a normal wave 3
+const BOSS_PEAK := 1.35          ## a boss wave holds this many times the health of the wave before it
+const BOSS_SHARE := 0.55         ## the boss's share of that health; the escort gets the rest
+const BOSS_HP_AVG := 200.0       ## average boss base hp: a boss above it is sturdier than the share, below it lighter
 const BOSS_DAWN_HEAL := 30.0     ## extra dawn heal after beating a leg's boss
 ## Light-based defenses: a Dark Wisp dims these (they fire slower near him).
 const LIGHT_DEFENSES := ["torch", "mortar"]
@@ -1203,8 +1205,9 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 	if night > 0 or wave > 0:   # some stops (the lake) breed more Mist Wisps
 		mist_chance += STOPS.get(stop, {}).get("mist_bonus", 0.0)
 	var boss := is_boss_wave(night, wave)
-	if boss:   # a lighter escort, and the boss a third of the way in
-		count = maxi(2, roundi(count * BOSS_ESCORT))
+	if boss:   # the escort fills what the boss leaves of the budget; the boss comes a third of the way in
+		count = maxi(2, roundi((1.0 - BOSS_SHARE) * boss_wave_health(night, oaths)
+			/ (SPIRITS["wisp"]["hp"] * pow(threat(night, wave), HP_SHARE) * build_hp_scale(night, oaths))))
 	var out := []
 	for i in count:
 		out.append("mist_wisp" if rng.randf() < mist_chance else "wisp")
@@ -1246,10 +1249,29 @@ static func has_forks(stop: String) -> bool:
 	return STOPS.get(stop, {}).get("forks", true)
 
 
-static func spirit_hp_scale(night: int, stop: String, oaths := 0, wave := 0) -> float:
-	var s := pow(threat(night, wave), HP_SHARE) * build_hp_scale(night, oaths)
+## Total health of a regular wave (plain Wisps, before stop effects).
+static func wave_health(night: int, wave: int, oaths := 0) -> float:
+	return BASE_SPIRITS * SPIRITS["wisp"]["hp"] * threat(night, wave) * build_scale(night, oaths) * build_hp_scale(night, oaths)
+
+
+## A boss wave's whole budget: BOSS_PEAK times the wave before it, so every leg's boss is the same step up.
+static func boss_wave_health(night: int, oaths := 0) -> float:
+	return BOSS_PEAK * wave_health(night, WAVES_PER_NIGHT - 2, oaths)
+
+
+## Health multiplier for a boss's base hp. Same for every boss, so each keeps
+## its own toughness relative to BOSS_HP_AVG.
+static func boss_hp_scale(night: int, stop: String, oaths := 0) -> float:
+	return BOSS_SHARE * boss_wave_health(night, oaths) / BOSS_HP_AVG * stop_hp(stop)
+
+
+static func stop_hp(stop: String) -> float:
 	if stop == "swamp":
-		s *= SWAMP_HP
-	elif stop == "chapel":
-		s *= CHAPEL_HP
-	return s
+		return SWAMP_HP
+	if stop == "chapel":
+		return CHAPEL_HP
+	return 1.0
+
+
+static func spirit_hp_scale(night: int, stop: String, oaths := 0, wave := 0) -> float:
+	return pow(threat(night, wave), HP_SHARE) * build_hp_scale(night, oaths) * stop_hp(stop)

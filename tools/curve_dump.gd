@@ -45,7 +45,7 @@ func _ready() -> void:
 			threat /= runs
 			var boss := ""
 			if Defs.is_boss_wave(n, w):
-				var bhp: float = Defs.SPIRITS["dark_wisp"]["hp"] * hp
+				var bhp: float = Defs.SPIRITS["dark_wisp"]["hp"] * Defs.boss_hp_scale(n, stop, o)
 				threat += bhp   # Carl stands in for the boss
 				boss = "  incl. boss (Carl %d hp)" % roundi(bhp)
 			var jump := "" if last <= 0.0 else "%+4d%%" % roundi((threat / last - 1.0) * 100.0)
