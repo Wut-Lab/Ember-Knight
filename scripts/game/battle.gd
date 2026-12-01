@@ -1503,12 +1503,14 @@ func _autoplay_step(delta: float) -> void:
 			_tap_fork(i)
 			board.links[i]["cross"] = _fork_score(board.links[i]["path"]) > _fork_score(board.links[i]["from"])
 			return
-	if _rerolls > 0:   # reroll blanks, keeping the rest
+	if _rerolls > 0:   # reroll blanks (and Kindle while the flame is healthy), keeping the rest
+		var flush := Run.flame >= Run.max_flame * 0.6
 		var blanks := false
 		for d in _dice:
 			if not d.placed:
-				d.held = d.face != "ashes"
-				blanks = blanks or d.face == "ashes"
+				var toss: bool = d.face == "ashes" or (flush and d.face == "kindle")
+				d.held = not toss
+				blanks = blanks or toss
 		if blanks:
 			reroll()
 			return
