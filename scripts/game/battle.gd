@@ -693,7 +693,7 @@ func _process(delta: float) -> void:
 		if _spawn_timer <= 0.0:
 			var e: Array = _spawn_queue.pop_front()
 			_spawn(e[0], e[1], e[2])
-			_spawn_timer = Defs.spawn_gap(Run.night, wave) * Run.rng.randf_range(0.8, 1.2)
+			_spawn_timer = Defs.spawn_gap(Run.night, wave, Run.oaths.size()) * Run.rng.randf_range(0.8, 1.2)
 			if e[1] >= 0:
 				_spawn_timer *= Defs.SWARM_GAP
 	# Bellringers' tolls hasten the other spirits around them.
@@ -890,7 +890,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	_entities.add_child(sp)
 	if lane < 0:
 		lane = Run.rng.randi() % board.lane_count
-	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
+	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size(), wave)
 	if Run.shrine_curse:
 		hp_scale *= Defs.SHRINE_CURSE_HP
 	sp.setup(board, kind, lane, hp_scale * (Defs.HEARTY_HP if hearty else 1.0))
