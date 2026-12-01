@@ -23,12 +23,12 @@ func _ready() -> void:
 	rng.seed = 1
 	var total_nights: int = Defs.NIGHTS
 	print("stop=%s  oaths=%s  runs=%d" % [stop, "one per night" if oaths < 0 else str(oaths), runs])
-	print("night wave  step  slots oaths  spirits  hp x   gap  charged  threat  jump   ")
+	print("night wave  level slots oaths  spirits  hp x   gap  charged  threat  jump   ")
 	var last := 0.0
 	for n in total_nights:
 		var o: int = n if oaths < 0 else oaths
-		var hp: float = Defs.spirit_hp_scale(n, stop, o)
 		for w in Defs.WAVES_PER_NIGHT:
+			var hp: float = Defs.spirit_hp_scale(n, stop, o, w)
 			var count := 0.0
 			var charged := 0.0
 			var threat := 0.0
@@ -49,8 +49,8 @@ func _ready() -> void:
 				threat += bhp   # Carl stands in for the boss
 				boss = "  incl. boss (Carl %d hp)" % roundi(bhp)
 			var jump := "" if last <= 0.0 else "%+4d%%" % roundi((threat / last - 1.0) * 100.0)
-			print("%5d %4d  %4.2f  %5d %5d  %7.1f  %4.2f  %4.2f  %7.1f  %6d  %5s  %s%s" % [n + 1, w + 1,
-				Defs.wave_step(n, w), Defs.dice_slots(n), o, count, hp, Defs.spawn_gap(n, w), charged,
+			print("%5d %4d  %5.1f  %5d %5d  %7.1f  %4.2f  %4.2f  %7.1f  %6d  %5s  %s%s" % [n + 1, w + 1,
+				Defs.level(n, w), Defs.dice_slots(n), o, count, hp, Defs.spawn_gap(n, w, o), charged,
 				roundi(threat), jump, "#".repeat(roundi(threat / 25.0)), boss])
 			last = threat
 	get_tree().quit()

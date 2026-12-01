@@ -888,9 +888,6 @@ const WAKE_MAX_JUMPS := 3       ## Oath of the Ember Wake: jumps per burn chain
 ## Is this the boss wave? Wave 3 of each leg's 4th night (0-based night/wave).
 static func is_boss_wave(night: int, wave: int) -> bool:
 	return night_in_leg(night) == NIGHTS_PER_LEG - 1 and wave == WAVES_PER_NIGHT - 1
-## Charged Wisps in a night's wave 3, indexed by the whole part of its
-## night_step (so each leg gets its own build-up). None on night 1.
-const CHARGED_PER_NIGHT := [0, 1, 1, 2, 2, 3, 3]
 
 ## Ember Drop: a banished spirit may leave a coal; tap it to heal.
 const EMBER_DROP_CHANCE := 0.12
@@ -901,9 +898,6 @@ const EMBER_LIFE := 4.0   ## seconds before it fades away
 const NIGHTS := 12  ## the Long Road: 3 legs of 4 nights
 const LEGS := 3
 const NIGHTS_PER_LEG := 4
-## Each new leg starts this far up the night ramp. It's less than a full leg
-## (3 steps), so difficulty steps back a little when a leg begins.
-const LEG_RAMP := 1.5
 
 
 ## Which leg (0-based) a 0-based night is in, and its place in that leg.
@@ -1147,39 +1141,37 @@ static func roll_wave_mod(night: int, rng: RandomNumberGenerator) -> String:
 	return WAVE_MODS.keys()[rng.randi() % WAVE_MODS.size()]
 
 
-## Night curve: how far up the difficulty ramp a night is. Each leg ramps on
-## its own (0..3 inside a leg, bent by DIFF_K: 1 = straight line, below 1
-## front-loads it) and starts LEG_RAMP higher than the last leg did, so each
-## leg's 4th night is its peak and the next leg opens a step easier.
-## night is 0-based: legs run 0-3, 1.5-4.5, 3-6.
-## Every per-night step below scales by this instead of the raw night number.
-const DIFF_K := 0.95
-
-static func night_step(night: int) -> float:
-	if night <= 0:
-		return 0.0
-	var last := float(NIGHTS_PER_LEG - 1)
-	var i := float(night_in_leg(night))
-	return leg_of(night) * LEG_RAMP + last * pow(minf(i / last, 1.0), DIFF_K)
-
-
-## Ramp for one wave: wave 1 opens partway back toward the night before and
-## each wave climbs to the full night, so a night's jump is spread over its
-## waves. Never above the night (a new leg's step down stays a step down).
-const WAVE_RAMP_FROM := 0.3
-## On a boss night, waves 1-2 climb only this much of their usual way up,
-## so they sit a little above the night before and the boss wave is the peak.
+## ---- Difficulty: one ramp, two formulas ----------------------------------
+## 1. level(night, wave): where a wave sits on the ramp. Every wave is one
+##    level up, each new leg steps back LEG_BACK levels, and a boss night's
+##    waves 1-2 climb only BOSS_NIGHT_CALM a level each (the boss is the peak).
+## 2. threat(night, wave) = (1 + THREAT_RAMP * level)^2, 1.0 on night 1 wave 1.
+##    It is split between health (threat^HP_SHARE) and spirit count (the rest),
+##    and Charged Wisps and the spawn gap follow from it. Nothing else ramps.
+const THREAT_RAMP := 0.058
+const LEG_BACK := 4.0
 const BOSS_NIGHT_CALM := 0.4
+const HP_SHARE := 0.35        ## share of threat growth that goes into spirit health
+const BASE_SPIRITS := 5.0     ## night 1 wave 1, before build scaling
+const CHARGED_EVERY := 1.6    ## wave 3 gets a Charged Wisp per this much threat
+const CHARGED_COST := 1.5     ## Wisps a Charged Wisp stands in for (its extra health)
 
-static func wave_step(night: int, wave: int) -> float:
-	var cur := night_step(night)
-	if night <= 0:
-		return cur
-	var prev := minf(night_step(night - 1), cur)
-	var t := WAVE_RAMP_FROM + (1.0 - WAVE_RAMP_FROM) * float(wave) / float(WAVES_PER_NIGHT - 1)
-	if is_boss_wave(night, WAVES_PER_NIGHT - 1) and wave < WAVES_PER_NIGHT - 1:
-		t *= BOSS_NIGHT_CALM   # the boss is the peak: the waves before it stay near last night
-	return lerpf(prev, cur, t)
+## night and wave are 0-based.
+static func level(night: int, wave: int) -> float:
+	if night_in_leg(night) == NIGHTS_PER_LEG - 1 and wave < WAVES_PER_NIGHT - 1:
+		return level(night - 1, WAVES_PER_NIGHT - 1) + BOSS_NIGHT_CALM * (wave + 1)
+	return float(night * WAVES_PER_NIGHT + wave) - LEG_BACK * leg_of(night)
+
+
+static func threat(night: int, wave: int) -> float:
+	return pow(1.0 + THREAT_RAMP * level(night, wave), 2.0)
+
+
+## Charged Wisps in a regular wave 3.
+static func charged_count(night: int, wave: int) -> int:
+	if wave != WAVES_PER_NIGHT - 1 or is_boss_wave(night, wave):
+		return 0
+	return floori(threat(night, wave) / CHARGED_EVERY)
 
 
 ## Build scaling, against snowballing: more spirits and spirit health per
@@ -1199,10 +1191,10 @@ static func build_hp_scale(night: int, oaths: int) -> float:
 
 ## Spawn list for one wave: Array of spirit kinds. night/wave are 0-based.
 static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberGenerator, boss_id := "dark_wisp", oaths := 0) -> Array:
-	var count := floori(5 + wave_step(night, wave) * 2 + wave * 1 + 0.000001)
-	count = maxi(1, roundi(count * build_scale(night, oaths)))
+	var charged := charged_count(night, wave)
+	var count := maxi(1, roundi(BASE_SPIRITS * pow(threat(night, wave), 1.0 - HP_SHARE) * build_scale(night, oaths) - CHARGED_COST * charged))
 	# Mist Wisps slip into night 1 from wave 2, thicker at misty stops (the lake).
-	var mist_chance := 0.15 + 0.05 * night_step(night)
+	var mist_chance := 0.15 + 0.05 * level(night, 0) / WAVES_PER_NIGHT
 	if night == 0:
 		mist_chance = [0.0, 0.1, 0.2][wave]
 	if night > 0 or wave > 0:   # some stops (the lake) breed more Mist Wisps
@@ -1228,33 +1220,31 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 		return out
 	# Charged Wisps take spots in the back half of wave 3, so they come late.
 	if wave == WAVES_PER_NIGHT - 1:
-		var n: int = CHARGED_PER_NIGHT[mini(floori(night_step(night) + 0.000001), CHARGED_PER_NIGHT.size() - 1)]
 		var free := range(count / 2, count)
-		for j in mini(n, free.size()):
+		for j in mini(charged, free.size()):
 			var at: int = free.pop_at(rng.randi() % free.size())
 			out[at] = "charged_wisp"
 	return out
 
 
-## Seconds between spawns (before the battle's ±20% jitter). It shrinks each
-## night AND each wave, so wave 1 is gentle and wave 3 tends to overrun Char.
-## Night 1: 1.15 / 0.95 / 0.75.
+## Seconds between spawns (before the battle's ±20% jitter): SPAWN_GAP for
+## BASE_SPIRITS spirits, shrinking as the wave grows (by SPAWN_GAP_EXP), so
+## bigger waves come faster. Night 1: about 1.15 / 1.05 / 0.97.
 const SPAWN_GAP := 1.15
-const SPAWN_GAP_PER_NIGHT := 0.06
-const SPAWN_GAP_PER_WAVE := 0.14
+const SPAWN_GAP_EXP := 0.5
 const SPAWN_GAP_MIN := 0.55
 
-static func spawn_gap(night: int, wave: int) -> float:
-	return maxf(SPAWN_GAP_MIN, SPAWN_GAP - SPAWN_GAP_PER_NIGHT * wave_step(night, wave) - SPAWN_GAP_PER_WAVE * wave)
-
+static func spawn_gap(night: int, wave: int, oaths := 0) -> float:
+	var count := BASE_SPIRITS * pow(threat(night, wave), 1.0 - HP_SHARE) * build_scale(night, oaths)
+	return maxf(SPAWN_GAP_MIN, SPAWN_GAP * pow(BASE_SPIRITS / count, SPAWN_GAP_EXP))
 
 ## Does this stop's map get forks (and so gates)? Set "forks": false on a stop to drop them.
 static func has_forks(stop: String) -> bool:
 	return STOPS.get(stop, {}).get("forks", true)
 
 
-static func spirit_hp_scale(night: int, stop: String, oaths := 0) -> float:
-	var s := (1.0 + 0.15 * night_step(night)) * build_hp_scale(night, oaths)
+static func spirit_hp_scale(night: int, stop: String, oaths := 0, wave := 0) -> float:
+	var s := pow(threat(night, wave), HP_SHARE) * build_hp_scale(night, oaths)
 	if stop == "swamp":
 		s *= SWAMP_HP
 	elif stop == "chapel":
