@@ -1142,14 +1142,17 @@ static func roll_wave_mod(night: int, rng: RandomNumberGenerator) -> String:
 
 
 ## ---- Difficulty: one ramp, two formulas ----------------------------------
-## 1. level(night, wave): where a wave sits on the ramp. Every wave is one
-##    level up, each new leg steps back LEG_BACK levels, and a boss night's
+## 1. level(night, wave): where a wave sits on the ramp. Each night is
+##    WAVES_PER_NIGHT levels up and each wave WAVE_STEP more, so a night
+##    opens a little below the last one's wave 3 (Char rebuilds the board
+##    each night); each new leg steps back LEG_BACK levels, and a boss night's
 ##    waves 1-2 climb only BOSS_NIGHT_CALM a level each (the boss is the peak).
 ## 2. threat(night, wave) = (1 + THREAT_RAMP * level)^2, 1.0 on night 1 wave 1.
 ##    It is split between health (threat^HP_SHARE) and spirit count (the rest),
 ##    and Charged Wisps and the spawn gap follow from it. Nothing else ramps.
-const THREAT_RAMP := 0.058
-const LEG_BACK := 4.0
+const THREAT_RAMP := 0.063
+const LEG_BACK := 6.0
+const WAVE_STEP := 2.0        ## levels per wave inside a night (above 1.5 = a dip at each night start)
 const BOSS_NIGHT_CALM := 0.4
 const HP_SHARE := 0.35        ## share of threat growth that goes into spirit health
 const BASE_SPIRITS := 5.0     ## night 1 wave 1, before build scaling
@@ -1160,7 +1163,7 @@ const CHARGED_COST := 1.5     ## Wisps a Charged Wisp stands in for (its extra h
 static func level(night: int, wave: int) -> float:
 	if night_in_leg(night) == NIGHTS_PER_LEG - 1 and wave < WAVES_PER_NIGHT - 1:
 		return level(night - 1, WAVES_PER_NIGHT - 1) + BOSS_NIGHT_CALM * (wave + 1)
-	return float(night * WAVES_PER_NIGHT + wave) - LEG_BACK * leg_of(night)
+	return float(night * WAVES_PER_NIGHT) + WAVE_STEP * wave - LEG_BACK * leg_of(night)
 
 
 static func threat(night: int, wave: int) -> float:
@@ -1229,9 +1232,9 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 
 ## Seconds between spawns (before the battle's ±20% jitter): SPAWN_GAP for
 ## BASE_SPIRITS spirits, shrinking as the wave grows (by SPAWN_GAP_EXP), so
-## bigger waves come faster. Night 1: about 1.15 / 1.05 / 0.97.
+## bigger waves come faster. Night 1: about 1.15 / 1.15 / 1.09.
 const SPAWN_GAP := 1.15
-const SPAWN_GAP_EXP := 0.5
+const SPAWN_GAP_EXP := 0.3
 const SPAWN_GAP_MIN := 0.55
 
 static func spawn_gap(night: int, wave: int, oaths := 0) -> float:
