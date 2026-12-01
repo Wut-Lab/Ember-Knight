@@ -1107,6 +1107,9 @@ static func night_step(night: int) -> float:
 ## each wave climbs to the full night, so a night's jump is spread over its
 ## waves. Never above the night (a new leg's step down stays a step down).
 const WAVE_RAMP_FROM := 0.3
+## On a boss night, waves 1-2 climb only this much of their usual way up,
+## so they sit a little above the night before and the boss wave is the peak.
+const BOSS_NIGHT_CALM := 0.4
 
 static func wave_step(night: int, wave: int) -> float:
 	var cur := night_step(night)
@@ -1114,6 +1117,8 @@ static func wave_step(night: int, wave: int) -> float:
 		return cur
 	var prev := minf(night_step(night - 1), cur)
 	var t := WAVE_RAMP_FROM + (1.0 - WAVE_RAMP_FROM) * float(wave) / float(WAVES_PER_NIGHT - 1)
+	if is_boss_wave(night, WAVES_PER_NIGHT - 1) and wave < WAVES_PER_NIGHT - 1:
+		t *= BOSS_NIGHT_CALM   # the boss is the peak: the waves before it stay near last night
 	return lerpf(prev, cur, t)
 
 
