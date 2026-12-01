@@ -534,6 +534,9 @@ func _show_lull() -> void:
 	cards[0].grab_focus.call_deferred()
 	if Run.autoplay:
 		var pick: Button = cards[Run.rng.randi() % cards.size()]
+		for i in offer.size():   # hone the focus face when offered
+			if offer[i]["id"] == "hone" and offer[i].get("kind", "") == Defs.ap_focus():
+				pick = cards[i]
 		get_tree().create_timer(1.0).timeout.connect(pick.emit_signal.bind("pressed"))
 
 
