@@ -21,6 +21,8 @@ static func make(title: String, desc: String, width := 260.0) -> Button:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", Style.display_font(600))
 	t.add_theme_font_size_override("font_size", 30)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long name takes a second line
+	t.custom_minimum_size = Vector2(width - 32, 0)
 	t.add_theme_color_override("font_color", Style.ACCENT)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(t)

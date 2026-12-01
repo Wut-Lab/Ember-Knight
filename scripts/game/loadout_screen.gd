@@ -20,6 +20,9 @@ var _slot_row: HBoxContainer
 var _filter: FaceFilter
 var _grid: GridContainer
 var _go: Button
+var _count: Label
+var _scroll: ScrollContainer
+var _extra := 0.0   ## added card height when any die name needs two lines
 
 
 const GATE_KIT := "_gates"   ## a slot traded for gates
@@ -38,9 +41,13 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.add_theme_constant_override("separation", 12)
+	root.add_theme_constant_override("separation", 8)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	var top := HBoxContainer.new()   # the heading, with the slot count beside it
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 18)
+	root.add_child(top)
 
 	var h := Label.new()
 	h.text = "Choose tonight's dice"
@@ -48,7 +55,12 @@ func _ready() -> void:
 	h.add_theme_font_override("font", Style.display_font())
 	h.add_theme_font_size_override("font_size", 48)
 	h.add_theme_color_override("font_color", Style.ACCENT)
-	root.add_child(h)
+	top.add_child(h)
+
+	_count = Label.new()   # how many slots are filled
+	_count.add_theme_font_size_override("font_size", 22)
+	_count.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(_count)
 
 	_slot_row = HBoxContainer.new()
 	_slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -81,7 +93,8 @@ func _ready() -> void:
 	bagrow.add_theme_constant_override("separation", 16)
 	margin.add_child(bagrow)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 282)
+	_scroll = scroll
+	scroll.follow_focus = true   # keyboard focus scrolls its card into view
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bagrow.add_child(scroll)
@@ -156,6 +169,12 @@ func _confirm() -> void:
 func _refresh() -> void:
 	for c in _slot_row.get_children() + _grid.get_children():
 		c.queue_free()
+	_extra = 0.0
+	for id in _bag_ids():
+		if _name_lines(Defs.DICE[id]["name"]).size() > 1:
+			_extra = NAME_LINE
+	# Exactly two rows of cards show; the rest scroll.
+	_scroll.custom_minimum_size.y = 2 * (112 + _extra) + 40
 	for i in _slots.size():
 		_slot_row.add_child(_slot_button(i))
 	if _filter.filters.is_empty() and Defs.has_forks(Run.current_stop()):
@@ -163,6 +182,9 @@ func _refresh() -> void:
 	for id in _bag_ids():
 		_grid.add_child(_bag_card(id))
 	_go.disabled = "" in _slots
+	var filled := _slots.count("")
+	_count.text = "%d / %d filled" % [_slots.size() - filled, _slots.size()]
+	_count.add_theme_color_override("font_color", Style.ACCENT if filled == 0 else Style.MUTE)
 	_go.text = "Begin Night" if not _go.disabled else "Fill every slot"
 
 
@@ -206,7 +228,7 @@ func _slot_button(i: int) -> Button:
 func _gate_card() -> Button:
 	var used := GATE_KIT in _slots
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 112)
+	b.custom_minimum_size = Vector2(200, 112 + _extra)
 	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func():
 		var empty := _slots.find("")
@@ -220,6 +242,8 @@ func _gate_card() -> Button:
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw_fn = func(ci: CanvasItem):
+		ci.draw_set_transform(Vector2(0, _extra * 0.5))
+		ci.draw_set_transform(Vector2(0, _extra * 0.5))
 		_draw_gate(ci, Vector2(44, 58), 1.0)
 		_text(ci, "Cobble Gates", Vector2(82, 30), 116, 17, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
 		ci.draw_multiline_string(Style.BODY_MEDIUM, Vector2(82, 50), "%d fork%s tonight. Trade a slot for +%d gate." % [_forks, "" if _forks == 1 else "s", Defs.GATES_PER_SLOT],
@@ -243,7 +267,7 @@ func _bag_card(id: String) -> Button:
 	var used := _slots.count(id)
 	var have := Run.owned(id)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 112)
+	b.custom_minimum_size = Vector2(200, 112 + _extra)
 	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func():
 		var empty := _slots.find("")
@@ -257,18 +281,24 @@ func _bag_card(id: String) -> Button:
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw_fn = func(ci: CanvasItem):
-		DieView.draw_die(ci, Vector2(44, 56), 54.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
+		var e := _extra
+		DieView.draw_die(ci, Vector2(44, 56 + e * 0.5), 54.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		_text(ci, Defs.DICE[id]["name"], Vector2(82, 30), 116, 17, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
-		# Face tally: one small icon per face kind with its count.
+		# A long name wraps to a second line; every card grows to match.
+		var lines := _name_lines(Defs.DICE[id]["name"])
+		var y0 := 30.0 + (e - (lines.size() - 1) * NAME_LINE) * 0.5
+		for k in lines.size():
+			_text(ci, lines[k], Vector2(82, y0 + k * NAME_LINE), 116, 17, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
+		ci.draw_set_transform(Vector2(0, e))
+		# Face tally: one small icon per face kind with its count, squeezed to fit.
+		var kinds := Defs.DIE_FACES.filter(func(f): return Defs.face_count(Defs.DICE[id]["faces"], f) > 0)
+		var step := minf(36.0, 112.0 / maxf(kinds.size(), 1))
 		var x := 84.0
-		for f in Defs.DIE_FACES:
+		for f in kinds:
 			var n: int = Defs.face_count(Defs.DICE[id]["faces"], f)
-			if n == 0:
-				continue
-			Icons.draw(ci, f, Vector2(x + 9, 54), 20.0, Color(Defs.FACE_INFO[f]["color"]))
-			_text(ci, "%d" % n, Vector2(x + 19, 61), 16, 16, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
-			x += 36.0
+			Icons.draw(ci, f, Vector2(x + 9, 54), 20.0 if step >= 34 else 17.0, Color(Defs.FACE_INFO[f]["color"]))
+			_text(ci, "%d" % n, Vector2(x + (19 if step >= 34 else 16), 61), 16, 16, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
+			x += step
 		_text(ci, "In use %d  ·  %d left" % [used, have - used], Vector2(82, 86), 116, 15,
 			Style.ACCENT if used > 0 else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 		# Copies owned against the cap: a die leaves the Dawn Offerings at MAX_DIE_COPIES.
@@ -277,6 +307,22 @@ func _bag_card(id: String) -> Button:
 			Vector2(82, 104), 116, 15, Style.MUTE.lerp(Style.ACCENT, 0.5) if capped else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 	b.add_child(art)
 	return b
+
+
+const NAME_LINE := 20.0
+
+
+## A die name split into lines that fit a bag card (at most two).
+static func _name_lines(s: String) -> Array:
+	var font := Style.BODY_MEDIUM
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= 116:
+		return [s]
+	var words := s.split(" ")
+	for i in range(words.size() - 1, 0, -1):
+		var a := " ".join(words.slice(0, i))
+		if font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= 116:
+			return [a, " ".join(words.slice(i))]
+	return [s]
 
 
 static func _text(ci: CanvasItem, s: String, at: Vector2, w: float, px: int, col: Color,

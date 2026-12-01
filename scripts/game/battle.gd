@@ -463,7 +463,7 @@ func _wave_cleared() -> void:
 	if ambush:
 		phase = Phase.DONE
 		char_unit.set_mood("happy")
-		_show_banner("The mist lifts  ·  +%d flame" % roundi(Defs.CAMP_HEAL))
+		_show_banner("The mist lifts  ·  +%d flame" % roundi(Defs.CAMP_HEAL) + _news())
 		AudioDirector.play_sfx("chime", -2.0)
 		get_tree().create_timer(2.0).timeout.connect(func(): night_over.emit(true))
 	elif wave >= Defs.WAVES_PER_NIGHT:
@@ -483,9 +483,18 @@ func _wave_cleared() -> void:
 		AudioDirector.play_sfx("chime", -2.0)
 		get_tree().create_timer(2.0).timeout.connect(func(): night_over.emit(true))
 	else:
-		_show_banner("Wave cleared")
+		_show_banner("Wave cleared" + _news())
 		var next := _show_lull if wave == Defs.WAVES_PER_NIGHT - 1 else _start_prep
 		get_tree().create_timer(1.1).timeout.connect(next)
+
+
+## "  ·  Something New!" once for unlocks earned (not hidden ones) since the
+## last badge; shown between waves so it never interrupts a fight.
+func _news() -> String:
+	if Profile.fresh.is_empty():
+		return ""
+	Profile.fresh.clear()
+	return "  ·  Something New!"
 
 
 # ------------------------------------------------------------ the lull before wave 3
