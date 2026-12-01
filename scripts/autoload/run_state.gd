@@ -196,7 +196,7 @@ func face_mod(face: String, stat: String) -> float:
 ## The boss of the leg this 0-based night is in.
 func boss_for(n: int) -> String:
 	var leg := Defs.leg_of(n)
-	return bosses[leg] if leg < bosses.size() else Defs.BOSSES[0]
+	return bosses[leg] if leg < bosses.size() else Defs.BOSS_POOLS[0][0]
 
 
 func perk(id: String) -> int:

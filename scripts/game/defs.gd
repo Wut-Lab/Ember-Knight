@@ -854,24 +854,29 @@ const SPIRITS := {
 }
 
 # ------------------------------------------------------------ bosses
-## The boss pool: each leg's boss on wave 3 of its last night is drawn from
-## here at the start of a run (Run.bosses), never repeating until all are used.
-const BOSSES := ["dark_wisp", "lantern_thief", "helio", "phantom"]
+## Boss pools, one per leg: each leg's boss on wave 3 of its last night is
+## drawn from its own pool at the start of a run (Run.bosses). Each pool will
+## hold three; leg 3 holds the final bosses.
+const BOSS_POOLS := [
+	["dark_wisp", "helio"],          # leg 1: the basics
+	["phantom", "lantern_thief"],    # leg 2
+	[],                              # leg 3: the final bosses (none yet)
+]
 
 
-## One boss per leg, shuffled; once the pool runs out it reshuffles, never
-## putting the same boss on two legs in a row.
+## One boss per leg from that leg's pool. A pool with nothing in it yet (leg 3
+## until its finals exist) borrows a boss from the earlier pools that this run
+## hasn't met.
 static func roll_bosses(rng: RandomNumberGenerator) -> Array:
 	var out := []
-	var bag := []
-	while out.size() < LEGS:
-		if bag.is_empty():
-			bag = BOSSES.duplicate()
-		var pick: String = bag.pop_at(rng.randi() % bag.size())
-		if not out.is_empty() and pick == out[-1] and not bag.is_empty():
-			bag.append(pick)
-			pick = bag.pop_at(rng.randi() % (bag.size() - 1))
-		out.append(pick)
+	for leg in LEGS:
+		var pool: Array = BOSS_POOLS[leg].duplicate() if leg < BOSS_POOLS.size() else []
+		if pool.is_empty():
+			for p in BOSS_POOLS:
+				for id in p:
+					if id not in out:
+						pool.append(id)
+		out.append(pool[rng.randi() % pool.size()])
 	return out
 const BOSS_PEAK := 1.35          ## a boss wave holds this many times the health of the wave before it
 const BOSS_SHARE := 0.55         ## the boss's share of that health; the escort gets the rest
