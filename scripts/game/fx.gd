@@ -29,6 +29,8 @@ func setup(bd, k: String, at_world: Vector2, col: Color, r := 100.0, txt := "") 
 			_make_bits(12, 90.0)
 		"text":
 			life = 1.1
+		"bubble":
+			life = 2.6
 
 
 func _make_bits(n: int, spd: float) -> void:
@@ -60,6 +62,28 @@ func _draw() -> void:
 			for b in _bits:
 				var p: Vector2 = b[0] * f * v + Vector2(0, -26.0 * v - (20.0 * f * v if kind == "poof" else 0.0))
 				draw_circle(p, b[1] * v * (1.0 - f), Color(color, 1.0 - f))
+		"bubble":   # a speech bubble over Char's head
+			var font := ThemeDB.fallback_font
+			var fs := 18
+			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var a := minf(1.0, minf(_age * 6.0, (life - _age) * 3.0))
+			var pop := 1.0 + 0.15 * maxf(0.0, 1.0 - _age * 8.0)
+			var c := Vector2(0, -150.0 * v)
+			var box := Rect2(c - Vector2(tw * 0.5 + 12, 18) * pop, Vector2(tw + 24, 36) * pop)
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(color, 0.95 * a)
+			sb.set_corner_radius_all(14)
+			sb.border_color = Color(0.1, 0.08, 0.1, a)
+			sb.set_border_width_all(2)
+			sb.anti_aliasing = true
+			draw_style_box(sb, box)
+			var by := box.end.y - 2.0
+			var t0 := Vector2(c.x - 10, by)
+			var t1 := Vector2(c.x + 8, by)
+			var tip := Vector2(c.x - 8, by + 16)
+			draw_colored_polygon(PackedVector2Array([t0, t1, tip]), Color(color, 0.95 * a))   # tail toward Char
+			draw_polyline(PackedVector2Array([t0 + Vector2(0, 1), tip, t1 + Vector2(0, 1)]), Color(0.1, 0.08, 0.1, a), 2.0, true)
+			draw_string(font, Vector2(c.x - tw * 0.5, c.y + 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.12, 0.1, 0.12, a))
 		"text":
 			var font := ThemeDB.fallback_font
 			var y := -60.0 * v - 30.0 * f * v

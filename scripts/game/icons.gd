@@ -35,6 +35,10 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_devotion(ci, c, s, col)
 		"hourglass":
 			_hourglass(ci, c, s, col)
+		"mend":
+			_mend(ci, c, s, col)
+		"gambler":
+			_gambler(ci, c, s, col)
 		"night_watch":
 			_night_watch(ci, c, s, col)
 		"ash_cloud":
@@ -457,6 +461,33 @@ static func _night_watch(ci: CanvasItem, c: Vector2, s: float, col: Color) -> vo
 	ci.draw_line(f + Vector2(-s * 0.15, s * 0.04), f + Vector2(s * 0.15, s * 0.04), col, s * 0.04, true)   # log
 	ci.draw_circle(c + Vector2(s * 0.3, -s * 0.28), s * 0.025, col)   # a star
 	ci.draw_circle(c + Vector2(s * 0.12, -s * 0.38), s * 0.018, col)
+
+
+## Ember Mend: a flame with a small healing cross set into it.
+static func _mend(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	_flame(ci, c, s, col)
+	var p := c + Vector2(s * 0.02, s * 0.12)
+	var w := s * 0.07
+	var l := s * 0.15
+	var dark := col.darkened(0.55)
+	ci.draw_rect(Rect2(p - Vector2(w * 0.5, l), Vector2(w, l * 2.0)), dark)
+	ci.draw_rect(Rect2(p - Vector2(l, w * 0.5), Vector2(l * 2.0, w)), dark)
+
+
+## Oath of the Gambler: two tumbling dice.
+static func _gambler(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	for k in 2:
+		var o := c + (Vector2(-s * 0.15, s * 0.08) if k == 0 else Vector2(s * 0.17, -s * 0.12))
+		var rot := -0.35 if k == 0 else 0.4
+		var h := s * (0.19 if k == 0 else 0.16)
+		var pts := PackedVector2Array()
+		for i in 4:
+			pts.append(o + Vector2(h, 0).rotated(rot + PI * 0.25 + PI * 0.5 * i) * 1.414)
+		ci.draw_colored_polygon(pts, col)
+		var dark := col.darkened(0.6)
+		var pips := [Vector2(-0.5, -0.5), Vector2(0, 0), Vector2(0.5, 0.5)] if k == 0 else [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]
+		for q in pips:
+			ci.draw_circle(o + (q * h * 1.1).rotated(rot), h * 0.17, dark)
 
 
 static func _hourglass(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:

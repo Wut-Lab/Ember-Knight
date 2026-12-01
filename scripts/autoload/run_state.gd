@@ -159,6 +159,8 @@ func cook_heal() -> float:
 ## Every heal goes through here. Normally capped at max flame; with the Oath
 ## of the Heart of the Mine, half of what spills over raises max flame (up to
 ## MINE_MAX_BONUS over the run). Returns the flame actually gained.
+var _heal_carry := 0.0   ## healed flame not yet counted toward the "flame_healed" stat
+
 func heal(amount: float) -> float:
 	if amount <= 0.0:
 		return 0.0
@@ -169,6 +171,10 @@ func heal(amount: float) -> float:
 		mine_bonus += grow
 		max_flame += grow
 	flame = minf(max_flame, flame + amount)
+	_heal_carry += flame - before   # toward the Mender's Die unlock
+	if _heal_carry >= 1.0:
+		Profile.add_stat("flame_healed", int(_heal_carry))
+		_heal_carry -= int(_heal_carry)
 	return flame - before
 
 

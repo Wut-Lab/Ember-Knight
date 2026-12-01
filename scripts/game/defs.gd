@@ -5,9 +5,9 @@ extends RefCounted
 # ------------------------------------------------------------ dice
 ## Every face that exists. "kindle" (star) goes on the fire to power up Char.
 ## Every other face must be a key in DEFENSES.
-const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "ward", "reliquary", "ashes"]
+const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "ashes"]
 ## Fire faces go on the fire instead of a tile.
-const FIRE_FACES := ["kindle", "pine", "ward", "reliquary"]
+const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary"]
 ## A die is a D6: a list of 6 faces. Opposite sides are i and 5 - i.
 ## The player starts every run with STARTING_DICE copies of the starter die.
 const STARTER_DIE := ["torch", "vent", "kindle", "kindle", "vent", "torch"]
@@ -46,6 +46,8 @@ const DICE := {
 	"forge": {"name": "Forge Die", "faces": ["bellows", "torch", "vent", "ashes", "torch", "bellows"]},
 	## Fire Support Die: no attackers at all, only patch buffs (opposite faces match).
 	"fire_support": {"name": "Fire Support Die", "faces": ["guide", "bellows", "brazier", "brazier", "bellows", "guide"]},
+	## Mender's Die (unlocked by healing 200 flame): Ember Mends heal big but leave Char as he is.
+	"mender": {"name": "Mender's Die", "faces": ["mend", "pine", "mend", "kindle", "torch", "ashes"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -172,6 +174,13 @@ const OATHS := {
 		"short": "Ember Walls have 25% more HP.",
 		"desc": "Char lays the stones deep and tight.\n\nEmber Walls have 25% more HP (50 / 94 / 150).",
 	},
+	"gambler": {
+		"rarity": "unique",
+		"name": "Oath of the Gambler",
+		"icon": "gambler",
+		"short": "Unlimited rerolls; each extra one adds a spirit.",
+		"desc": "Char pushes every ember into the pot.\n\nRerolls are unlimited. Every reroll after the first in a wave adds one more Wisp to that wave, and Kindles that came from a reroll heal 50% less.",
+	},
 	"sixth_face": {
 		"rarity": "unique",
 		"name": "Oath of the Sixth Face",
@@ -268,9 +277,9 @@ const OATHS := {
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds"]
+const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_DICE := ["crazy"]
+const LOCKED_DICE := ["crazy", "mender"]
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
 
@@ -288,6 +297,10 @@ const UNLOCKS := {
 		"hint": "Survive night 2."},
 	"ash_clouds": {"type": "oath", "ref": "ash_clouds", "stat": "ashes_rolled", "goal": 50,
 		"hint": "Roll 50 Ashes."},
+	"mender": {"type": "die", "ref": "mender", "stat": "flame_healed", "goal": 200,
+		"hint": "Heal 200 flame across all runs."},
+	"gambler": {"type": "oath", "ref": "gambler", "stat": "big_reroll_waves", "goal": 1,
+		"hint": "Reroll 3 or more times in one wave."},
 	"swamp": {"type": "route", "ref": "swamp", "stat": "routes_chosen", "goal": 10,
 		"hint": "Choose 10 routes. Appears from night 5.", "hidden": true},
 	"chapel": {"type": "route", "ref": "chapel", "stat": "night_11_won", "goal": 1,
@@ -687,6 +700,8 @@ const FACE_INFO := {
 		"desc": "A stand of chapel candles. Each spirit banished in their glow mends the fire a little (1 / 1.5 / 2 flame). Doesn't stack."},
 	"reliquary": {"name": "Reliquary", "color": Color("#e8c66a"),
 		"desc": "Place on the fire: a blessed box that soaks up the first 8 / 12 / 16 damage the fire takes this wave."},
+	"mend": {"name": "Ember Mend", "color": Color("#ff7a5c"),
+		"desc": "Place on the fire: heals 10 flame. Char's level doesn't change."},
 	"ward": {"name": "Ash Ward", "color": Color("#b9a8d8"),
 		"desc": "Place on the fire. When the fire falls to half flame this wave, it pulses: every spirit 50% slower for 3s (+1.5s per extra Ward)."},
 	"ashes": {"name": "Ashes", "color": Color("#8a8078"),
@@ -772,6 +787,10 @@ const CHAR_STATS := [
 	{"range": 215.0, "damage": 12.0, "rate": 1.55},
 ]
 const KINDLE_HEAL := 8.0
+const MEND_HEAL := 10.0          ## Ember Mend: a plain heal on the fire
+const GAMBLER_KINDLE := 0.5      ## Oath of the Gambler: rerolled Kindles heal this much
+const GAMBLER_BORED := 10        ## Oath of the Gambler: Char gets bored every N rerolls in a row
+const GAMBLER_BORED_LINES := ["*yawn*", "Any day now...", "Just pick one.", "I could be napping.", "Still rolling?"]
 
 # ------------------------------------------------------------ spirits
 ## The base spirit. Most normal spirits will be built off the Wisp's numbers.

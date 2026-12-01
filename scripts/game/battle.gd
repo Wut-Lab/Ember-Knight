@@ -74,6 +74,8 @@ var _spawn_queue: Array = []
 var _spawn_timer := 0.0
 var _dice: Array = []
 var _rerolls := 0
+var _wave_rerolls := 0   ## rerolls made this wave (Gambler unlock, Oath of the Gambler)
+var _reroll_streak := 0  ## rerolls in a row with no die placed (Gambler: Char gets bored)
 var _fire_heals := 0   ## Kindle/Pine heals on the fire this wave (Defs.FIRE_HEAL_FALLOFF)
 var _sixth_used := false    ## Oath of the Sixth Face: used this wave
 var _choose_btn: Button
@@ -271,6 +273,8 @@ func _start_prep() -> void:
 	if wave == 0 and Run.ferry_blessed and not ambush and char_unit.kindle == 0:
 		char_unit.kindle_up()   # the Ferryman's blessing
 	_fire_heals = 0
+	_wave_rerolls = 0
+	_reroll_streak = 0
 	_sixth_used = false
 	_lull_rerolls = 0
 	_hella_left = Defs.HOUND_SCARES if Run.has_rider("hound") else 0
@@ -351,6 +355,7 @@ func _roll(first := false) -> void:
 			if not sides.is_empty():
 				side = sides[Run.rng.randi() % sides.size()]
 		d.roll(side, 0.45 + 0.12 * d.index)
+		d.rerolled = not first
 		any = true
 		if d.faces[side] == "ashes":
 			Profile.add_stat("ashes_rolled")
@@ -361,12 +366,29 @@ func _roll(first := false) -> void:
 	if any:
 		AudioDirector.play_sfx("dice_roll", -3.0)
 	if not first:
-		_rerolls -= 1
+		if not _gambling():
+			_rerolls -= 1
+		_wave_rerolls += 1
+		if _wave_rerolls == 3:
+			Profile.add_stat("big_reroll_waves")
+		_reroll_streak += 1
+		if _gambling() and _reroll_streak % Defs.GAMBLER_BORED == 0:
+			char_bubble(Defs.GAMBLER_BORED_LINES[(_reroll_streak / Defs.GAMBLER_BORED - 1) % Defs.GAMBLER_BORED_LINES.size()])
 	_update_hud()
 
 
+## Oath of the Gambler: rerolls are unlimited (unless the dice are soaked through).
+func _gambling() -> bool:
+	return Run.has_oath("gambler") and not (Run.ferry_soaked and not ambush and wave == 0)
+
+
+## A speech bubble over Char's head.
+func char_bubble(line: String) -> void:
+	_add_fx("bubble", char_unit.world, Color("#f3e9dc"), 100.0, line)
+
+
 func reroll() -> void:
-	if phase != Phase.PREP or _rerolls <= 0 or _any_rolling():
+	if phase != Phase.PREP or (_rerolls <= 0 and not _gambling()) or _any_rolling():
 		return
 	var can := false
 	for d in _dice:
@@ -400,6 +422,10 @@ func begin_wave() -> void:
 		if not d.placed:
 			d.placed = true  # unused dice fade back into the bag
 	_spawn_queue = _planned if not _planned.is_empty() else _plan_spawns(false)
+	if Run.has_oath("gambler") and not ambush and _wave_rerolls > 1:   # the house always collects
+		for i in _wave_rerolls - 1:
+			_spawn_queue.insert(Run.rng.randi() % maxi(1, _spawn_queue.size()), ["wisp", -1, false])
+		_add_fx("text", Vector2(0, -170), Color("#e8c66a"), 100.0, "+%d Wisps" % (_wave_rerolls - 1))
 	_planned = []
 	_carl_lanes = []
 	_carl_view.visible = false
@@ -1367,6 +1393,9 @@ func _try_place(d, local: Vector2) -> bool:
 		pine_logs += 1
 		_fire_heal(Run.pine_heal() * (1.0 + Defs.PINE_PLUS_HEAL * (d.levels - 1)))
 		_add_fx("ring", Vector2.ZERO, Color("#c98a4a"), 130.0)
+	elif target == -2 and d.face == "mend":
+		_fire_heal(Defs.MEND_HEAL)
+		_add_fx("ring", Vector2.ZERO, Color("#ff7a5c"), 130.0)
 	elif target == -2 and d.face == "reliquary":
 		shield += Defs.RELIQUARY[mini(d.levels, 3) - 1]
 		board.shield = shield
@@ -1376,7 +1405,7 @@ func _try_place(d, local: Vector2) -> bool:
 		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 130.0)
 	elif target == -2:
 		char_unit.kindle_up()
-		_fire_heal(Run.kindle_heal())
+		_fire_heal(Run.kindle_heal() * (Defs.GAMBLER_KINDLE if d.rerolled and Run.has_oath("gambler") else 1.0))
 		_add_fx("ring", Vector2.ZERO, Color("#fff0b0"), 130.0)
 	elif target == -3:
 		_build_wall(d.levels)
@@ -1386,6 +1415,7 @@ func _try_place(d, local: Vector2) -> bool:
 		_build_defense(d.face, target, d.levels)
 	d.placed = true
 	d.held = false
+	_reroll_streak = 0
 	if _selected == d:
 		_select(null)
 	AudioDirector.play_sfx("place", -3.0)
@@ -1503,7 +1533,7 @@ func _autoplay_step(delta: float) -> void:
 			_tap_fork(i)
 			board.links[i]["cross"] = _fork_score(board.links[i]["path"]) > _fork_score(board.links[i]["from"])
 			return
-	if _rerolls > 0:   # reroll blanks, keeping the rest
+	if (_rerolls > 0 and not _gambling()) or (_gambling() and _wave_rerolls < 3):   # reroll blanks, keeping the rest
 		var blanks := false
 		for d in _dice:
 			if not d.placed:
@@ -1834,8 +1864,8 @@ func _update_hud() -> void:
 	if Run.ferry_blessed and not ambush:
 		_wave_label.text += "  ·  Ferryman's Blessing"
 	var prep := phase == Phase.PREP
-	_roll_btn.text = "Roll (%d)" % _rerolls
-	_roll_btn.disabled = not prep or _rerolls <= 0
+	_roll_btn.text = "Roll (∞)" if _gambling() else "Roll (%d)" % _rerolls
+	_roll_btn.disabled = not prep or (_rerolls <= 0 and not _gambling())
 	_fight_btn.disabled = not prep
 	_roll_btn.visible = prep
 	_parts_view.visible = prep and Run.has_rider("tinker")

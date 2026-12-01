@@ -23,6 +23,7 @@ var levels := 1        ## levels the rolled face places (2 for "+", 3 for "++")
 var held := false
 var selected := false
 var placed := false
+var rerolled := false   ## this face came from a reroll (Oath of the Gambler)
 var index := 0
 
 var _rolling := 0.0

@@ -13,7 +13,7 @@ const Style := preload("res://scripts/ui/ui_style.gd")
 const Icons := preload("res://scripts/game/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
 
-const FILTERS := [["torch", "Torch"], ["vent", "Steam Vent"], ["mortar", "Mortar"], ["guide", "Guide Light"], ["bellows", "Bellows"], ["brazier", "Ember Brazier"], ["kindle", "Kindle"], ["pine", "Pine Log"], ["wall", "Ember Wall"], ["mire", "Mire"], ["lure", "Wisp Lantern"], ["votive", "Votive Candles"], ["ward", "Ash Ward"], ["reliquary", "Reliquary"]]
+const FILTERS := [["torch", "Torch"], ["vent", "Steam Vent"], ["mortar", "Mortar"], ["guide", "Guide Light"], ["bellows", "Bellows"], ["brazier", "Ember Brazier"], ["kindle", "Kindle"], ["pine", "Pine Log"], ["mend", "Ember Mend"], ["wall", "Ember Wall"], ["mire", "Mire"], ["lure", "Wisp Lantern"], ["votive", "Votive Candles"], ["ward", "Ash Ward"], ["reliquary", "Reliquary"]]
 const PANEL_W := 440.0
 
 var filters: Array = []    ## face ids ticked
