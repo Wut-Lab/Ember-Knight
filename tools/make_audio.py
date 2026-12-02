@@ -586,6 +586,57 @@ def sfx_helio_arrive():
     return np.tanh(1.2 * out)
 
 
+def sfx_sierra_arrive():
+    """Sierra, the Sun-catcher appears: a bright, playful rising arpeggio of glassy
+    chimes, each note shimmering, over a soft airy sparkle."""
+    dur = 2.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for i, f in enumerate([523.3, 659.3, 784.0, 1046.5, 1318.5, 1568.0]):
+        k = int(i * 0.16 * SR)
+        tt = t[:n - k]
+        e = np.exp(-tt / 0.6) * np.minimum(1, tt / 0.004)
+        note = (np.sin(2 * np.pi * f * tt) + 0.4 * np.sin(2 * np.pi * f * 2.76 * tt) * np.exp(-tt / 0.15)
+                + 0.25 * np.sin(2 * np.pi * f * 1.003 * tt))
+        out[k:] += note * e / (1 + 0.15 * i)
+    sparkle = fft_filter(rng.standard_normal(n), lo=5000, hi=12000) * (rng.random(n) < 0.02)
+    out = out / np.abs(out).max() + 0.25 * sparkle * np.clip((dur - t) / dur, 0, 1)
+    return np.tanh(1.1 * out) * np.clip((dur - t) / 0.4, 0, 1)
+
+
+def sfx_sierra_hover():
+    """Sierra hovers by the fire: a 3 s chime that climbs faster and higher,
+    a warning that the dive is coming."""
+    dur = 3.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    tick = 0.0
+    i = 0
+    while tick < dur - 0.1:
+        f = 660 * 2 ** (i / 4)
+        k = int(tick * SR)
+        tt = t[:n - k]
+        out[k:] += np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.18) * np.minimum(1, tt / 0.003) * (0.5 + 0.5 * tick / dur)
+        tick += 0.42 * (1 - 0.75 * tick / dur)
+        i += 1
+    shimmer = np.sin(2 * np.pi * (900 + 500 * t / dur) * t) * (t / dur) ** 2 * 0.3
+    return np.tanh(out + shimmer)
+
+
+def sfx_sierra_dive():
+    """Sierra dives on the fire: a quick falling whistle into a soft bright burst."""
+    dur = 0.7
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 2400 * np.exp(-t * 3.5) + 300
+    whistle = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.5)
+    whoosh = fft_filter(rng.standard_normal(n), lo=800, hi=5000) * np.sin(np.pi * t / dur)
+    whoosh /= np.abs(whoosh).max()
+    return np.tanh(0.8 * whistle + 0.5 * whoosh)
+
+
 def sfx_phantom_arrive():
     """Frederick, the Phantom appears: a wavering ghostly wail sliding down over a
     cold breathy fog, a hollow choir-like hum and a soft low thud."""
@@ -772,6 +823,7 @@ def write_sfx(only=None):
                      ("chime", sfx_chime), ("wave", sfx_wave), ("button", sfx_button),
                      ("charge_hum", sfx_charge_hum), ("zap", sfx_zap), ("wind", sfx_wind),
                      ("dark_arrive", sfx_dark_arrive), ("thief_arrive", sfx_thief_arrive), ("helio_arrive", sfx_helio_arrive), ("phantom_arrive", sfx_phantom_arrive), ("phantom_bolt", sfx_phantom_bolt), ("phantom_summon", sfx_phantom_summon),
+                     ("sierra_arrive", sfx_sierra_arrive), ("sierra_hover", sfx_sierra_hover), ("sierra_dive", sfx_sierra_dive),
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll)]:
         if only and name not in only:

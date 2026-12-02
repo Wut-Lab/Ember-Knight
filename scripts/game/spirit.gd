@@ -74,6 +74,15 @@ var fog_boost := 1.0
 var _bolt_t := 0.0
 var _summon_t := 0.0
 var _bolt := 0.0           ## time left on the visible phantom bolt
+var hover_at := 0.0        ## >0 (Sierra): hovers this far from the fire, then dives
+var hover_time := 0.0
+var dive_mult := 1.0
+var go_time: Array = []
+var stop_time: Array = []
+var _moving := true
+var _fit_t := 0.0          ## time left on the current go or stop
+var _hover := -1.0         ## time left hovering; -1 = not there yet
+var diving := false
 var boost := 1.0           ## speed multiplier set by the battle (Frederick's fog)
 
 var board
@@ -118,6 +127,13 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	burn_range = d.get("burn_range", 0.0)
 	burn_dps = d.get("burn_dps", 0.0)
 	revive_chance = d.get("revive_chance", 0.0)
+	hover_at = d.get("hover_at", 0.0)
+	hover_time = d.get("hover_time", 0.0)
+	dive_mult = d.get("dive_mult", 1.0)
+	go_time = d.get("go_time", [])
+	stop_time = d.get("stop_time", [])
+	if not go_time.is_empty():
+		_fit_t = Run.rng.randf_range(go_time[0], go_time[1])
 	ring_every = d.get("ring_every", 0.0)
 	_ring_t = ring_every * randf_range(0.4, 0.8)
 	_toll = 9.0
@@ -249,6 +265,11 @@ func _process(delta: float) -> void:
 			return
 	var d0 := dist
 	var burst := 1.0
+	if hover_at > 0.0:
+		burst = _sierra_tick(delta)
+		if burst <= 0.0:
+			queue_redraw()
+			return
 	if dash_every > 0.0:
 		_dash_t += delta
 		if _dash_t >= dash_every:
@@ -305,6 +326,35 @@ func _haunt_tick(delta: float) -> void:
 	hit(max_hp * decay * delta, false)
 
 
+## Sierra's fits and starts, hover and dive. Returns her speed multiplier (0 = still).
+func _sierra_tick(delta: float) -> float:
+	if diving:
+		_trail.push_front(position)
+		if _trail.size() > 6:
+			_trail.pop_back()
+		return dive_mult
+	if world.length() <= hover_at:
+		if _hover < 0.0:
+			_hover = hover_time
+			AudioDirector.play_sfx("sierra_hover", -3.0)
+		_hover -= delta
+		if _hover <= 0.0:
+			diving = true
+			AudioDirector.play_sfx("sierra_dive", -2.0)
+			return dive_mult
+		return 0.0
+	_fit_t -= delta
+	if _fit_t <= 0.0:
+		_moving = not _moving
+		var r: Array = go_time if _moving else stop_time
+		_fit_t = Run.rng.randf_range(r[0], r[1])
+	return 1.0 if _moving else 0.0
+
+
+func hovering() -> bool:
+	return _hover >= 0.0 and not diving
+
+
 ## Helio's moods: flares, angry shakes, summoning stops.
 func _helio_tick(delta: float) -> void:
 	for f in _flares:
@@ -334,6 +384,9 @@ func _draw() -> void:
 		_draw_smoulder()
 	if burn_range > 0.0:
 		_draw_helio()
+		return
+	if hover_at > 0.0:
+		_draw_sierra()
 		return
 	if halt_at > 0.0 or kind == "phantom_wisp":
 		_draw_phantom()
@@ -650,6 +703,61 @@ func _draw_helio() -> void:
 		draw_line(Vector2(side * s * 0.75, -s * 0.5) + look, Vector2(side * s * 0.06, -s * 0.12) + look, ink, maxf(3.0, s * 0.15))
 	# A scowling mouth.
 	draw_polyline(PackedVector2Array([Vector2(-s * 0.3, s * 0.52), Vector2(0, s * 0.4), Vector2(s * 0.3, s * 0.52)]), ink, maxf(2.0, s * 0.08), true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Sierra, the Sun-catcher: a Wisp whose body slowly cycles through the rainbow,
+## inside a pulsing rainbow glow, with cheerful closed-crescent eyes and no mouth.
+## Hovering by the fire, her glow swells and pulses faster; diving, she leaves
+## rainbow afterimages.
+func _draw_sierra() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var hov := hovering()
+	var charge := 0.0 if not hov else 1.0 - _hover / hover_time
+	var hue := fmod(_t * 0.12, 1.0)
+	var bob: float = sin(_t * 3.0) * 3.0 * board.view_scale
+	var shake := Vector2.ZERO
+	if hov:
+		shake = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s * 0.05 * charge
+	# Rainbow afterimages behind a dive.
+	for i in _trail.size():
+		var a := (1.0 - float(i) / _trail.size()) * 0.4 * alpha
+		draw_circle(_trail[i] - position + Vector2(0, -s * 1.7), s * (0.9 - i * 0.08), Color.from_hsv(fmod(hue + i * 0.12, 1.0), 0.6, 1.0, a))
+	_oval(Vector2(0, 2), s * 0.75, s * 0.22, Color(0, 0, 0, 0.3 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob) + shake, 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	# Pulsing rainbow glow: a corona of soft glows in every hue, turning slowly,
+	# breathing in and out (faster and wider while she hovers).
+	var rate := 2.5 + 9.0 * charge
+	var k := 1.0 + sin(_t * rate) * (0.12 + 0.1 * charge)
+	for i in 6:
+		var a := _t * 0.5 + i * TAU / 6.0
+		var gr: float = s * (1.9 + 0.9 * charge) * k
+		var at := Vector2(cos(a), sin(a)) * s * 0.75 * k
+		draw_texture_rect(_glow_tex(), Rect2(at.x - gr, at.y - gr, gr * 2.0, gr * 2.0), false,
+			Color.from_hsv(fmod(i / 6.0 + _t * 0.05, 1.0), 0.9, 1.0, (0.45 + 0.3 * charge) * alpha))
+	# A rainbow halo hugging her rim.
+	var segs := 36
+	for j in segs:
+		draw_arc(Vector2.ZERO, s * 1.16 * k, j * TAU / segs + _t * 0.5, (j + 1.15) * TAU / segs + _t * 0.5, 3,
+			Color.from_hsv(fmod(float(j) / segs + _t * 0.05, 1.0), 0.85, 1.0, (0.5 + 0.35 * charge) * alpha), maxf(2.0, s * 0.14), true)
+	# Body: a rainbow sphere, bands of colour drifting round her.
+	var col := Color.from_hsv(hue, 0.7, 1.0)
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.8)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.97 * alpha))
+	for i in 5:
+		var a := _t * 0.9 + i * TAU / 5.0
+		draw_circle(Vector2(cos(a), sin(a)) * s * 0.45, s * 0.48, Color.from_hsv(fmod(hue + 0.2 * (i + 1), 1.0), 0.8, 1.0, 0.55 * alpha))
+	draw_circle(Vector2(-s * 0.08, -s * 0.1), s * 0.7, Color(1, 1, 1, (0.25 + 0.3 * charge) * alpha))
+	draw_circle(Vector2(-s * 0.42, -s * 0.48), s * 0.18, Color(1, 1, 1, 0.75 * alpha))
+	# Cheerful eyes: happy upturned crescents, with a tiny sparkle by each.
+	var look: Vector2 = (-world).normalized() * s * 0.06
+	var ink := Color(0.22, 0.1, 0.25, alpha)
+	for side in [-1.0, 1.0]:
+		var c := Vector2(side * s * 0.34, s * 0.02) + look
+		draw_arc(c, s * 0.22, PI * 1.1, PI * 1.9, 14, ink, maxf(3.0, s * 0.12), true)
+		draw_circle(c + Vector2(side * s * 0.26, -s * 0.24), s * 0.05, Color(1, 1, 1, 0.9 * alpha))
 	draw_set_transform(Vector2.ZERO)
 
 

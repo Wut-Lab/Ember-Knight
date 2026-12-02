@@ -836,6 +836,15 @@ const SPIRITS := {
 		"size": 2.8, "color": Color("#ffd23a"), "summon_at": [0.25, 0.5, 0.72], "summon_pause": 1.4,
 		"burn_range": 110.0, "burn_dps": 4.0,
 		"blurb": "calls up Midnight Sun Rays, then sears the fire from close by", "arrive_sfx": "helio_arrive"},
+	## Boss: Sierra, the Sun-catcher. A rainbow Wisp with a pulsing rainbow glow,
+	## cheerful eyes and no mouth. She moves in fits: go_time s at full speed, then
+	## stop_time s still, at random. At hover_at from the fire she hovers for
+	## hover_time s (glow brightening, a rising chime), then dives at dive_mult ×
+	## speed and hits the fire for `damage`. Banish her during the hover: no dive.
+	"sierra": {"name": "Sierra, the Sun-catcher", "boss": true, "hp": 200.0, "speed": 46.0, "damage": 45.0,
+		"size": 2.6, "color": Color("#ff8fd0"), "bar_color": Color("#ff9be0"),
+		"go_time": [0.6, 1.6], "stop_time": [0.4, 1.2], "hover_at": 120.0, "hover_time": 3.0, "dive_mult": 4.0,
+		"blurb": "flits down her trail in fits and starts, then hovers by the fire and dives on it", "arrive_sfx": "sierra_arrive"},
 	## Helio's minion: a small, quick, furious yellow Wisp. Light hits only.
 	"sun_ray": {"hp": 8.0, "speed": 88.0, "damage": 3.0, "size": 0.65, "color": Color("#ffe14d")},
 	## Boss: Frederick, the Phantom. A hazy pale-blue ghost about a Charged Wisp's size,
@@ -858,7 +867,7 @@ const SPIRITS := {
 ## drawn from its own pool at the start of a run (Run.bosses). Each pool will
 ## hold three; leg 3 holds the final bosses.
 const BOSS_POOLS := [
-	["dark_wisp", "helio"],          # leg 1: the basics
+	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
 	["phantom", "lantern_thief"],    # leg 2
 	[],                              # leg 3: the final bosses (none yet)
 ]
