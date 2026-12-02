@@ -72,6 +72,8 @@ var _carl_trail: Control      # the glowing lane, under spirits and Char
 var _royal_road: Control      # the Ember King's carpet and dais
 var _king_lane := -1          ## the Ember King's trail this wave (-1: no king)
 var _star_road: Control       # Horace's bronze stars: where he leaps
+var altars: Array = []        ## Robert's Red Altars standing on the board (Spirit nodes, kept out of `spirits`)
+var _altar_plan: Array = []   ## Robert's altars this night: [{pos, hp, max}], hp carried from wave 2 to 3
 var _horace_lane := -1        ## Horace's starting trail this wave (-1: no Horace)
 var _horace_leaps: Array = [] ## Horace's leaps: [[from the fire, to trail, landing along it], ...]
 var _props: Array = []   ## the stagecoach and horse Char is guarding
@@ -344,6 +346,7 @@ func _start_prep() -> void:
 		_king_lane = Run.rng.randi() % board.lane_count
 	_royal_road.queue_redraw()
 	_plan_horace()
+	_plan_altars()
 	_plan_carl()
 	_maybe_brief.call_deferred()
 	_update_hud()
@@ -357,6 +360,8 @@ func _start_prep() -> void:
 		_show_banner("Wave %d of %d" % [wave + 1, Defs.WAVES_PER_NIGHT])
 	if Run.night == 0 and wave == 0:
 		_hint.text = "Tap a die to hold it, then tap a glowing tile.  Or drag it there.  Star and Pine Log dice go on the fire."
+	elif not altars.is_empty() and not boss_wave:
+		_hint.text = "Red Altars have risen!  Break them now and tonight's boss comes in weaker.  Defenses fire on them only when no spirit is in reach."
 	elif mod != "":
 		_hint.text = "%s: %s  Place your dice, then Fight!" % [Defs.WAVE_MODS[mod]["name"], Defs.WAVE_MODS[mod]["desc"]]
 	elif boss_wave:
@@ -490,6 +495,7 @@ func _wave_cleared() -> void:
 				desc.append("wall%d(%d hp)" % [w.level, roundi(w.hp)])
 		print("  night %d wave %d cleared  flame=%d  char_kindle=%d  defenses=%s" % [Run.night + 1, wave + 1, roundi(Run.flame), char_unit.kindle, desc])
 	fighting = false
+	_store_altars()
 	pine_logs = 0
 	wards = 0
 	shield = 0.0
@@ -695,6 +701,9 @@ func _process(delta: float) -> void:
 		for e in _embers:
 			if r.grow(12).has_point(_world.position + e.position):
 				under = true
+		for a in altars:   # Robert's altars, the bar's height above their base
+			if r.grow(12).has_point(_world.position + a.position - Vector2(0, 40)):
+				under = true
 		_boss_bar.dim(under)
 	board.gates_left = _gates_left if phase == Phase.PREP else 0
 	if Run.autoplay and phase == Phase.FIGHT:
@@ -746,6 +755,19 @@ func _process(delta: float) -> void:
 			_spawn_timer = Defs.spawn_gap(Run.night, wave, Run.oaths.size()) * Run.rng.randf_range(0.8, 1.2)
 			if e[1] >= 0:
 				_spawn_timer *= Defs.SWARM_GAP
+	# Robert's altars ward him: Exalted while any stand, a Fallen God once none do.
+	if not _altar_plan.is_empty():
+		var up := 0
+		for a in _altar_plan:
+			if a["hp"] > 0.0:
+				up += 1
+		for sp in spirits:
+			if sp.kind == "robert":
+				var d: Dictionary = Defs.SPIRITS["robert"]
+				if up == 0 and sp.altars_up != 0:
+					sp._fall_fx = 0.0
+				sp.altars_up = up
+				sp.dmg_mult = d["fallen"] if up == 0 else 1.0 - d["exalt"] * up / float(d["altars"])
 	# Last Stand: the last night's boss, brought low, roars and the others surge.
 	if final_wave:
 		for b in spirits:
@@ -946,6 +968,89 @@ func _draw_royal_road(ci: CanvasItem) -> void:
 	var ch := 9.0 * vs * K * 2.0
 	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-cw, ch * 0.4), top + Vector2(-cw, -ch * 0.4), top + Vector2(-cw * 0.5, 0),
 		top + Vector2(0, -ch * 0.6), top + Vector2(cw * 0.5, 0), top + Vector2(cw, -ch * 0.4), top + Vector2(cw, ch * 0.4)]), Color(1.0, 0.8, 0.3, 0.7 + 0.3 * g))
+
+
+## Robert's night: from wave 2 on, his Red Altars stand beside the trails. Their
+## spots are chosen once (each within reach of a tile, on different trails where
+## possible) and their damage carries over to his wave.
+func _altar_night() -> bool:
+	return not ambush and Run.boss_for(Run.night) == "robert" and Defs.is_boss_wave(Run.night, Defs.WAVES_PER_NIGHT - 1)
+
+
+func _plan_altars() -> void:
+	if not _altar_night() or wave < 1:
+		return
+	var d: Dictionary = Defs.SPIRITS["robert"]
+	if _altar_plan.is_empty():
+		var full: float = Defs.SPIRITS["robert"]["hp"] * Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size()) \
+			* (Defs.SHRINE_CURSE_HP if Run.shrine_curse else 1.0) * d["altar_share"]
+		for i in int(d["altars"]):
+			var lane: int = (i * maxi(1, board.lane_count / int(d["altars"])) + i / maxi(1, board.lane_count)) % board.lane_count
+			var L: float = board.path_lengths[lane]
+			var best := [INF, Vector2.ZERO]
+			var dd := 0.0
+			while dd < L:
+				var from_fire := L - dd
+				if from_fire >= 230.0 + 60.0 * (i / board.lane_count) and from_fire <= 380.0:
+					var p: Vector2 = board.path_point(lane, dd)
+					var near := INF
+					var tile := Vector2.ZERO
+					for tw in board.tiles:
+						if tw.distance_to(p) < near:
+							near = tw.distance_to(p)
+							tile = tw
+					var crowd := 0.0
+					for a in _altar_plan:
+						if a["pos"].distance_to(p) < 140.0:
+							crowd = 1000.0
+					var score := absf(near - 150.0) + crowd
+					if score < best[0]:
+						best = [score, p + (tile - p).normalized() * 34.0]
+				dd += 10.0
+			_altar_plan.append({"pos": best[1], "hp": full, "max": full})
+		AudioDirector.play_sfx("bell_toll", -4.0, 0.0)   # they rise
+	if not altars.is_empty():
+		return
+	for a in _altar_plan:
+		if a["hp"] <= 0.0:
+			continue
+		var sp := Spirit.new()
+		_entities.add_child(sp)
+		sp.setup_portrait(board, "red_altar")
+		sp.portrait = false
+		sp.altar = true
+		sp.boss = false
+		sp.max_hp = a["max"]
+		sp.hp = a["hp"]
+		sp.world = a["pos"]
+		sp.position = board.proj(sp.world)
+		sp._fade_in = 0.0
+		sp.set_meta("plan", a)
+		sp.banished.connect(_on_altar_broken)
+		altars.append(sp)
+
+
+## After a wave: the altars' damage is kept for the next wave.
+func _store_altars() -> void:
+	for a in altars:
+		if is_instance_valid(a):
+			a.get_meta("plan")["hp"] = 0.0 if a.dead else a.hp
+			a.queue_free()
+	altars.clear()
+
+
+func _on_altar_broken(a) -> void:
+	a.get_meta("plan")["hp"] = 0.0
+	altars.erase(a)
+	_add_fx("ring", a.world, Color("#ff4a3a"), 120.0)
+	AudioDirector.play_sfx("altar_break", -2.0, 0.05)
+	var up := 0
+	for p in _altar_plan:
+		if p["hp"] > 0.0:
+			up += 1
+	_add_fx("text", a.world + Vector2(0, -60), Color("#ffb0a0"), 100.0, "Altar broken" if up > 0 else "The god can bleed!")
+	if up == 0:
+		AudioDirector.play_sfx("crown_break", 0.0, 0.0)
 
 
 ## Horace's road, set in prep: a start trail and 1-2 leaps, each at a share of
@@ -1319,6 +1424,16 @@ func pick_target(from: Vector2, rng: float):
 		if sp.world.distance_to(from) <= rng and sp.progress() > best_p:
 			best_p = sp.progress()
 			best = sp
+	return best if best != null else _altar_in(from, 0.0, rng)
+
+
+## Robert's altars are shot only when no spirit is in reach: the nearest in range.
+func _altar_in(from: Vector2, lo: float, hi: float):
+	var best = null
+	for a in altars:
+		if not a.dead and a.world.distance_to(from) >= lo and a.world.distance_to(from) <= hi \
+				and (best == null or a.world.distance_to(from) < best.world.distance_to(from)):
+			best = a
 	return best
 
 
@@ -1333,7 +1448,7 @@ func pick_rear_target(from: Vector2, lo: float, hi: float):
 		if d >= lo and d <= hi and sp.progress() < best_p:
 			best_p = sp.progress()
 			best = sp
-	return best
+	return best if best != null else _altar_in(from, lo, hi)
 
 
 func spirits_in_range(at: Vector2, rng: float) -> Array:
@@ -1341,6 +1456,9 @@ func spirits_in_range(at: Vector2, rng: float) -> Array:
 	for sp in spirits:
 		if not sp.dead and sp.down_t <= 0.0 and sp.world.distance_to(at) <= rng:
 			out.append(sp)
+	for a in altars:   # splash and steam reach the altars too
+		if not a.dead and a.world.distance_to(at) <= rng:
+			out.append(a)
 	return out
 
 

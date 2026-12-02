@@ -786,6 +786,47 @@ def sfx_final_roar():
     return out / np.abs(out).max() * np.clip((dur - t) / 0.3, 0, 1)
 
 
+def sfx_robert_arrive():
+    """Robert, the Red God arrives: a low choir chord swelling up out of a deep
+    drone, a struck temple gong, and a bright high shimmer like a halo."""
+    dur = 3.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    c = choir([50, 53, 57], 2.2)[:n]
+    out = np.zeros(n)
+    out[:len(c)] += 1.6 * c * np.clip(t[:len(c)] / 1.2, 0, 1)
+    out += 0.25 * np.sin(2 * np.pi * 36.7 * t) * np.clip(t / 0.8, 0, 1) * np.clip((dur - t) / 1.0, 0, 1)
+    k0 = int(0.9 * SR)
+    tt = t[:n - k0]
+    gong = sum(np.sin(2 * np.pi * f * tt) * np.exp(-tt / dc) / i for i, (f, dc) in enumerate([(73.4, 1.6), (110.6, 1.2), (164.0, 0.9), (247.0, 0.6), (391.0, 0.4)], 1))
+    out[k0:] += 0.7 * gong * np.clip(tt / 0.005, 0, 1)
+    sh = fft_filter(rng.standard_normal(n), lo=6000, hi=11000) * np.clip((t - 0.8) / 0.6, 0, 1) * np.exp(-np.clip(t - 1.4, 0, None) / 0.8)
+    out += 0.12 * sh / np.abs(sh).max()
+    return np.tanh(out / np.abs(out).max() * 1.2) * np.clip((dur - t) / 0.4, 0, 1)
+
+
+def sfx_altar_break():
+    """A Red Altar breaks: a heavy stone crack, rubble tumbling, and a low bell
+    dropping in pitch."""
+    dur = 1.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    crack = fft_filter(rng.standard_normal(n), lo=300, hi=5000) * np.exp(-t / 0.05)
+    rub = np.zeros(n)
+    for i in range(14):
+        k0 = int((0.05 + i * 0.05 + rng.uniform(0, 0.04)) * SR)
+        m = min(n - k0, int(0.08 * SR))
+        if m <= 0:
+            continue
+        g = fft_filter(rng.standard_normal(m), lo=200, hi=2500) * np.exp(-np.arange(m) / SR / 0.02)
+        rub[k0:k0 + m] += g * (1 - i / 16)
+    f = 196 * np.exp(-t / 2.0)
+    bell = (np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.3 * np.sin(2 * np.pi * np.cumsum(f * 2.76) / SR)) * np.exp(-t / 0.6)
+    thud = np.sin(2 * np.pi * np.cumsum(60 + 50 * np.exp(-t / 0.03)) / SR) * np.exp(-t / 0.2)
+    out = crack / np.abs(crack).max() + 0.5 * rub / (np.abs(rub).max() + 1e-9) + 0.45 * bell + 0.8 * thud
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.2, 0, 1)
+
+
 def sfx_coronation():
     """His Coronation begins: a choir-like chord swelling up and rising for four
     seconds, with a bright shimmer on top."""
@@ -1036,7 +1077,7 @@ def write_sfx(only=None):
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
-                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar)]:
+                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break)]:
         if only and name not in only:
             continue
         mono = fn()
