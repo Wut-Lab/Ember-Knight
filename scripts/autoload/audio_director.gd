@@ -10,6 +10,7 @@ const MUSIC := preload("res://assets/audio/campfire_lullaby.ogg")
 const TENSION := preload("res://assets/audio/campfire_tension.ogg")
 ## Boss waves: a faster, heavier take on TENSION (its own 25s loop).
 const BOSS_MUSIC := preload("res://assets/audio/boss_theme.ogg")
+const FINAL_MUSIC := preload("res://assets/audio/final_theme.ogg")   ## the last night's boss
 const BOSS_DB := -9.0   ## the boss loop is mixed hotter than the others
 const FIRE := preload("res://assets/audio/fire_crackle.ogg")
 const CRICKETS := preload("res://assets/audio/crickets.ogg")
@@ -33,6 +34,8 @@ var _music: AudioStreamPlayer
 var _tension: AudioStreamPlayer
 var _tense := false
 var _boss: AudioStreamPlayer
+var _final: AudioStreamPlayer
+var _boss_player: AudioStreamPlayer   ## whichever boss loop is playing
 var _boss_on := false
 var _fire: AudioStreamPlayer
 var _fire_layer: AudioStreamPlayer  ## same loop, other offset: thickens swells
@@ -48,7 +51,7 @@ var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_next := 0
 
 const SFX_NAMES := ["dice_roll", "place", "bolt", "flare", "pop", "hurt", "tap", "chime", "wave", "button", "charge_hum", "zap",
-	"wind", "dark_arrive", "thief_arrive", "helio_arrive", "phantom_arrive", "phantom_bolt", "phantom_summon", "sierra_arrive", "sierra_hover", "sierra_dive", "boris_arrive", "shield_up", "clang", "dash", "snuff", "ember_pickup", "vine", "hound", "lamp", "bell_toll", "king_arrive", "coronation", "crown_break", "horace_arrive", "horace_leap"]
+	"wind", "dark_arrive", "thief_arrive", "helio_arrive", "phantom_arrive", "phantom_bolt", "phantom_summon", "sierra_arrive", "sierra_hover", "sierra_dive", "boris_arrive", "shield_up", "clang", "dash", "snuff", "ember_pickup", "vine", "hound", "lamp", "bell_toll", "king_arrive", "coronation", "crown_break", "horace_arrive", "horace_leap", "final_heart"]
 const SFX_VOICES := 12
 
 
@@ -62,6 +65,8 @@ func _ready() -> void:
 	_music = _make_player(MUSIC, "Music")
 	_tension = _make_player(TENSION, "Music")
 	_boss = _make_player(BOSS_MUSIC, "Music")
+	_final = _make_player(FINAL_MUSIC, "Music")
+	_boss_player = _boss
 	_crickets = _make_player(CRICKETS, "Effects")
 	_fire = _make_player(FIRE, "Fire")
 	_fire_layer = _make_player(FIRE, "Fire")
@@ -134,18 +139,20 @@ func set_tension(on: bool, seconds := 2.5) -> void:
 
 # ------------------------------------------------------------ boss waves
 ## About a second before a boss arrives: the music drops away and wind blows by.
-func boss_intro() -> void:
+## The last night's boss: the music falls away under two huge heartbeats instead.
+func boss_intro(final := false) -> void:
 	_fade(_music, SILENT_DB, 0.35)
 	_fade(_tension, SILENT_DB, 0.35)
-	play_sfx("wind", -3.0, 0.0)
+	play_sfx("final_heart" if final else "wind", 0.0 if final else -3.0, 0.0)
 
 
 ## The boss is here: the boss music cuts in from the top.
-func start_boss_music() -> void:
+func start_boss_music(final := false) -> void:
 	_boss_on = true
-	_boss.play()
-	_boss.volume_db = BOSS_DB - 6.0
-	_fade(_boss, BOSS_DB, 0.25)
+	_boss_player = _final if final else _boss
+	_boss_player.play()
+	_boss_player.volume_db = BOSS_DB - (14.0 if final else 6.0)
+	_fade(_boss_player, BOSS_DB, 2.5 if final else 0.25)   # the final theme swells in
 
 
 ## The boss wave is over (or the battle ended): the boss music fades out and
@@ -154,10 +161,11 @@ func end_boss_music(seconds := 1.6) -> void:
 	if not _boss_on:
 		return
 	_boss_on = false
-	_fade(_boss, SILENT_DB, seconds)
+	var p := _boss_player
+	_fade(p, SILENT_DB, seconds)
 	get_tree().create_timer(seconds + 0.1).timeout.connect(func():
 		if not _boss_on:
-			_boss.stop())
+			p.stop())
 	if _music.playing:
 		_fade(_tension if _tense else _music, MUSIC_DB, seconds * 1.5)
 

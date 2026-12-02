@@ -113,7 +113,12 @@ var boss_wave := false     ## this wave brings the leg's boss
 var _glare: ColorRect
 var _glare_k := 0.0
 var _sear_tick := 0.0
+var final_wave := false    ## the last leg's boss wave: The Last Night (eclipse, entrance, final theme)
+var _eclipse: Control       # the blood moon and red dark over the last night's boss wave
+var _eclipse_k := 0.0
+var _title: Control         # the last boss's name, huge, as he arrives
 var _boss_intro := false   ## the music has dropped out and the wind blown for the coming boss
+const FINAL_INTRO := 2.6    ## the last night's boss: two heartbeats in silence first
 const BOSS_INTRO := 1.1    ## seconds of wind, without music, before a boss arrives
 var _lifted = null         ## the defense being moved, or null
 
@@ -180,6 +185,12 @@ func _ready() -> void:
 		mist.color = Color(0.72, 0.8, 0.95, 0.16)
 		mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(mist)
+
+	_eclipse = DrawProxy.new()   # The Last Night: blood moon and red dark
+	_eclipse.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_eclipse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_eclipse.draw_fn = _draw_eclipse
+	add_child(_eclipse)
 
 	_glare = ColorRect.new()   # Helio's glare, faded in while he sears the fire
 	_glare.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -319,6 +330,8 @@ func _start_prep() -> void:
 	_shift_ready = (_shift_free or wave > 0 and Run.has_oath("shifting_embers")) and not defenses.is_empty()
 	_roll(true)
 	boss_wave = not ambush and Defs.is_boss_wave(Run.night, wave)
+	final_wave = boss_wave and Defs.leg_of(Run.night) >= Defs.LEGS - 1
+	_boss_bar.grand = final_wave
 	if boss_wave:   # the bar waits, dormant, from prep, so the room it takes is plain
 		var bd: Dictionary = Defs.SPIRITS[Run.boss_for(Run.night)]
 		_boss_bar.reserve(bd["name"], bd.get("bar_color", bd["color"]))
@@ -651,6 +664,13 @@ func _flame_out() -> void:
 func _process(delta: float) -> void:
 	# The board's light follows the campfire's flicker.
 	board.fire_glow = 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.006) * sin(Time.get_ticks_msec() * 0.0017)
+	_eclipse_k = move_toward(_eclipse_k, 1.0 if final_wave and phase != Phase.DONE else 0.0, delta / 3.5)
+	if _eclipse_k > 0.0:   # the last night: the fire gutters under the blood moon
+		board.fire_glow *= 1.0 - 0.3 * _eclipse_k
+		_campfire.swell = -0.35 * _eclipse_k
+		_eclipse.queue_redraw()
+	elif _eclipse.visible and _campfire.swell < 0.0:
+		_campfire.swell = 0.0
 	board.hover_tile = _hover
 	for id in _badges:
 		_badge_pulse[id] = maxf(0.0, _badge_pulse[id] - delta * 1.6)
@@ -717,8 +737,8 @@ func _process(delta: float) -> void:
 		_spawn_timer -= delta
 		if not _boss_intro and Defs.SPIRITS[_spawn_queue[0][0]].get("boss", false) and _spawn_timer <= BOSS_INTRO:
 			_boss_intro = true   # the music drops out and the wind blows by first
-			_spawn_timer = BOSS_INTRO
-			AudioDirector.boss_intro()
+			_spawn_timer = FINAL_INTRO if final_wave else BOSS_INTRO
+			AudioDirector.boss_intro(final_wave)
 		if _spawn_timer <= 0.0:
 			var e: Array = _spawn_queue.pop_front()
 			_spawn(e[0], e[1], e[2])
@@ -1108,8 +1128,11 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		AudioDirector.play_sfx("bell_toll", -6.0, 0.03)
 	if sp.boss:
 		AudioDirector.play_sfx(Defs.SPIRITS[kind].get("arrive_sfx", "charge_hum"), -4.0, 0.0)
-		AudioDirector.start_boss_music()
+		AudioDirector.start_boss_music(final_wave)
 		var bd: Dictionary = Defs.SPIRITS[kind]
+		if final_wave:   # he rises slowly out of the dark, and his name fills the screen
+			sp.fade_time = 2.4
+			_show_title(bd["name"])
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
 		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
 		if Run.autoplay:
@@ -2143,6 +2166,77 @@ func _show_pause_options() -> void:
 	var back := _pause_button("Back", _show_pause_menu)
 	box.add_child(back)
 	back.grab_focus()
+
+
+## The Last Night: a red dark closing in from the edges and a blood moon
+## risen over the camp, easing in over the first seconds of prep.
+var _vignette: GradientTexture2D
+func _draw_eclipse(ci: CanvasItem) -> void:
+	if _eclipse_k <= 0.0:
+		return
+	var s := size
+	var k := _eclipse_k * _eclipse_k * (3.0 - 2.0 * _eclipse_k)
+	var t := Time.get_ticks_msec() / 1000.0
+	if _vignette == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.25, 0.0, 0.02, 0.0))
+		g.set_color(1, Color(0.1, 0.0, 0.01, 0.92))
+		g.add_point(0.55, Color(0.3, 0.0, 0.03, 0.12))
+		_vignette = GradientTexture2D.new()
+		_vignette.gradient = g
+		_vignette.fill = GradientTexture2D.FILL_RADIAL
+		_vignette.fill_from = Vector2(0.5, 0.55)
+		_vignette.fill_to = Vector2(1.05, 0.55)
+	ci.draw_texture_rect(_vignette, Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, k))
+	ci.draw_rect(Rect2(Vector2.ZERO, s), Color(0.35, 0.0, 0.04, 0.10 * k))
+	# The blood moon, risen in the dark at the upper left.
+	var r := 46.0
+	var c := Vector2(s.x * 0.1 + r, 150.0 + r + (1.0 - k) * 90.0)
+	var glow := Spirit._glow_tex()
+	var gr := r * (3.4 + 0.15 * sin(t * 0.8))
+	ci.draw_texture_rect(glow, Rect2(c - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(0.75, 0.06, 0.04, 0.55 * k))
+	ci.draw_circle(c, r, Color(0.42, 0.05, 0.04, k))
+	ci.draw_circle(c + Vector2(-r * 0.12, -r * 0.1), r * 0.86, Color(0.58, 0.1, 0.06, k))
+	for m in [[Vector2(-0.3, -0.25), 0.22], [Vector2(0.28, 0.1), 0.16], [Vector2(-0.05, 0.38), 0.12], [Vector2(0.35, -0.38), 0.09]]:
+		ci.draw_circle(c + m[0] * r, r * m[1], Color(0.33, 0.04, 0.03, 0.8 * k))
+	ci.draw_arc(c, r, -2.4, -0.6, 32, Color(1.0, 0.45, 0.3, 0.5 * k), 2.5, true)   # a lit rim
+	ci.draw_circle(c, r * 1.02, Color(0.1, 0.0, 0.0, 0.25 * k), false, 3.0)
+
+
+## The last boss's name fills the screen as he arrives, then fades.
+func _show_title(full: String) -> void:
+	if _title:
+		_title.queue_free()
+	var parts := full.split(", ", false, 1)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", -6)
+	for i in parts.size():
+		var l := Label.new()
+		l.text = parts[i].to_upper() if i == 0 else parts[i]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", Style.display_font())
+		l.add_theme_font_size_override("font_size", 104 if i == 0 else 44)
+		l.add_theme_color_override("font_color", Color("#ffd9c9") if i == 0 else Color("#e8b0a0"))
+		l.add_theme_color_override("font_outline_color", Color(0.25, 0.0, 0.03))
+		l.add_theme_constant_override("outline_size", 14 if i == 0 else 8)
+		l.add_theme_color_override("font_shadow_color", Color(0.8, 0.05, 0.08, 0.6))
+		l.add_theme_constant_override("shadow_outline_size", 28)
+		box.add_child(l)
+	box.modulate.a = 0.0
+	box.scale = Vector2.ONE * 1.08
+	add_child(box)
+	box.reset_size()
+	box.position = (size - box.size) / 2.0 + Vector2(0, -40)
+	box.pivot_offset = box.size / 2.0
+	_title = box
+	var tw := create_tween().set_parallel()
+	tw.tween_property(box, "modulate:a", 1.0, 0.9).set_delay(0.4)
+	tw.tween_property(box, "scale", Vector2.ONE, 3.2).set_trans(Tween.TRANS_SINE)
+	tw.chain().tween_property(box, "modulate:a", 0.0, 1.2).set_delay(1.4)
+	tw.chain().tween_callback(box.queue_free)
 
 
 ## The boss briefing: shown in prep the first time a profile meets a boss (and

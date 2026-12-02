@@ -113,6 +113,7 @@ var _crown_fx := 0.0       ## time since the Coronation ended (burst / shatter f
 var board
 var _t := 0.0
 var _flash := 0.0
+var fade_time := 0.8       ## seconds to fade in when it appears
 var _fade_in := 0.0
 var _death := 0.0
 
@@ -287,7 +288,7 @@ func _process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	scorch_t = maxf(0.0, scorch_t - delta)
-	_fade_in = minf(1.0, _fade_in + delta / 0.8)
+	_fade_in = minf(1.0, _fade_in + delta / fade_time)
 	if dead:
 		_death += delta
 		if _death > 0.35:
