@@ -71,6 +71,9 @@ var _carl_view: Control       # the badge, over everything
 var _carl_trail: Control      # the glowing lane, under spirits and Char
 var _royal_road: Control      # the Ember King's carpet and dais
 var _king_lane := -1          ## the Ember King's trail this wave (-1: no king)
+var _star_road: Control       # Horace's bronze stars: where he leaps
+var _horace_lane := -1        ## Horace's starting trail this wave (-1: no Horace)
+var _horace_leaps: Array = [] ## Horace's leaps: [[from the fire, to trail, landing along it], ...]
 var _props: Array = []   ## the stagecoach and horse Char is guarding
 var _spawn_queue: Array = []
 var _spawn_timer := 0.0
@@ -125,6 +128,8 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
+var _brief_dim: ColorRect
 var _dim: ColorRect
 
 var _mire_hit := -1   ## Mire being levelled (index into board.mires), or -1
@@ -157,6 +162,10 @@ func _ready() -> void:
 	_royal_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_royal_road.draw_fn = _draw_royal_road
 	_world.add_child(_royal_road)
+	_star_road = DrawProxy.new()
+	_star_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_road.draw_fn = _draw_star_road
+	_world.add_child(_star_road)
 	_world.add_child(_entities)
 	_world.add_child(_fx)
 	_carl_view = DrawProxy.new()
@@ -251,6 +260,10 @@ func _layout() -> void:
 		_hint.position = Vector2(0, _tray.position.y - 34)
 		_banner.size = Vector2(s.x, 80)
 		_banner.position = Vector2(0, s.y * 0.2)
+	if _brief_card:
+		_brief_card.reset_size()
+		_brief_card.position = (s - _brief_card.size) / 2
+		_brief_dim.size = s
 	if _pause_card:
 		_pause_card.reset_size()
 		_pause_card.position = (s - _pause_card.size) / 2
@@ -316,7 +329,9 @@ func _start_prep() -> void:
 	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("dais_at"):   # the Ember King lays out his road
 		_king_lane = Run.rng.randi() % board.lane_count
 	_royal_road.queue_redraw()
+	_plan_horace()
 	_plan_carl()
+	_maybe_brief.call_deferred()
 	_update_hud()
 	if ambush:
 		_show_banner("Ambush in the fog!")
@@ -677,6 +692,8 @@ func _process(delta: float) -> void:
 		_autoplay_step(delta)
 	if _king_lane >= 0 and (phase == Phase.PREP or _king_alive()):   # the carpet's drifting diamonds
 		_royal_road.queue_redraw()
+	if _horace_lane >= 0:
+		_star_road.queue_redraw()
 	if _carl_view.visible:
 		_carl_view.queue_redraw()
 		_carl_trail.queue_redraw()
@@ -896,6 +913,94 @@ func _draw_royal_road(ci: CanvasItem) -> void:
 		top + Vector2(0, -ch * 0.6), top + Vector2(cw * 0.5, 0), top + Vector2(cw, -ch * 0.4), top + Vector2(cw, ch * 0.4)]), Color(1.0, 0.8, 0.3, 0.7 + 0.3 * g))
 
 
+## Horace's road, set in prep: a start trail and 1-2 leaps, each at a share of
+## the shortest trail's length from the fire, to a different trail.
+func _plan_horace() -> void:
+	_horace_lane = -1
+	_horace_leaps = []
+	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("leaps") and board.lane_count >= 2:
+		var d: Dictionary = Defs.SPIRITS[Run.boss_for(Run.night)]
+		var short := INF
+		for i in board.lane_count:
+			short = minf(short, board.path_lengths[i])
+		_horace_lane = Run.rng.randi() % board.lane_count
+		var cur := _horace_lane
+		var plan: Array = d["leaps"][Run.rng.randi() % d["leaps"].size()]
+		for f in plan:   # leap to a nearby trail: the nearest, or a near-tie at random
+			var at: Vector2 = board.path_point(cur, board.path_lengths[cur] - f * short)
+			var near := []
+			for i in board.lane_count:
+				if i != cur:
+					var best := [INF, 0.0]
+					var dd := 0.0
+					while dd < board.path_lengths[i] - 120.0:
+						var gap: float = board.path_point(i, dd).distance_to(at)
+						if gap < best[0]:
+							best = [gap, dd]
+						dd += 10.0
+					near.append([best[0], i, best[1]])
+			near.sort_custom(func(x, y): return x[0] < y[0])
+			var pick: Array = near[0]
+			if near.size() > 1 and near[1][0] < near[0][0] * 1.3 and Run.rng.randf() < 0.5:
+				pick = near[1]
+			_horace_leaps.append([f * short, pick[1], pick[2]])
+			cur = pick[1]
+	_star_road.queue_redraw()
+
+
+func _horace_alive() -> bool:
+	for sp in spirits:
+		if sp.studied > 0.0 and not sp.dead:
+			return true
+	return _spawn_queue.size() > 0
+
+
+## Horace's road: a dotted bronze line along the way he'll go, a star where he
+## enters, and at each leap a bronze star, a dashed arc and a ringed landing star.
+func _draw_star_road(ci: CanvasItem) -> void:
+	if _horace_lane < 0 or not (phase == Phase.PREP or _horace_alive()):
+		return
+	var vs: float = board.view_scale
+	var bronze := Color("#c08a4a")
+	var t := Time.get_ticks_msec() / 1000.0
+	var lane := _horace_lane
+	var from := 0.0
+	var stars := [[lane, 30.0, false]]
+	for lp in _horace_leaps + [[0.0, -1, 0.0]]:
+		var L: float = board.path_lengths[lane]
+		var to_d: float = L - lp[0]
+		var d := from
+		while d < to_d:   # dotted line along this stretch
+			ci.draw_circle(board.proj(board.path_point(lane, d)), 2.4 * vs, Color(bronze, 0.55))
+			d += 22.0
+		if lp[1] < 0:
+			break
+		var a: Vector2 = board.proj(board.path_point(lane, to_d))
+		var nl: int = lp[1]
+		var land: float = lp[2]
+		var b: Vector2 = board.proj(board.path_point(nl, land))
+		var mid := (a + b) * 0.5 + Vector2(0, -a.distance_to(b) * 0.35)
+		for j in 24:   # dashed arc
+			if j % 2 == 0:
+				var f0 := j / 24.0
+				var f1 := (j + 1) / 24.0
+				ci.draw_line(a.lerp(mid, f0).lerp(mid.lerp(b, f0), f0), a.lerp(mid, f1).lerp(mid.lerp(b, f1), f1), Color(bronze, 0.8), 2.5 * vs, true)
+		stars.append([lane, to_d, false])
+		stars.append([nl, land, true])
+		lane = nl
+		from = land
+	for st in stars:
+		var c: Vector2 = board.proj(board.path_point(st[0], st[1]))
+		var r := 14.0 * vs * (1.0 + 0.08 * sin(t * 2.0))
+		var pts := PackedVector2Array()
+		for i in 10:
+			var an := -PI * 0.5 + i * PI / 5.0
+			pts.append(c + Vector2(cos(an), sin(an) * Board.K * 1.6) * (r if i % 2 == 0 else r * 0.42))
+		ci.draw_colored_polygon(pts, Color(0.3, 0.18, 0.08, 0.6) if st[2] else Color(bronze, 0.9))
+		pts.append(pts[0])
+		ci.draw_polyline(pts, Color("#e6b67a"), 1.5 * vs, true)
+
+
 func _ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 32:
@@ -971,11 +1076,15 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size(), wave)
 	if Defs.SPIRITS[kind].has("dais_at") and _king_lane >= 0:
 		lane = _king_lane   # he walks his carpet
+	if Defs.SPIRITS[kind].has("leaps") and _horace_lane >= 0:
+		lane = _horace_lane   # he starts at his first star
 	if Defs.SPIRITS[kind].get("boss", false):
 		hp_scale = Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
 	if Run.shrine_curse:
 		hp_scale *= Defs.SHRINE_CURSE_HP
 	sp.setup(board, kind, lane, hp_scale * (Defs.HEARTY_HP if hearty else 1.0))
+	if Defs.SPIRITS[kind].has("leaps") and _horace_lane >= 0:
+		sp.leaps = _horace_leaps.duplicate(true)
 	if hearty:
 		sp.size_k *= 1.2
 	if mod == "angry":
@@ -1002,6 +1111,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		AudioDirector.start_boss_music()
 		var bd: Dictionary = Defs.SPIRITS[kind]
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
+		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
@@ -1196,11 +1306,13 @@ func spirits_in_range(at: Vector2, rng: float) -> Array:
 	return out
 
 
-func shoot(origin_world: Vector2, muzzle: Vector2, target, damage: float, style: String, splash := 0.0, burn := Vector2.ZERO) -> void:
+func shoot(origin_world: Vector2, muzzle: Vector2, target, damage: float, style: String, splash := 0.0, burn := Vector2.ZERO, src := "") -> void:
 	var p := Projectile.new()
 	_fx.add_child(p)
 	p.setup(self, board, origin_world + Vector2(muzzle.x / board.view_scale, 0), -muzzle.y / board.view_scale, target, damage, style)
 	p.splash = splash
+	if src != "":
+		p.src = src
 	p.burn = burn
 	p.position = board.proj(p.world) + Vector2(0, muzzle.y)
 	AudioDirector.play_sfx("bolt", -12.0 if style == "bolt" else -14.0)
@@ -1732,6 +1844,16 @@ func _has_neighbour(i: int) -> bool:
 
 # ------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
+	if _brief_card and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept")):
+		_close_brief()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and boss_wave and phase == Phase.PREP and _brief_card == null and _boss_bar.visible \
+			and _boss_bar.bar_rect().has_point(event.position):   # tap the boss bar: the briefing again
+		_show_brief()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -2021,6 +2143,111 @@ func _show_pause_options() -> void:
 	var back := _pause_button("Back", _show_pause_menu)
 	box.add_child(back)
 	back.grab_focus()
+
+
+## The boss briefing: shown in prep the first time a profile meets a boss (and
+## every time in the Dev Corner), and again whenever the boss bar is tapped in prep.
+func _maybe_brief() -> void:
+	if not boss_wave or phase != Phase.PREP or Run.autoplay:
+		return
+	var id: String = Run.boss_for(Run.night)
+	if Run.dev_mode or not Profile.seen_boss(id):
+		_show_brief()
+
+
+func _show_brief() -> void:
+	_close_brief()
+	var id: String = Run.boss_for(Run.night)
+	var d: Dictionary = Defs.SPIRITS[id]
+	var known := Profile.seen_boss(id)   # met before: portrait and full rules; else "?" and hints
+	_brief_dim = ColorRect.new()
+	_brief_dim.color = Color(0, 0, 0, 0.6)
+	_brief_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_brief_dim)
+	_brief_card = PanelContainer.new()
+	_brief_card.set_meta("boss", id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	# Portrait: the boss himself, drawn live as in battle.
+	var pic := Panel.new()   # a framed picture
+	pic.custom_minimum_size = Vector2(190, 230)
+	pic.clip_contents = true
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#110e17")
+	frame.border_color = Style.LINE
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(10)
+	pic.add_theme_stylebox_override("panel", frame)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if known:
+		var holder := Node2D.new()
+		var sp := Spirit.new()
+		sp.setup_portrait(board, id)
+		var r := 52.0
+		var k: float = r / (15.0 * sp.size_k * board.view_scale)
+		holder.scale = Vector2(k, k)
+		holder.position = Vector2(95, 115 + 1.7 * r)
+		holder.add_child(sp)
+		pic.add_child(holder)
+	else:   # not met yet: just a question mark
+		var q := Label.new()
+		q.text = "?"
+		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q.add_theme_font_override("font", Style.display_font())
+		q.add_theme_font_size_override("font_size", 120)
+		q.add_theme_color_override("font_color", Color(Style.ACCENT, 0.85))
+		pic.add_child(q)
+	row.add_child(pic)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	var tag := Label.new()
+	var title := "Final boss" if Defs.leg_of(Run.night) >= Defs.LEGS - 1 else "Boss"
+	tag.text = title + ("" if known else "  ·  first meeting")
+	tag.add_theme_font_size_override("font_size", 17)
+	tag.add_theme_color_override("font_color", Style.MUTE)
+	box.add_child(tag)
+	var h := Label.new()
+	h.text = d["name"]
+	h.add_theme_font_override("font", Style.display_font())
+	h.add_theme_font_size_override("font_size", 42)
+	h.add_theme_color_override("font_color", Style.ACCENT)
+	box.add_child(h)
+	for line in d.get("brief" if known else "hint", [d.get("blurb", "")]):
+		var l := Label.new()
+		l.text = "•  " + line
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(440, 0)
+		l.add_theme_font_size_override("font_size", 21)
+		l.add_theme_color_override("font_color", Style.FG)
+		box.add_child(l)
+	var hint := Label.new()
+	hint.text = "Tap the boss bar during prep to read this again." if known \
+		else "Face this boss once to learn more. Tap the boss bar during prep to read this again."
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Style.MUTE)
+	box.add_child(hint)
+	var ok := Button.new()
+	ok.text = "Got it"
+	ok.custom_minimum_size = Vector2(180, 56)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_close_brief)
+	box.add_child(ok)
+	row.add_child(box)
+	_brief_card.add_child(row)
+	add_child(_brief_card)
+	ok.grab_focus.call_deferred()
+	_layout.call_deferred()
+
+
+func _close_brief() -> void:
+	if _brief_card == null:
+		return
+	_brief_card.queue_free()
+	_brief_dim.queue_free()
+	_brief_card = null
+	_brief_dim = null
 
 
 ## Replaces whatever pause card is showing with a fresh one; returns its column.

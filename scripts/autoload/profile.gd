@@ -17,6 +17,7 @@ var members: Array = []     ## Defs.CARAVAN ids hired
 var riders: Array = []      ## last run's riders, offered again next run
 var outfits: Array = []     ## Defs.OUTFITS ids bought
 var outfit := "ember"       ## the one Char wears
+var bosses_seen: Array = [] ## bosses whose briefing has been shown
 
 
 func _ready() -> void:
@@ -65,6 +66,25 @@ func buy_outfit(id: String) -> bool:
 	return true
 
 
+var _dev_seen: Array = []   ## bosses met in Dev Corner runs this session (never saved)
+
+
+## A boss has been met (it appeared in a battle). Dev Corner meetings last
+## only until the game closes.
+func see_boss(id: String) -> void:
+	if seen_boss(id):
+		return
+	if Run.dev_mode:
+		_dev_seen.append(id)
+		return
+	bosses_seen.append(id)
+	_save()
+
+
+func seen_boss(id: String) -> bool:
+	return id in bosses_seen or id in _dev_seen
+
+
 func has_outfit(id: String) -> bool:
 	return id == "ember" or id in outfits
 
@@ -107,7 +127,7 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"essence": essence, "unlocks": unlocks, "stats": stats,
-			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit}))
+			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen}))
 
 
 func _load() -> void:
@@ -123,6 +143,7 @@ func _load() -> void:
 		riders = Array(d.get("riders", []))
 		outfits = Array(d.get("outfits", []))
 		outfit = str(d.get("outfit", "ember"))
+		bosses_seen = Array(d.get("bosses_seen", []))
 		if not Defs.OUTFITS.has(outfit):
 			outfit = "ember"
 		# The Scout became Carl, the Caravan Cat.

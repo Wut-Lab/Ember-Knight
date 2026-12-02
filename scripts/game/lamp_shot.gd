@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 		_went += SPEED * delta
 		for sp in battle.spirits_in_range(world, HIT_R):
 			if not sp.blocks():   # Boris's buckler
-				sp.hit(damage)
+				sp.hit(damage, true, "lamp")
 			battle.lamp_spark(world)
 			queue_free()
 			return

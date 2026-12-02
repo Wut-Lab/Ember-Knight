@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 		if target:
 			var muzzle := Vector2(0, -150.0 * size_k)
 			if battle.heavy:
-				battle.shoot(world, muzzle, target, st["damage"] * (1.0 + battle.banked), "mortar", Defs.HEAVY_SPLASH)
+				battle.shoot(world, muzzle, target, st["damage"] * (1.0 + battle.banked), "mortar", Defs.HEAVY_SPLASH, Vector2.ZERO, "char")
 			else:
 				battle.shoot(world, muzzle, target, st["damage"] * (1.0 + battle.banked), "char")
 			_cool = 1.0 / (st["rate"] * (1.0 - chill))

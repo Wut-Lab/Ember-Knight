@@ -11,6 +11,7 @@ signal zapped(spirit)
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
+const Style := preload("res://scripts/ui/ui_style.gd")
 
 var kind := "wisp"
 var hp := 1.0
@@ -91,6 +92,14 @@ var _shield_t := 0.0       ## counts up; Shield Wall while it's past shield_ever
 var _clang := 0.0          ## time left on the visible block flash
 var _clang_cd := 0.0       ## keeps the clang sound from stacking
 var boost := 1.0           ## speed multiplier set by the battle (Frederick's fog)
+var studied := 0.0        ## >0 (Horace): takes this much less from the source that's hurt him most
+var _taken := {}           ## Horace: damage taken per source
+var studied_src := ""      ## Horace: the source he has Studied ("" for none yet)
+var leaps: Array = []      ## Horace: [[from the fire, to trail, landing along it], ...] still to come (set by the battle)
+var _studied_fx := 9.0     ## Horace: time since he Studied a new source
+var _leap_t := -1.0        ## Horace: time into a leap (-1: not leaping)
+var _leap_from := Vector2.ZERO
+var _leap_to := Vector2.ZERO
 var dais_at := 0.0         ## >0 (Ember King): halts this far (along the trail) from the fire to be crowned
 var guards: Array = []     ## Ember King: his Crown Guards
 var liege = null           ## Crown Guard: the king it circles
@@ -106,6 +115,27 @@ var _t := 0.0
 var _flash := 0.0
 var _fade_in := 0.0
 var _death := 0.0
+
+
+## A still, animated portrait of a spirit (the boss briefing): no movement, and
+## nothing drawn from the run's random numbers.
+var portrait := false
+func setup_portrait(b, k: String) -> void:
+	board = b
+	kind = k
+	portrait = true
+	var d: Dictionary = Defs.SPIRITS[k]
+	boss = d.get("boss", false)
+	max_hp = d["hp"]
+	hp = max_hp
+	size_k = d["size"]
+	base_color = d["color"]
+	for f in ["dais_at", "studied", "burn_range", "hover_at", "shield_every", "halt_at", "dim_range", "dash_every",
+			"ring_every", "zap_range", "orbit_r", "dim_bob", "dash_time", "dash_mult", "hover_time", "shield_time", "block_chance"]:
+		if d.has(f):
+			set(f, d[f])
+	_crown_fx = 9.0
+	_fade_in = 1.0
 
 
 func setup(b, k: String, path: int, hp_scale: float) -> void:
@@ -149,6 +179,7 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	shield_slow = d.get("shield_slow", 1.0)
 	_shield_t = shield_every * 0.3
 	dais_at = d.get("dais_at", 0.0)
+	studied = d.get("studied", 0.0)
 	orbit_r = d.get("orbit_r", 0.0)
 	_crown_fx = 9.0
 	hover_at = d.get("hover_at", 0.0)
@@ -217,13 +248,21 @@ func ignite(dps: float, t: float) -> void:
 	smoulder_t = maxf(smoulder_t, t)
 
 
-func hit(amount: float, flash := true) -> void:
+func hit(amount: float, flash := true, src := "") -> void:
 	if dead:
 		return
 	if down_t > 0.0:   # lying in the mud: nothing to hit
 		return
 	if dais_at > 0.0:
 		amount = _king_hit(amount)
+	if studied > 0.0 and src != "":
+		_taken[src] = _taken.get(src, 0.0) + amount
+		if studied_src == "" or _taken[src] > _taken[studied_src]:
+			if studied_src != src:
+				studied_src = src
+				_studied_fx = 0.0
+		if src == studied_src:
+			amount *= 1.0 - studied
 	hp -= amount
 	if flash:
 		_flash = 0.12
@@ -243,6 +282,9 @@ func hit(amount: float, flash := true) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if portrait:
+		queue_redraw()
+		return
 	_flash = maxf(0.0, _flash - delta)
 	scorch_t = maxf(0.0, scorch_t - delta)
 	_fade_in = minf(1.0, _fade_in + delta / 0.8)
@@ -270,7 +312,7 @@ func _process(delta: float) -> void:
 		haste_t -= delta
 	if smoulder_t > 0.0:
 		smoulder_t -= delta
-		hit(smoulder_dps * delta, false)
+		hit(smoulder_dps * delta, false, "burn")
 		if dead:
 			return
 	if liege != null:
@@ -283,6 +325,26 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	_crown_fx += delta
+	_studied_fx += delta
+	if _leap_t >= 0.0:   # Horace in mid-leap
+		_leap_t += delta
+		var f := minf(1.0, _leap_t / Defs.SPIRITS[kind]["leap_time"])
+		world = _leap_from.lerp(_leap_to, f * f * (3.0 - 2.0 * f))
+		position = board.proj(world)
+		if f >= 1.0:
+			_leap_t = -1.0
+		queue_redraw()
+		return
+	if not leaps.is_empty() and dist >= board.path_lengths[path_idx] - leaps[0][0]:
+		var lp: Array = leaps.pop_front()   # a bronze star: leap to the next trail
+		_leap_from = world
+		path_idx = lp[1]
+		dist = lp[2]
+		_leap_to = board.path_point(path_idx, dist)
+		_leap_t = 0.0
+		AudioDirector.play_sfx("horace_leap", -4.0)
+		queue_redraw()
+		return
 	if dais_at > 0.0 and _crown == -1.0 and dist >= board.path_lengths[path_idx] - dais_at:
 		_crown = Defs.SPIRITS[kind]["crown_time"]   # on the dais: his Coronation
 		_crown_dmg = 0.0
@@ -346,7 +408,7 @@ func _process(delta: float) -> void:
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
-	if dais_at <= 0.0:   # the Ember King keeps to his carpet
+	if dais_at <= 0.0 and studied <= 0.0:   # the Ember King and Horace keep to their own roads
 		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
 	if dist >= board.path_lengths[path_idx]:
 		if scare_fn.is_valid() and scare_fn.call(self):   # Hella chased it off
@@ -525,6 +587,9 @@ func _draw() -> void:
 		_draw_smoulder()
 	if dais_at > 0.0:
 		_draw_king()
+		return
+	if studied > 0.0:
+		_draw_horace()
 		return
 	if kind == "crown_guard":
 		_draw_guard()
@@ -964,6 +1029,91 @@ func _draw_boris() -> void:
 ## shoulder cape, a gold chain and medallion, stern gold eyes and a tall gold crown
 ## sat on his head. Mid-Coronation the crown blazes and gold rings rise; Crownless
 ## the crown is gone, his streaks burn red and he shakes.
+## Horace, the Skilled: a gold Wisp with a deep orange swirl turning round his
+## face, a flickering silver and red aura, steady determined eyes, and a faint
+## bronze star behind him. Arcs through the air on a leap; his Studied source
+## shows on a small bronze plate under him.
+func _draw_horace() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var t := _t
+	var bob: float = sin(t * 2.2) * s * 0.06
+	var lift := 0.0
+	if _leap_t >= 0.0:
+		var f: float = minf(1.0, _leap_t / Defs.SPIRITS[kind]["leap_time"])
+		lift = 4.0 * f * (1.0 - f) * s * 2.2
+	_oval(Vector2(0, 2), s * 0.85 * (1.0 - lift / (s * 5.0)), s * 0.24, Color(0, 0, 0, 0.32 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob - lift), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	# A faint bronze star behind him, slowly turning.
+	var star := PackedVector2Array()
+	for i in 10:
+		var a := t * 0.15 - PI * 0.5 + i * PI / 5.0
+		star.append(Vector2(cos(a), sin(a)) * s * (2.05 if i % 2 == 0 else 0.85))
+	draw_colored_polygon(star, Color(0.69, 0.47, 0.23, 0.11 * alpha))
+	# Aura: a red inner glow and a silver outer one, breathing out of step.
+	var gs := s * 2.4 * (1.0 + 0.07 * sin(t * 2.0 + PI))
+	draw_texture_rect(_glow_tex(), Rect2(-gs, -gs, gs * 2.0, gs * 2.0), false, Color(0.85, 0.88, 0.95, 0.32 * alpha))
+	var gr := s * 1.75 * (1.0 + 0.07 * sin(t * 2.0))
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(1.0, 0.18, 0.12, 0.55 * alpha))
+	for i in 14:   # flickering tongues, silver and red in turn
+		var a := i * TAU / 14.0 + t * 0.4
+		var ln := s * (0.28 + 0.14 * sin(t * 3.0 + i * 1.7))
+		var base := Vector2(cos(a), sin(a)) * s * 0.96
+		var tip := Vector2(cos(a + 0.12), sin(a + 0.12)) * (s * 0.96 + ln)
+		var c := Color(1.0, 0.22, 0.16) if i % 2 == 0 else Color(0.88, 0.9, 1.0)
+		var side := Vector2(-sin(a), cos(a)) * s * 0.18
+		draw_colored_polygon(PackedVector2Array([base - side, tip, base + side]), Color(c, 0.21 * alpha))
+		var g := s * 0.32
+		var m := (base + tip) * 0.5
+		draw_texture_rect(_glow_tex(), Rect2(m.x - g, m.y - g, g * 2.0, g * 2.0), false, Color(c, 0.07 * alpha))
+	# The golden body, with the deep orange swirl turning round his face.
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color(1.0, 0.95, 0.8), 0.35)
+	draw_circle(Vector2.ZERO, s, Color(col, alpha))
+	draw_circle(Vector2(0, s * 0.18), s * 0.92, Color(0.85, 0.6, 0.15, 0.55 * alpha))
+	for k in 3:
+		var pts := PackedVector2Array()
+		var a0 := t * 0.9 + k * TAU / 3.0
+		for j in 26:
+			var f := j / 25.0
+			var a := a0 + f * 1.9
+			pts.append(Vector2(cos(a), sin(a) * 0.95) * s * (0.9 - f * 0.22))
+		_streak(pts, s * 0.34, Color(0.88, 0.36, 0.06, 0.28 * alpha))
+		_streak(pts, s * 0.16, Color(0.95, 0.42, 0.08, 0.55 * alpha))
+		_streak(pts, s * 0.05, Color(1.0, 0.62, 0.22, 0.7 * alpha))
+	draw_circle(Vector2(0, s * 0.02), s * 0.5, Color(col, 0.85 * alpha))
+	draw_circle(Vector2(-s * 0.36, -s * 0.42), s * 0.36, Color(1, 0.97, 0.8, 0.18 * alpha))
+	# Determined eyes: narrowed and steady, brows angled in hard; a set mouth.
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var look: Vector2 = (fwd.normalized() if fwd.length() > 0.01 else Vector2.DOWN) * s * 0.03
+	var ink := Color(0.12, 0.05, 0.02, alpha)
+	for side in [-1.0, 1.0]:
+		var e := Vector2(side * s * 0.27, -s * 0.06)
+		var eg := s * 0.26
+		draw_texture_rect(_glow_tex(), Rect2(e.x - eg, e.y - eg, eg * 2.0, eg * 2.0), false, Color(1, 1, 0.95, 0.35 * alpha))
+		draw_colored_polygon(PackedVector2Array([e + Vector2(-side * s * 0.21, s * 0.01), e + Vector2(-side * s * 0.08, -s * 0.07),
+			e + Vector2(side * s * 0.15, -s * 0.08), e + Vector2(side * s * 0.22, -s * 0.01),
+			e + Vector2(side * s * 0.06, s * 0.09), e + Vector2(-side * s * 0.11, s * 0.08)]), Color(1.0, 0.98, 0.88, alpha))
+		draw_circle(e + look + Vector2(-side * s * 0.02, 0), s * 0.07, ink)
+		draw_circle(e + look + Vector2(-side * s * 0.035, -s * 0.02), s * 0.016, Color(1, 1, 1, alpha))
+		draw_line(e + Vector2(-side * s * 0.24, -s * 0.08), e + Vector2(side * s * 0.24, -s * 0.2), ink, maxf(3.0, s * 0.075))
+	draw_line(Vector2(-s * 0.13, s * 0.3), Vector2(s * 0.13, s * 0.3), Color(ink, 0.8 * alpha), maxf(2.0, s * 0.045))
+	if _studied_fx < 0.7:   # just Studied a new source: a silver ring snaps out
+		var f := _studied_fx / 0.7
+		draw_arc(Vector2.ZERO, s * (1.0 + f * 1.4), 0.0, TAU, 40, Color(0.9, 0.92, 1.0, (1.0 - f) * alpha), maxf(2.0, s * 0.1 * (1.0 - f)), true)
+	draw_set_transform(Vector2.ZERO)
+	if studied_src != "" and not dead:   # Studied: a bronze plate naming the source
+		var txt := "Studied: %s" % Defs.STUDIED_NAMES.get(studied_src, studied_src)
+		var fs := 15
+		var font: Font = Style.BODY_MEDIUM
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var y := s * 0.55
+		draw_rect(Rect2(-w * 0.5 - 7.0, y, w + 14.0, fs + 8.0), Color(0.16, 0.1, 0.05, 0.82 * alpha))
+		draw_rect(Rect2(-w * 0.5 - 7.0, y, w + 14.0, fs + 8.0), Color(0.75, 0.5, 0.25, 0.9 * alpha), false, 1.5)
+		draw_string(font, Vector2(-w * 0.5, y + fs + 1.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.86, 0.6, alpha))
+
+
 func _draw_king() -> void:
 	var s: float = 15.0 * size_k * board.view_scale
 	var alpha := _fade_in * (1.0 - _death / 0.35)

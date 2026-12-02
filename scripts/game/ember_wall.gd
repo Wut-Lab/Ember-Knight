@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		var dps: float = Defs.WALL[level - 1]["burn"]
 		for sp in battle.spirits:
 			if is_instance_valid(sp) and not sp.dead and sp.world.distance_to(world) < Defs.WALL_BLOCK + 8.0:
-				sp.hit(dps * delta)
+				sp.hit(dps * delta, false, "wall")
 	queue_redraw()
 
 

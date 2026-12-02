@@ -168,7 +168,7 @@ func _act(delta: float, st: Dictionary) -> void:
 				var near: Array = battle.spirits_in_range(world, st["range"])
 				if not near.is_empty():
 					for sp in near:
-						sp.hit(st["damage"])
+						sp.hit(st["damage"], true, "vent")
 						var bn: Vector2 = st.get("burn", Vector2.ZERO)
 						sp.ignite(bn.x, bn.y)
 					battle.ring_fx(world, st["range"], Color("#cfeee9"))
