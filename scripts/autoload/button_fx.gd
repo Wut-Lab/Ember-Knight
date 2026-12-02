@@ -76,7 +76,7 @@ func _on_up(b: BaseButton) -> void:
 
 
 ## Hover and focus share one look, so mouse and gamepad read the same.
-func _on_hover(b: BaseButton) -> void:
+func _on_hover(b) -> void:   # untyped: the button may already be freed
 	if not is_instance_valid(b) or not b.is_inside_tree() or (b.is_pressed() and not b.toggle_mode):
 		return   # gone, or mid-press: _on_up settles it
 	b.pivot_offset = b.size / 2.0

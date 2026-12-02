@@ -729,6 +729,63 @@ def sfx_horace_leap():
     return out / np.abs(out).max() * np.clip((dur - t) / 0.05, 0, 1)
 
 
+def sfx_final_heart():
+    """The last night's boss is coming: two slow, huge heartbeats in a hollow room."""
+    dur = 2.6
+    n = int(dur * SR)
+    out = np.zeros(n)
+    for t0 in (0.0, 1.2):
+        h = heartbeat(1.0)
+        k0 = int(t0 * SR)
+        m = min(len(h), n - k0)
+        out[k0:k0 + m] += h[:m]
+    t = np.arange(n) / SR
+    out += 0.15 * fft_filter(rng.standard_normal(n), hi=120) * np.exp(-t / 1.5)
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.4, 0, 1)
+
+
+def sfx_final_roar():
+    """Last Stand: a cinematic blast. A deep boom, a heavy minor brass chord
+    swelling over it, a breathy throat-roar (noise shaped by "ah" formants,
+    sliding down) and a thin metallic shriek riding on top."""
+    dur = 2.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    # Boom: a sub drop with a soft click.
+    boom = np.sin(2 * np.pi * np.cumsum(38 + 70 * np.exp(-t / 0.08)) / SR) * np.exp(-t / 0.7)
+    out += 0.9 * boom
+    # Brass: D minor, low and wide, swelling in then fading.
+    env = np.clip(t / 0.18, 0, 1) * np.exp(-np.clip(t - 0.7, 0, None) / 0.6)
+    for f, a in ((73.4, 0.5), (110.0, 0.4), (146.8, 0.35), (174.6, 0.3), (220.0, 0.2)):
+        ph = 2 * np.pi * f * np.cumsum(1 + 0.003 * np.sin(2 * np.pi * 5.0 * t)) / SR
+        out += a * np.tanh(1.8 * sum(np.sin(h * ph) / h ** 0.85 for h in range(1, 10)) / 3) * env
+    # Throat: noise through two "ah" formants that slide down as it fades.
+    noise = rng.standard_normal(n)
+    roar = np.zeros(n)
+    seg = int(0.05 * SR)
+    for k0 in range(0, n, seg):
+        k1 = min(n, k0 + seg * 2)
+        tm = k0 / SR
+        drop = 1 - 0.25 * min(1.0, tm / 1.6)
+        chunk = fft_filter(noise[k0:k1], lo=550 * drop, hi=1300 * drop) + 0.6 * fft_filter(noise[k0:k1], lo=2200 * drop, hi=2900 * drop)
+        w = np.hanning(k1 - k0)
+        roar[k0:k1] += chunk * w
+    renv = np.clip(t / 0.12, 0, 1) * np.exp(-np.clip(t - 0.5, 0, None) / 0.55)
+    out += 0.9 * roar / np.abs(roar).max() * renv
+    # Shriek: a thin metallic band sweeping down.
+    sh = np.zeros(n)
+    for k0 in range(0, n, seg):
+        k1 = min(n, k0 + seg * 2)
+        fc = 5200 - 2200 * min(1.0, k0 / SR / 1.2)
+        sh[k0:k1] += fft_filter(noise[::-1][k0:k1], lo=fc * 0.92, hi=fc * 1.08) * np.hanning(k1 - k0)
+    out += 0.35 * sh / np.abs(sh).max() * np.clip(t / 0.2, 0, 1) * np.exp(-t / 0.7)
+    out = np.tanh(1.3 * out / np.abs(out).max())
+    wet = circ_convolve(np.stack([out, out]), reverb_ir(2.0, 2.2, 21, bright=5000))[0]
+    out = 0.8 * out + 0.45 * wet / np.abs(wet).max()
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.3, 0, 1)
+
+
 def sfx_coronation():
     """His Coronation begins: a choir-like chord swelling up and rising for four
     seconds, with a bright shimmer on top."""
@@ -979,7 +1036,7 @@ def write_sfx(only=None):
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
-                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap)]:
+                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar)]:
         if only and name not in only:
             continue
         mono = fn()
@@ -1046,10 +1103,77 @@ def make_boss_music():
     return normalize(np.tanh(1.2 * mix / np.abs(mix).max()), -1.0)
 
 
+# ---------------------------------------------------------------- final boss music
+# The last night's boss: the Boss Theme's harmony and melody, but broad and
+# heavy (bar = 2.0 s): a low choir, a tolling bronze bell every other bar,
+# brass carrying the melody an octave down, timpani and war drums on the
+# downbeats, and a deep drone. 16 bars = 32 s loop.
+def brass_note(f, dur, amp):
+    n = int((dur + 0.3) * SR)
+    tt = np.arange(n) / SR
+    env = np.clip(tt / 0.08, 0, 1) * np.clip((dur + 0.3 - tt) / 0.3, 0, 1)
+    vib = 1 + 0.004 * np.sin(2 * np.pi * 5.0 * tt) * np.clip(tt / 0.4, 0, 1)
+    ph = 2 * np.pi * f * np.cumsum(vib) / SR
+    sig = sum(np.sin(h * ph) / h ** 0.9 for h in range(1, 9))
+    return amp * np.tanh(1.5 * sig) * env
+
+
+def choir(tones, dur):
+    n = int((dur + 1.2) * SR)
+    t = np.arange(n) / SR
+    s = np.zeros(n)
+    for m in tones:
+        for det in (-0.12, 0.0, 0.12):
+            f = mtof(m - 12) * 2 ** (det / 12)
+            vib = 1 + 0.006 * np.sin(2 * np.pi * (4.6 + det) * t + rng.uniform(0, 6.28))
+            ph = 2 * np.pi * f * np.cumsum(vib) / SR
+            for h, a in ((1, 1.0), (2, 0.5), (3, 0.35), (4, 0.12), (5, 0.08)):   # an "ah" vowel
+                s += a * np.sin(h * ph)
+    env = np.clip(t / 0.6, 0, 1) * np.clip((dur + 1.1 - t) / 1.1, 0, 1)
+    return s * env / (len(tones) * 6)
+
+
+def make_final_music():
+    bar_s = 2.0
+    e8 = bar_s / 6
+    n = int(len(BOSS_FORM) * bar_s * SR)
+    dry = np.zeros((2, n))
+    tt = np.arange(n) / SR
+    drone = 0.12 * (np.sin(2 * np.pi * 36.75 * tt) + 0.6 * np.sin(2 * np.pi * 55.0 * tt) + 0.4 * np.sin(2 * np.pi * 73.5 * tt))
+    drone *= 1 + 0.35 * np.sin(2 * np.pi * tt / (bar_s * 4))
+    dry += np.stack([drone, drone])
+    for b, ch in enumerate(BOSS_FORM):
+        root, tones = TENSE_CH.get(ch) or CH[ch]
+        t0 = b * bar_s
+        add_wrap(dry, pan(choir(tones, bar_s) * 0.42, 0.0), int(t0 * SR))
+        add_wrap(dry, pan(war_drum(1.0), 0.0), int(t0 * SR))
+        add_wrap(dry, pan(heartbeat(1.0), 0.0), int(t0 * SR))
+        add_wrap(dry, pan(war_drum(0.55), 0.2), int((t0 + 3 * e8) * SR))
+        add_wrap(dry, pan(war_drum(0.4), -0.2), int((t0 + 5 * e8) * SR))
+        if b % 2 == 0:   # the bronze bell tolls
+            add_wrap(dry, pan(bell(root + 12, 0.5), -0.3), int(t0 * SR))
+            add_wrap(dry, pan(bell(root + 24, 0.2), 0.3), int(t0 * SR))
+        add_wrap(dry, pan(pluck(mtof(root - 12), 2.2, bright=0.25, amp=0.6), 0.0), int(t0 * SR))
+        pos = 0
+        for m, d in BOSS_MELODY[b]:
+            if m is not None:
+                f = mtof(TENSE_NOTE.get(m, m) - 12)
+                add_wrap(dry, pan(brass_note(f, d * e8 * 0.95, 0.16), 0.2), int((t0 + pos * e8) * SR))
+                add_wrap(dry, pan(brass_note(f / 2, d * e8 * 0.95, 0.09), -0.2), int((t0 + pos * e8) * SR))
+            pos += d
+    wet = circ_convolve(dry, reverb_ir(3.2, 2.6, 13, bright=3800))
+    mix = 0.75 * dry + 0.55 * wet
+    mix = np.stack([fft_filter(c, lo=28, hi=9000, slope=1) for c in mix])
+    return normalize(np.tanh(1.25 * mix / np.abs(mix).max()), -1.0)
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["tension"]:
         write_ogg("campfire_tension", make_music(tense=True))
+        sys.exit()
+    if sys.argv[1:] == ["final"]:
+        write_ogg("final_theme", make_final_music())
         sys.exit()
     if sys.argv[1:] == ["boss"]:
         write_ogg("boss_theme", make_boss_music())
@@ -1062,4 +1186,5 @@ if __name__ == "__main__":
     write_ogg("campfire_lullaby", make_music())
     write_ogg("campfire_tension", make_music(tense=True))
     write_ogg("boss_theme", make_boss_music())
+    write_ogg("final_theme", make_final_music())
     write_sfx()

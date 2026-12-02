@@ -21,6 +21,7 @@ var _hit := 0.0
 var _in := 0.0              ## 0..1 slide-in
 var _dying := -1.0          ## >=0: breaking apart after the boss falls
 var _t := 0.0
+var grand := false         ## the last night's boss: a gold-and-black frame, a crest of gold spikes, larger name
 var _dormant := false       ## shown before the boss arrives: dim and still
 var _dim := 0.0             ## 0..1 fade-back while something is under the bar
 var _dim_to := 0.0
@@ -112,8 +113,16 @@ func _draw() -> void:
 	draw_style_box(haze, Rect2(o + Vector2(-6, -6), Vector2(W + 12, H + 12)))
 
 	# Horned iron spikes at both ends.
-	var iron := Color(0.22, 0.15, 0.16, a)
-	var rim := Color(0.62, 0.42, 0.36, a)
+	var iron := Color(0.07, 0.05, 0.05, a) if grand else Color(0.22, 0.15, 0.16, a)
+	var rim := Color(0.88, 0.66, 0.28, a) if grand else Color(0.62, 0.42, 0.36, a)
+	if grand:   # gold-rimmed iron teeth hanging under the bar, longest in the middle
+		for i in 13:
+			var f := (i + 0.5) / 13.0
+			var x := o.x + 40.0 + (W - 80.0) * f
+			var hgt := 8.0 + 12.0 * (1.0 - absf(f - 0.5) * 2.0)
+			var sp := PackedVector2Array([Vector2(x - 6, o.y + H - 1), Vector2(x, o.y + H + hgt), Vector2(x + 6, o.y + H - 1)])
+			draw_colored_polygon(sp, iron)
+			draw_polyline(PackedVector2Array([sp[0], sp[1], sp[2]]), rim, 1.5, true)
 	var lit := Color(blood.lightened(0.1), (0.45 + 0.35 * pulse) * a)
 	for side in [-1.0, 1.0]:
 		var x: float = o.x + (W if side > 0 else 0.0)
@@ -171,9 +180,9 @@ func _draw() -> void:
 
 	# Name above, in display type: dark outline, blood-red glow.
 	var font := Style.display_font()
-	var fs := 34
+	var fs := 38 if grand else 34
 	var tw := font.get_string_size(_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var tp := Vector2(o.x + (W - tw) / 2.0, o.y - 7)
+	var tp := Vector2(o.x + (W - tw) / 2.0, o.y - 7.0)
 	draw_string_outline(font, tp, _name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, Color(blood, (0.25 + 0.2 * pulse) * a))
 	draw_string_outline(font, tp, _name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.08, 0.0, 0.02, a))
 	draw_string(font, tp, _name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffd9c9").lerp(blood, 0.25 + 0.15 * pulse) * Color(1, 1, 1, a))
