@@ -31,12 +31,12 @@ func _ready() -> void:
 	_button.text = "Dev"
 	_button.flat = true
 	_button.modulate.a = 0.35
-	_button.add_theme_font_size_override("font_size", 16)
+	_button.add_theme_font_size_override("font_size", 40)
 	_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_button.offset_left = -64
-	_button.offset_top = -40
+	_button.offset_left = -148
+	_button.offset_top = -93
 	_button.offset_right = -8
-	_button.offset_bottom = -6
+	_button.offset_bottom = -8
 	_button.pressed.connect(_open)
 	add_child(_button)
 	for pool in Defs.BOSS_POOLS:
@@ -94,6 +94,7 @@ func _center() -> void:
 
 
 func _close() -> void:
+	_dots = null
 	if _veil:
 		_veil.queue_free()
 		_veil = null
@@ -126,24 +127,70 @@ func _row_buttons(items: Array) -> HBoxContainer:
 
 
 # ------------------------------------------------------------ password
+## A number pad, not a text box: phones in the web build get no keyboard.
+## Digit keys, Backspace and Enter on a real keyboard work too.
+var _entry := ""
+var _dots: Label
+var _err: Label
+
+
 func _password_card() -> void:
-	var box := _new_card("Dev Corner")
-	box.add_child(_note("Password:"))
-	var pw := LineEdit.new()
-	pw.secret = true
-	pw.placeholder_text = "Password"
-	box.add_child(pw)
-	var err := _note("", Color("#ff7a6a"))
-	box.add_child(err)
-	var go := func():
-		if pw.text.sha256_text() == PASS_HASH:
+	var box := _new_card("Dev Corner", 360)
+	_entry = ""
+	_dots = _note("Password", Style.MUTE, 34, false)
+	_dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_dots)
+	_err = _note("", Color("#ff7a6a"), 17, false)
+	_err.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_err)
+	var pad := GridContainer.new()
+	pad.columns = 3
+	pad.add_theme_constant_override("h_separation", 10)
+	pad.add_theme_constant_override("v_separation", 10)
+	pad.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(pad)
+	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]:
+		var b := Button.new()
+		b.text = k
+		b.custom_minimum_size = Vector2(88, 64)
+		b.add_theme_font_size_override("font_size", 30)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_pad_key.bind(k))
+		pad.add_child(b)
+	box.add_child(_row_buttons([["Cancel", _close]]))
+
+
+func _pad_key(k: String) -> void:
+	if k == "OK":
+		if _entry.sha256_text() == PASS_HASH:
+			_dots = null
 			_setup_card()
-		else:
-			err.text = "Wrong password."
-			pw.clear()
-	pw.text_submitted.connect(func(_t): go.call())
-	box.add_child(_row_buttons([["Cancel", _close], ["OK", go]]))
-	pw.grab_focus.call_deferred()
+			return
+		_err.text = "Wrong password."
+		_entry = ""
+	elif k == "⌫":
+		_entry = _entry.left(-1)
+	elif _entry.length() < 12:
+		_entry += k
+		_err.text = ""
+	_dots.text = "•".repeat(_entry.length()) if _entry != "" else "Password"
+
+
+func _input(event: InputEvent) -> void:
+	if _dots == null or not is_instance_valid(_dots) or not (event is InputEventKey and event.pressed):
+		return
+	var kc: int = event.keycode
+	if kc >= KEY_0 and kc <= KEY_9:
+		_pad_key(str(kc - KEY_0))
+	elif kc >= KEY_KP_0 and kc <= KEY_KP_9:
+		_pad_key(str(kc - KEY_KP_0))
+	elif kc == KEY_BACKSPACE:
+		_pad_key("⌫")
+	elif kc == KEY_ENTER or kc == KEY_KP_ENTER:
+		_pad_key("OK")
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 # ------------------------------------------------------------ test setup
