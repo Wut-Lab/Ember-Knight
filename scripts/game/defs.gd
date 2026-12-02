@@ -895,6 +895,22 @@ const SPIRITS := {
 		"hint": ["Follow the bronze stars: he won't stay on one trail.", "He learns from whatever hurts him most."],
 		"brief": ["The bronze line is his road. At each star he leaps to where the dashed arc lands.", "Studied: he takes 25% less from whatever has hurt him most so far (named under him). Mix your defenses."],
 		"blurb": "leaps between trails at his bronze stars, and shrugs off whatever has hurt him most", "arrive_sfx": "horace_arrive"},
+	## Final boss: Robert, the Red God. A deep crimson Wisp with a pulsing molten-gold
+	## core, a great turning gold aureole behind him, a floating gold ring over his
+	## head, two short horns of flame, blazing white eyes, and red embers falling off
+	## him. Red Altars: from wave 2 of his night, `altars` altars (red_altar) stand
+	## beside the trails, sealed (unharmed, untargeted) until his wave. While any stand he is
+	## Exalted: he takes exalt x less for each standing altar's share. With all of
+	## them broken he is a Fallen God and takes fallen x damage.
+	"robert": {"name": "Robert, the Red God", "boss": true, "hp": 260.0, "speed": 18.0, "damage": 50.0,
+		"size": 2.9, "color": Color("#a3121c"), "bar_color": Color("#e8423a"),
+		"altars": 3, "altar_share": 0.18, "exalt": 0.5, "fallen": 1.15,
+		"hint": ["Red Altars rise the wave before he comes, sealed until he arrives. His worshippers' stones guard him.", "Break them, and a god can bleed."],
+		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
+		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
+	## Robert's altar: a crimson-and-gold statue of him on a stone plinth. Doesn't move;
+	## defenses fire on it only when no spirit is in reach.
+	"red_altar": {"hp": 46.8, "speed": 0.0, "damage": 0.0, "size": 1.0, "color": Color("#c0303a")},
 	## The Ember King's guard: a small pale-gold Wisp in a steel kettle helm with a
 	## little spear. Circles him at orbit_r until his Coronation, then marches to the fire.
 	"crown_guard": {"hp": 16.0, "speed": 58.0, "damage": 8.0, "size": 0.8, "color": Color("#ffe6a0"), "orbit_r": 48.0},
@@ -924,7 +940,7 @@ const SPIRITS := {
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris"],   # leg 2
-	["ember_king", "horace"],        # leg 3: the final bosses
+	["ember_king", "horace", "robert"],   # leg 3: the final bosses
 ]
 
 

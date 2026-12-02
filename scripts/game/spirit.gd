@@ -121,6 +121,11 @@ var _death := 0.0
 ## A still, animated portrait of a spirit (the boss briefing): no movement, and
 ## nothing drawn from the run's random numbers.
 var portrait := false
+var sealed := false         ## a Red Altar before Robert's wave: can't be harmed or targeted
+var altar := false          ## a Red Altar: stands still, never reaches the fire
+var dmg_mult := 1.0         ## Robert: set by the battle from his altars (Exalted / Fallen God)
+var altars_up := -1         ## Robert: altars still standing (-1: none planned)
+var _fall_fx := 9.0         ## Robert: time since his aureole shattered
 func setup_portrait(b, k: String) -> void:
 	board = b
 	kind = k
@@ -254,8 +259,11 @@ func hit(amount: float, flash := true, src := "") -> void:
 		return
 	if down_t > 0.0:   # lying in the mud: nothing to hit
 		return
+	if sealed:
+		return
 	if dais_at > 0.0:
 		amount = _king_hit(amount)
+	amount *= dmg_mult
 	if studied > 0.0 and src != "":
 		_taken[src] = _taken.get(src, 0.0) + amount
 		if studied_src == "" or _taken[src] > _taken[studied_src]:
@@ -286,6 +294,7 @@ func _process(delta: float) -> void:
 	if portrait:
 		queue_redraw()
 		return
+	_fall_fx += delta
 	_flash = maxf(0.0, _flash - delta)
 	scorch_t = maxf(0.0, scorch_t - delta)
 	_fade_in = minf(1.0, _fade_in + delta / fade_time)
@@ -293,6 +302,10 @@ func _process(delta: float) -> void:
 		_death += delta
 		if _death > 0.35:
 			queue_free()
+		queue_redraw()
+		return
+	if altar:   # a Red Altar just stands there
+		position = board.proj(world)
 		queue_redraw()
 		return
 	_arc = maxf(0.0, _arc - delta)
@@ -591,6 +604,12 @@ func _draw() -> void:
 		return
 	if studied > 0.0:
 		_draw_horace()
+		return
+	if altar:
+		_draw_altar()
+		return
+	if kind == "robert":
+		_draw_robert()
 		return
 	if kind == "crown_guard":
 		_draw_guard()
@@ -1030,6 +1049,145 @@ func _draw_boris() -> void:
 ## shoulder cape, a gold chain and medallion, stern gold eyes and a tall gold crown
 ## sat on his head. Mid-Coronation the crown blazes and gold rings rise; Crownless
 ## the crown is gone, his streaks burn red and he shakes.
+## Robert, the Red God: a deep crimson Wisp with a pulsing molten-gold core, a
+## great gold aureole of rays turning behind him (cracking as his altars fall,
+## shattering when the last does), a floating gold ring above his head, two
+## short horns of flame, blazing white eyes under fierce brows, and red embers
+## drifting down off him.
+func _draw_robert() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var t := _t
+	var bob: float = sin(t * 1.4) * s * 0.05
+	_oval(Vector2(0, 2), s * 0.9, s * 0.25, Color(0, 0, 0, 0.32 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var gold := Color(1.0, 0.78, 0.3)
+	# The aureole: a gold disc of rays, turning; cracked per fallen altar.
+	var up := altars_up if altars_up >= 0 else 3
+	if up > 0:
+		var gr := s * 3.0
+		draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(1.0, 0.55, 0.2, 0.35 * alpha))
+		var rot := t * 0.1
+		draw_circle(Vector2.ZERO, s * 1.55, Color(1.0, 0.72, 0.3, 0.16 * alpha))   # a soft gold disc
+		for i in 16:   # slender rays, long and short in turn
+			var a := rot + i * TAU / 16.0
+			var dir := Vector2(cos(a), sin(a))
+			var nrm := Vector2(-dir.y, dir.x)
+			var ln := s * (2.15 if i % 2 == 0 else 1.8)
+			var w := s * (0.06 if i % 2 == 0 else 0.04)
+			draw_colored_polygon(PackedVector2Array([dir * s * 1.3 + nrm * w, dir * ln, dir * s * 1.3 - nrm * w]), Color(gold, (0.7 if i % 2 == 0 else 0.45) * alpha))
+		draw_arc(Vector2.ZERO, s * 1.3, 0.0, TAU, 64, Color(gold, 0.9 * alpha), maxf(2.0, s * 0.08), true)
+		draw_arc(Vector2.ZERO, s * 1.55, 0.0, TAU, 64, Color(gold, 0.45 * alpha), maxf(1.5, s * 0.035), true)
+		for c in 3 - up:   # cracks: a dark jagged split across the ring band
+			var a := -0.4 + c * 2.3
+			var pts := PackedVector2Array()
+			for j in 4:
+				var aa := a + (0.07 if j % 2 else -0.07)
+				pts.append(Vector2(cos(aa), sin(aa)) * s * (1.2 + j * 0.13))
+			draw_polyline(pts, Color(0.2, 0.03, 0.02, 0.95 * alpha), maxf(2.0, s * 0.07), true)
+	elif _fall_fx < 1.6:   # shattered: gold shards flying out and fading
+		var f := _fall_fx / 1.6
+		for i in 16:
+			var a := i * TAU / 16.0 + 0.2
+			var p := Vector2(cos(a), sin(a)) * s * (1.3 + f * 2.4) + Vector2(0, f * f * s * 1.5)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.08, 0), p + Vector2(0, -s * 0.16), p + Vector2(s * 0.08, 0.02 * s)]), Color(gold, (1.0 - f) * alpha))
+	# A red glow, deeper once he has fallen.
+	var rg := s * 2.1 * (1.0 + 0.06 * sin(t * 2.2))
+	draw_texture_rect(_glow_tex(), Rect2(-rg, -rg, rg * 2.0, rg * 2.0), false, Color(0.9, 0.1, 0.08, 0.5 * alpha))
+	# Horns of flame.
+	for side in [-1.0, 1.0]:
+		var base := Vector2(side * s * 0.55, -s * 0.72)
+		var flick := sin(t * 7.0 + side) * s * 0.06
+		var tip := base + Vector2(side * s * 0.38 + flick, -s * 0.62)
+		var mid := base + Vector2(side * s * 0.05, -s * 0.35)
+		draw_colored_polygon(PackedVector2Array([base - Vector2(side * s * 0.2, 0), mid + Vector2(side * s * 0.12, 0), tip, base + Vector2(side * s * 0.14, s * 0.06)]), Color(1.0, 0.35, 0.1, alpha))
+		draw_colored_polygon(PackedVector2Array([base - Vector2(side * s * 0.08, -s * 0.02), base.lerp(tip, 0.75), base + Vector2(side * s * 0.08, s * 0.04)]), Color(1.0, 0.8, 0.35, alpha))
+	# The body: deep crimson over a pulsing molten-gold core.
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color(1.0, 0.8, 0.6), 0.3)
+	draw_circle(Vector2.ZERO, s, Color(col, alpha))
+	var core := 0.5 + 0.25 * sin(t * 2.2)   # the molten core: a soft glow deep inside, low in his body
+	var cr := s * 0.95
+	draw_texture_rect(_glow_tex(), Rect2(Vector2(-cr, -cr + s * 0.3), Vector2(cr, cr) * 2.0), false, Color(1.0, 0.55, 0.12, core * 0.45 * alpha))
+	draw_circle(Vector2(-s * 0.35, -s * 0.42), s * 0.36, Color(1, 0.8, 0.75, 0.08 * alpha))
+	# Blazing white eyes under fierce brows.
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var look: Vector2 = (fwd.normalized() if fwd.length() > 0.01 else Vector2.DOWN) * s * 0.03
+	var ink := Color(0.12, 0.0, 0.02, alpha)
+	for side in [-1.0, 1.0]:
+		var e := Vector2(side * s * 0.3, -s * 0.16) + look
+		var eg := s * 0.3
+		draw_texture_rect(_glow_tex(), Rect2(e.x - eg, e.y - eg, eg * 2.0, eg * 2.0), false, Color(1, 0.95, 0.85, 0.6 * alpha))
+		draw_colored_polygon(PackedVector2Array([e + Vector2(-side * s * 0.18, -s * 0.02), e + Vector2(side * s * 0.16, -s * 0.07),
+			e + Vector2(side * s * 0.2, s * 0.02), e + Vector2(-side * s * 0.08, s * 0.07)]), Color(1, 1, 0.95, alpha))
+		draw_line(e + Vector2(-side * s * 0.26, -s * 0.06), e + Vector2(side * s * 0.24, -s * 0.2), ink, maxf(3.0, s * 0.09))
+	# A gold crown-circlet on his brow, between his horns: a ring with five points on its front.
+	var ry := -s * 0.86 + sin(t * 1.8) * s * 0.02
+	var rx := s * 0.56
+	var rz := s * 0.14
+	_oval_ring(Vector2(0, ry), rx, rz, Color(gold, alpha))
+	for i in 5:
+		var a := PI * (0.15 + 0.7 * i / 4.0)
+		var b := Vector2(cos(a) * rx, ry + sin(a) * rz)
+		var hgt := s * (0.34 if i == 2 else (0.26 if i % 2 else 0.2))
+		draw_colored_polygon(PackedVector2Array([b + Vector2(-s * 0.05, 0), b + Vector2(0, -hgt), b + Vector2(s * 0.05, 0)]), Color(gold, alpha))
+	draw_circle(Vector2(0, ry + rz - s * 0.24), s * 0.035, Color(1.0, 0.3, 0.2, alpha))
+	# Embers drifting down off him.
+	for i in 6:
+		var f := fmod(t * 0.35 + i / 6.0, 1.0)
+		var x := sin(i * 2.7 + t * 0.6) * s * 0.9
+		draw_circle(Vector2(x, s * 0.4 + f * s * 1.6), s * 0.04 * (1.0 - f), Color(1.0, 0.35, 0.15, (1.0 - f) * alpha))
+	draw_set_transform(Vector2.ZERO)
+
+
+## A Red Altar: a stepped stone plinth holding a small crimson-and-gold statue of
+## Robert (an orb under a gold halo), glowing; cracks spread through it as it
+## weakens, and it bursts apart when broken.
+func _draw_altar() -> void:
+	var s: float = 19.5 * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var dmg := 1.0 - hp / max_hp
+	var t := _t
+	_oval(Vector2(0, 3), s * 1.5, s * 0.45, Color(0, 0, 0, 0.35 * alpha))
+	var gr := s * 2.4 * (1.0 + 0.05 * sin(t * 2.0))
+	draw_texture_rect(_glow_tex(), Rect2(Vector2(-gr, -gr - s * 1.6), Vector2(gr, gr) * 2.0), false, Color(0.9, 0.12, 0.1, 0.35 * alpha))
+	var stone := Color(0.32, 0.26, 0.26).lerp(Color(1, 0.9, 0.85), 0.25 if _flash > 0.0 else 0.0)
+	# Two steps and a pillar.
+	draw_rect(Rect2(-s * 1.2, -s * 0.5, s * 2.4, s * 0.5), Color(stone.darkened(0.25), alpha))
+	draw_rect(Rect2(-s * 0.9, -s * 1.0, s * 1.8, s * 0.5), Color(stone, alpha))
+	draw_rect(Rect2(-s * 0.55, -s * 2.0, s * 1.1, s * 1.0), Color(stone.lightened(0.08), alpha))
+	draw_rect(Rect2(-s * 0.9, -s * 1.0, s * 1.8, s * 0.08), Color(1.0, 0.75, 0.3, 0.8 * alpha))
+	draw_rect(Rect2(-s * 0.65, -s * 2.1, s * 1.3, s * 0.12), Color(1.0, 0.75, 0.3, 0.9 * alpha))
+	# The statue: a crimson orb with a gold halo of rays.
+	var c := Vector2(0, -s * 2.75)
+	for i in 12:
+		var a := i * TAU / 12.0 + t * 0.2
+		draw_line(c + Vector2(cos(a), sin(a)) * s * 0.55, c + Vector2(cos(a), sin(a)) * s * 0.85, Color(1.0, 0.78, 0.3, 0.85 * alpha), maxf(1.5, s * 0.08))
+	draw_circle(c, s * 0.55, Color(0.63, 0.07, 0.11, alpha))
+	draw_circle(c + Vector2(0, s * 0.08), s * 0.24, Color(1.0, 0.65, 0.2, (0.55 + 0.25 * sin(t * 2.4)) * alpha))
+	# Cracks spread as it weakens.
+	var cracks := int(dmg * 5.0)
+	for i in cracks:
+		var x := -s * 0.4 + i * s * 0.22
+		draw_polyline(PackedVector2Array([Vector2(x, -s * 2.0), Vector2(x + s * 0.12, -s * 1.6), Vector2(x - s * 0.05, -s * 1.25), Vector2(x + s * 0.1, -s * 0.9)]),
+			Color(0.08, 0.02, 0.02, 0.9 * alpha), maxf(1.5, s * 0.07))
+	if sealed:   # a red ward over it, runes turning, until Robert's wave
+		var c2 := Vector2(0, -s * 1.7)
+		var rr := s * 2.0
+		draw_circle(c2, rr, Color(0.9, 0.15, 0.12, (0.12 + 0.04 * sin(t * 2.5)) * alpha))
+		draw_arc(c2, rr, 0.0, TAU, 48, Color(1.0, 0.45, 0.3, 0.7 * alpha), maxf(1.5, s * 0.07), true)
+		for i in 8:
+			var a := t * 0.6 + i * TAU / 8.0
+			var p := c2 + Vector2(cos(a), sin(a)) * rr * 0.86
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 0.14), p + Vector2(s * 0.1, 0), p + Vector2(0, s * 0.14), p + Vector2(-s * 0.1, 0)]), Color(1.0, 0.7, 0.35, 0.8 * alpha))
+	# A small health bar.
+	if hp < max_hp and not dead:
+		var w := s * 2.2
+		draw_rect(Rect2(-w / 2.0, -s * 3.75, w, s * 0.22), Color(0, 0, 0, 0.7 * alpha))
+		draw_rect(Rect2(-w / 2.0, -s * 3.75, w * hp / max_hp, s * 0.22), Color(0.95, 0.3, 0.25, alpha))
+
+
 ## Horace, the Skilled: a gold Wisp with a deep orange swirl turning round his
 ## face, a flickering silver and red aura, steady determined eyes, and a faint
 ## bronze star behind him. Arcs through the air on a leap; his Studied source
