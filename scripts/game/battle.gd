@@ -1111,6 +1111,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		AudioDirector.start_boss_music()
 		var bd: Dictionary = Defs.SPIRITS[kind]
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
+		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
@@ -2150,7 +2151,7 @@ func _maybe_brief() -> void:
 	if not boss_wave or phase != Phase.PREP or Run.autoplay:
 		return
 	var id: String = Run.boss_for(Run.night)
-	if Run.dev_mode or id not in Profile.bosses_seen:
+	if Run.dev_mode or not Profile.seen_boss(id):
 		_show_brief()
 
 
@@ -2158,6 +2159,7 @@ func _show_brief() -> void:
 	_close_brief()
 	var id: String = Run.boss_for(Run.night)
 	var d: Dictionary = Defs.SPIRITS[id]
+	var known := Profile.seen_boss(id)   # met before: portrait and full rules; else "?" and hints
 	_brief_dim = ColorRect.new()
 	_brief_dim.color = Color(0, 0, 0, 0.6)
 	_brief_dim.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2177,21 +2179,32 @@ func _show_brief() -> void:
 	frame.set_corner_radius_all(10)
 	pic.add_theme_stylebox_override("panel", frame)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var holder := Node2D.new()
-	var sp := Spirit.new()
-	sp.setup_portrait(board, id)
-	var r := 52.0
-	var k: float = r / (15.0 * sp.size_k * board.view_scale)
-	holder.scale = Vector2(k, k)
-	holder.position = Vector2(95, 115 + 1.7 * r)
-	holder.add_child(sp)
-	pic.add_child(holder)
+	if known:
+		var holder := Node2D.new()
+		var sp := Spirit.new()
+		sp.setup_portrait(board, id)
+		var r := 52.0
+		var k: float = r / (15.0 * sp.size_k * board.view_scale)
+		holder.scale = Vector2(k, k)
+		holder.position = Vector2(95, 115 + 1.7 * r)
+		holder.add_child(sp)
+		pic.add_child(holder)
+	else:   # not met yet: just a question mark
+		var q := Label.new()
+		q.text = "?"
+		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q.add_theme_font_override("font", Style.display_font())
+		q.add_theme_font_size_override("font_size", 120)
+		q.add_theme_color_override("font_color", Color(Style.ACCENT, 0.85))
+		pic.add_child(q)
 	row.add_child(pic)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	var tag := Label.new()
 	var title := "Final boss" if Defs.leg_of(Run.night) >= Defs.LEGS - 1 else "Boss"
-	tag.text = title + ("  ·  first meeting" if id not in Profile.bosses_seen else "")
+	tag.text = title + ("" if known else "  ·  first meeting")
 	tag.add_theme_font_size_override("font_size", 17)
 	tag.add_theme_color_override("font_color", Style.MUTE)
 	box.add_child(tag)
@@ -2201,7 +2214,7 @@ func _show_brief() -> void:
 	h.add_theme_font_size_override("font_size", 42)
 	h.add_theme_color_override("font_color", Style.ACCENT)
 	box.add_child(h)
-	for line in d.get("brief", [d.get("blurb", "")]):
+	for line in d.get("brief" if known else "hint", [d.get("blurb", "")]):
 		var l := Label.new()
 		l.text = "•  " + line
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2210,7 +2223,8 @@ func _show_brief() -> void:
 		l.add_theme_color_override("font_color", Style.FG)
 		box.add_child(l)
 	var hint := Label.new()
-	hint.text = "Tap the boss bar during prep to read this again."
+	hint.text = "Tap the boss bar during prep to read this again." if known \
+		else "Face this boss once to learn more. Tap the boss bar during prep to read this again."
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Style.MUTE)
 	box.add_child(hint)
@@ -2230,7 +2244,6 @@ func _show_brief() -> void:
 func _close_brief() -> void:
 	if _brief_card == null:
 		return
-	Profile.see_boss(_brief_card.get_meta("boss"))
 	_brief_card.queue_free()
 	_brief_dim.queue_free()
 	_brief_card = null

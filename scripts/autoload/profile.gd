@@ -66,12 +66,23 @@ func buy_outfit(id: String) -> bool:
 	return true
 
 
-## A boss's briefing has been shown (Dev Corner runs don't count).
+var _dev_seen: Array = []   ## bosses met in Dev Corner runs this session (never saved)
+
+
+## A boss has been met (it appeared in a battle). Dev Corner meetings last
+## only until the game closes.
 func see_boss(id: String) -> void:
-	if Run.dev_mode or id in bosses_seen:
+	if seen_boss(id):
+		return
+	if Run.dev_mode:
+		_dev_seen.append(id)
 		return
 	bosses_seen.append(id)
 	_save()
+
+
+func seen_boss(id: String) -> bool:
+	return id in bosses_seen or id in _dev_seen
 
 
 func has_outfit(id: String) -> bool:
