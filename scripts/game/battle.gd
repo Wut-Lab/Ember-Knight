@@ -69,6 +69,8 @@ var _carl_lanes: Array = []   # the lane(s) with the most spirits coming
 var _carl_count := 0
 var _carl_view: Control       # the badge, over everything
 var _carl_trail: Control      # the glowing lane, under spirits and Char
+var _royal_road: Control      # the Ember King's carpet and dais
+var _king_lane := -1          ## the Ember King's trail this wave (-1: no king)
 var _props: Array = []   ## the stagecoach and horse Char is guarding
 var _spawn_queue: Array = []
 var _spawn_timer := 0.0
@@ -151,6 +153,10 @@ func _ready() -> void:
 	_carl_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_carl_trail.draw_fn = _draw_carl_trail
 	_world.add_child(_carl_trail)
+	_royal_road = DrawProxy.new()
+	_royal_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_royal_road.draw_fn = _draw_royal_road
+	_world.add_child(_royal_road)
 	_world.add_child(_entities)
 	_world.add_child(_fx)
 	_carl_view = DrawProxy.new()
@@ -306,6 +312,10 @@ func _start_prep() -> void:
 	_boss_intro = false
 	mod = "" if ambush or boss_wave else Defs.roll_wave_mod(Run.night, Run.rng)
 	_swarm_lane = Run.rng.randi() % board.lane_count if mod == "swarmy" else -1
+	_king_lane = -1
+	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("dais_at"):   # the Ember King lays out his road
+		_king_lane = Run.rng.randi() % board.lane_count
+	_royal_road.queue_redraw()
 	_plan_carl()
 	_update_hud()
 	if ambush:
@@ -665,6 +675,8 @@ func _process(delta: float) -> void:
 			begin_wave()
 	if Run.autoplay and phase == Phase.PREP:
 		_autoplay_step(delta)
+	if _king_lane >= 0 and (phase == Phase.PREP or _king_alive()):   # the carpet's drifting diamonds
+		_royal_road.queue_redraw()
 	if _carl_view.visible:
 		_carl_view.queue_redraw()
 		_carl_trail.queue_redraw()
@@ -833,6 +845,72 @@ func _plan_carl() -> void:
 
 ## Carl's trail: a soft gold band down the lane (under the spirits and Char),
 ## fading in and out at the ends, with sparks drifting toward camp.
+## The Ember King's road: a crimson carpet with gold edges down his trail, ending
+## at a round gold dais where he'll halt to be crowned.
+func _draw_royal_road(ci: CanvasItem) -> void:
+	if _king_lane < 0:
+		return
+	var vs: float = board.view_scale
+	var L: float = board.path_lengths[_king_lane]
+	var end: float = L - Defs.SPIRITS[Run.boss_for(Run.night)]["dais_at"]
+	var pts := PackedVector2Array()
+	var d := 0.0
+	while d < end:
+		pts.append(board.proj(board.path_point(_king_lane, d)))
+		d += 8.0
+	pts.append(board.proj(board.path_point(_king_lane, end)))
+	if pts.size() < 2:
+		return
+	var w := 30.0 * vs
+	ci.draw_polyline(pts, Color(0.18, 0.02, 0.04, 0.55), w + 8.0 * vs, true)
+	ci.draw_polyline(pts, Color("#d8a23a"), w + 3.0 * vs, true)
+	ci.draw_polyline(pts, Color("#8e1622"), w - 3.0 * vs, true)
+	ci.draw_polyline(pts, Color("#a8202c"), w * 0.45, true)
+	var t := Time.get_ticks_msec() / 1000.0
+	var step := 48.0
+	var s := fmod(t * 20.0, step)
+	while s < end - 20.0:   # gold diamonds down the middle, drifting toward the dais
+		var p: Vector2 = board.proj(board.path_point(_king_lane, s))
+		var r := 5.0 * vs
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 1.3, 0), p + Vector2(0, r), p + Vector2(-r * 1.3, 0)]), Color("#e6b44a"))
+		s += step
+	# The dais: a stepped round stone platform with a gold rim and a crown sigil.
+	var c: Vector2 = board.proj(board.path_point(_king_lane, end))
+	var K: float = Board.K
+	for step_i in 2:
+		var r := (62.0 - step_i * 14.0) * vs
+		var y := -step_i * 7.0 * vs
+		_ellipse(ci, c + Vector2(0, y + 6.0 * vs), r, r * K, Color(0.1, 0.07, 0.06, 0.9))
+		_ellipse(ci, c + Vector2(0, y), r, r * K, Color("#4a3a33") if step_i == 0 else Color("#5c4a40"))
+		var rim := PackedVector2Array()
+		for i in 33:
+			var a := TAU * i / 32.0
+			rim.append(c + Vector2(cos(a) * r, y + sin(a) * r * K))
+		ci.draw_polyline(rim, Color("#e0aa40"), 2.5 * vs, true)
+	var top := c + Vector2(0, -7.0 * vs)
+	_ellipse(ci, top, 30.0 * vs, 30.0 * vs * K, Color("#8e1622"))
+	var g := 0.6 + 0.4 * sin(t * 2.0)
+	var cw := 14.0 * vs   # a flat gold crown sigil on the cushion
+	var ch := 9.0 * vs * K * 2.0
+	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-cw, ch * 0.4), top + Vector2(-cw, -ch * 0.4), top + Vector2(-cw * 0.5, 0),
+		top + Vector2(0, -ch * 0.6), top + Vector2(cw * 0.5, 0), top + Vector2(cw, -ch * 0.4), top + Vector2(cw, ch * 0.4)]), Color(1.0, 0.8, 0.3, 0.7 + 0.3 * g))
+
+
+func _ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 32:
+		var a := TAU * i / 32.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	ci.draw_colored_polygon(pts, col)
+
+
+func _king_alive() -> bool:
+	for sp in spirits:
+		if sp.dais_at > 0.0 and not sp.dead:
+			return true
+	return _spawn_queue.size() > 0
+
+
 func _draw_carl_trail(ci: CanvasItem) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var gold := Color("#ffd58f")
@@ -891,6 +969,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	if lane < 0:
 		lane = Run.rng.randi() % board.lane_count
 	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size(), wave)
+	if Defs.SPIRITS[kind].has("dais_at") and _king_lane >= 0:
+		lane = _king_lane   # he walks his carpet
 	if Defs.SPIRITS[kind].get("boss", false):
 		hp_scale = Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
 	if Run.shrine_curse:
@@ -925,6 +1005,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
+	if sp.boss and Defs.SPIRITS[kind].has("guards"):   # the Ember King walks in with his guard
+		_on_summoned(sp, Defs.SPIRITS[kind]["guards"])
 	return sp
 
 
@@ -938,6 +1020,11 @@ func _on_summoned(boss, count: int) -> void:
 	for i in count:
 		var r = _spawn(bd.get("minion", "sun_ray"), boss.path_idx)
 		r.place_at(maxf(0.0, boss.dist - 6.0 * i))
+		if r.orbit_r > 0.0:   # Crown Guards circle their king
+			r.liege = boss
+			r.orbit_a = TAU * i / count + randf() * 0.4
+			boss.guards.append(r)
+			r._guard_tick(0.0)
 
 
 ## A Mud Wisp sinks into the mud; it will get back up, slower.

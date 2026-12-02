@@ -91,6 +91,15 @@ var _shield_t := 0.0       ## counts up; Shield Wall while it's past shield_ever
 var _clang := 0.0          ## time left on the visible block flash
 var _clang_cd := 0.0       ## keeps the clang sound from stacking
 var boost := 1.0           ## speed multiplier set by the battle (Frederick's fog)
+var dais_at := 0.0         ## >0 (Ember King): halts this far (along the trail) from the fire to be crowned
+var guards: Array = []     ## Ember King: his Crown Guards
+var liege = null           ## Crown Guard: the king it circles
+var orbit_a := 0.0
+var orbit_r := 0.0
+var _crown := -1.0         ## time left on the Coronation; -1 not yet, -2 over
+var _crown_dmg := 0.0      ## damage taken during the Coronation
+var crownless := false     ## the crown shattered
+var _crown_fx := 0.0       ## time since the Coronation ended (burst / shatter flash)
 
 var board
 var _t := 0.0
@@ -139,6 +148,9 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	shield_time = d.get("shield_time", 0.0)
 	shield_slow = d.get("shield_slow", 1.0)
 	_shield_t = shield_every * 0.3
+	dais_at = d.get("dais_at", 0.0)
+	orbit_r = d.get("orbit_r", 0.0)
+	_crown_fx = 9.0
 	hover_at = d.get("hover_at", 0.0)
 	hover_time = d.get("hover_time", 0.0)
 	dive_mult = d.get("dive_mult", 1.0)
@@ -210,6 +222,8 @@ func hit(amount: float, flash := true) -> void:
 		return
 	if down_t > 0.0:   # lying in the mud: nothing to hit
 		return
+	if dais_at > 0.0:
+		amount = _king_hit(amount)
 	hp -= amount
 	if flash:
 		_flash = 0.12
@@ -259,6 +273,26 @@ func _process(delta: float) -> void:
 		hit(smoulder_dps * delta, false)
 		if dead:
 			return
+	if liege != null:
+		_guard_tick(delta)
+		return
+	if crowning():
+		_crown -= delta
+		if _crown <= 0.0:
+			_crowned()
+		queue_redraw()
+		return
+	_crown_fx += delta
+	if dais_at > 0.0 and _crown == -1.0 and dist >= board.path_lengths[path_idx] - dais_at:
+		_crown = Defs.SPIRITS[kind]["crown_time"]   # on the dais: his Coronation
+		_crown_dmg = 0.0
+		AudioDirector.play_sfx("coronation", -3.0)
+		for g in guards:   # "Clear the way!": the guard marches on
+			if is_instance_valid(g) and not g.dead:
+				g.liege = null
+		guards.clear()
+		queue_redraw()
+		return
 	if zap_range > 0.0 and world.length() <= zap_range:
 		# In range: hold still and zap the fire.
 		_zap_t -= delta
@@ -312,7 +346,8 @@ func _process(delta: float) -> void:
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
-	path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
+	if dais_at <= 0.0:   # the Ember King keeps to his carpet
+		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
 	if dist >= board.path_lengths[path_idx]:
 		if scare_fn.is_valid() and scare_fn.call(self):   # Hella chased it off
 			return
@@ -321,6 +356,66 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	world = board.path_point(path_idx, dist)
+	position = board.proj(world)
+	queue_redraw()
+
+
+## The Ember King mid-Coronation (halted on his dais).
+func crowning() -> bool:
+	return _crown >= 0.0 and not dead
+
+
+func living_guards() -> int:
+	guards = guards.filter(func(g): return is_instance_valid(g) and not g.dead)
+	return guards.size()
+
+
+## The Ember King takes a hit: a Crownless king takes extra, and Coronation
+## damage counts towards the shatter.
+func _king_hit(amount: float) -> float:
+	var d: Dictionary = Defs.SPIRITS[kind]
+	if crownless:
+		amount *= d["crownless_hurt"]
+	elif crowning():
+		_crown_dmg += amount
+		if _crown_dmg >= max_hp * d["crown_break"]:
+			_shatter()
+	return amount
+
+
+## The crown breaks: he charges on, Crownless.
+func _shatter() -> void:
+	_crown = -2.0
+	_crown_fx = 0.0
+	crownless = true
+	speed *= Defs.SPIRITS[kind]["crownless_speed"]
+	AudioDirector.play_sfx("crown_break", -2.0)
+	for g in guards:
+		if is_instance_valid(g) and not g.dead:
+			g.hit(g.hp + 1.0, false)
+	guards.clear()
+
+
+## The Coronation finished: he heals and his guard is filled up again.
+func _crowned() -> void:
+	var d: Dictionary = Defs.SPIRITS[kind]
+	_crown = -2.0
+	_crown_fx = 0.0
+	hp = minf(max_hp, hp + max_hp * d["crown_heal"])
+	var n: int = d["guards"] - living_guards()
+	if n > 0:
+		summoned.emit(self, n)
+
+
+## A Crown Guard circles its king and falls with him.
+func _guard_tick(delta: float) -> void:
+	if not is_instance_valid(liege) or liege.dead:
+		hit(hp + 1.0, false)
+		return
+	orbit_a += delta * 0.8
+	path_idx = liege.path_idx
+	dist = liege.dist
+	world = liege.world + Vector2(cos(orbit_a), sin(orbit_a)) * orbit_r
 	position = board.proj(world)
 	queue_redraw()
 
@@ -428,6 +523,12 @@ func _helio_tick(delta: float) -> void:
 func _draw() -> void:
 	if smoulder_t > 0.0 and not dead:
 		_draw_smoulder()
+	if dais_at > 0.0:
+		_draw_king()
+		return
+	if kind == "crown_guard":
+		_draw_guard()
+		return
 	if burn_range > 0.0:
 		_draw_helio()
 		return
@@ -858,6 +959,295 @@ func _draw_boris() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Cinderhal, the Ember King: a huge charcoal Wisp with molten gold streaks glowing
+## through him, in an embroidered crimson velvet mantle with an ermine hem and
+## shoulder cape, a gold chain and medallion, stern gold eyes and a tall gold crown
+## sat on his head. Mid-Coronation the crown blazes and gold rings rise; Crownless
+## the crown is gone, his streaks burn red and he shakes.
+func _draw_king() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var bob: float = sin(_t * 1.2) * 2.5 * board.view_scale
+	var ck := 0.0   # Coronation progress 0..1
+	if crowning():
+		ck = 1.0 - _crown / Defs.SPIRITS[kind]["crown_time"]
+	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s * 0.03 if crownless else Vector2.ZERO
+	_oval(Vector2(0, 2), s * 0.9, s * 0.25, Color(0, 0, 0, 0.32 * alpha))
+	if crowning():   # gold rings rising off the dais
+		for i in 3:
+			var f := fmod(_t * 0.8 + i / 3.0, 1.0)
+			_oval_ring(Vector2(0, 2 - f * s * 0.6), s * (0.9 + f * 0.9), s * (0.26 + f * 0.26), Color(1, 0.8, 0.3, (1.0 - f) * 0.7 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob) + shake, 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var pulse := 1.0 + sin(_t * 1.8) * 0.06
+	var gc := Color(1.0, 0.35, 0.15) if crownless else Color(1.0, 0.78, 0.3)
+	var gr: float = s * (2.7 + ck * 0.8) * pulse
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(gc, (0.5 + ck * 0.35) * alpha))
+	_draw_mantle(s, alpha)
+	# The body, with molten streaks glowing through it.
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color(1.0, 0.8, 0.55), 0.25)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.98 * alpha))
+	var lava := Color(1.0, 0.38, 0.14) if crownless else Color(1.0, 0.72, 0.26)
+	var glow_k := 0.6 + 0.3 * sin(_t * 1.6) + ck * 0.3
+	for st in [[Vector2(-0.95, -0.3), Vector2(-0.3, 0.0), Vector2(0.35, 0.78), 0.0],
+			[Vector2(-0.99, 0.12), Vector2(-0.7, 0.4), Vector2(-0.35, 0.82), 1.7],
+			[Vector2(0.95, -0.18), Vector2(0.72, 0.2), Vector2(0.58, 0.75), 0.9],
+			[Vector2(0.9, -0.52), Vector2(0.74, -0.44), Vector2(0.58, -0.3), 2.6]]:
+		var pts := PackedVector2Array()
+		for j in 21:   # a quadratic curve through the three points
+			var f := j / 20.0
+			pts.append((st[0] * (1.0 - f) * (1.0 - f) + st[1] * 2.0 * f * (1.0 - f) + st[2] * f * f) * s)
+		var k: float = glow_k * (0.8 + 0.2 * sin(_t * 1.4 + st[3]))
+		_streak(pts, s * 0.4, Color(lava, 0.1 * k * alpha))
+		_streak(pts, s * 0.2, Color(lava, 0.2 * k * alpha))
+		_streak(pts, s * 0.09, Color(lava, 0.4 * k * alpha))
+		_streak(pts, s * 0.035, Color(lava.lerp(Color(1, 0.95, 0.8), 0.35), 0.6 * k * alpha))
+	draw_circle(Vector2(-s * 0.35, -s * 0.38), s * 0.42, Color(1, 0.85, 0.6, 0.06 * alpha))
+	_draw_ermine_cape(s, alpha)
+	# Stern eyes: gold almonds under a heavy level lid (slanted and red when Crownless).
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var look: Vector2 = (fwd.normalized() if fwd.length() > 0.01 else Vector2.DOWN) * s * 0.04
+	var ink := Color(0.06, 0.03, 0.02, alpha)
+	var eyec := Color(1.0, 0.55, 0.3, alpha) if crownless else Color(1.0, 0.9, 0.55, alpha)
+	for side in [-1.0, 1.0]:
+		var e := Vector2(side * s * 0.34, -s * 0.12) + look
+		var eg := s * 0.3
+		draw_texture_rect(_glow_tex(), Rect2(e.x - eg, e.y - eg, eg * 2.0, eg * 2.0), false, Color(eyec, 0.45 * alpha))
+		var eye := PackedVector2Array([e + Vector2(-s * 0.2, 0), e + Vector2(-s * 0.08, -s * 0.07), e + Vector2(s * 0.1, -s * 0.07),
+			e + Vector2(s * 0.2, 0), e + Vector2(s * 0.06, s * 0.08), e + Vector2(-s * 0.08, s * 0.08)])
+		draw_colored_polygon(eye, eyec)
+		draw_circle(e + Vector2(0, s * 0.01), s * 0.05, ink)
+		var tilt := s * 0.09 if crownless else 0.0
+		draw_line(e + Vector2(-s * 0.25, -s * 0.07 + tilt * side), e + Vector2(s * 0.25, -s * 0.07 - tilt * side), ink, maxf(3.0, s * 0.08))
+	if not crownless:
+		_draw_crown(s, alpha, ck)
+	elif _crown_fx < 0.9:   # shards flying off
+		var f := _crown_fx / 0.9
+		for i in 9:
+			var a := -PI * 0.5 + (i - 4) * 0.35
+			var p := Vector2(0, -s * 0.8) + Vector2(cos(a), sin(a)) * s * (0.3 + f * 1.6) + Vector2(0, f * f * s * 1.2)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.06, 0), p + Vector2(0, -s * 0.12), p + Vector2(s * 0.06, 0)]), Color(1, 0.8, 0.3, (1.0 - f) * alpha))
+	if _crown_fx < 0.8 and not crownless:   # crowned: a gold burst
+		var f := _crown_fx / 0.8
+		draw_arc(Vector2.ZERO, s * (1.0 + f * 1.8), 0.0, TAU, 40, Color(1, 0.85, 0.35, (1.0 - f) * alpha), maxf(2.0, s * 0.12 * (1.0 - f)), true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A glowing streak along `pts`: a smooth ribbon, widest in the middle and
+## tapering to points at both ends.
+func _streak(pts: PackedVector2Array, w: float, col: Color) -> void:
+	var n := pts.size() - 1
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for j in pts.size():
+		var tan: Vector2 = pts[mini(j + 1, n)] - pts[maxi(j - 1, 0)]
+		var nrm := Vector2(-tan.y, tan.x).normalized()
+		var half := w * 0.5 * sin(PI * float(j) / n)
+		left.append(pts[j] + nrm * half)
+		right.append(pts[j] - nrm * half)
+	right.reverse()
+	left.append_array(right)
+	draw_colored_polygon(left, col)
+
+
+## His crimson velvet mantle: a dark wine lining, shaded folds, a gold embroidered
+## border with ember motifs, and an ermine hem with black tails.
+func _draw_mantle(s: float, alpha: float) -> void:
+	var sway := sin(_t * 1.5)
+	var hem := PackedVector2Array()
+	for j in 17:
+		var f := j / 16.0
+		hem.append(Vector2(lerpf(s * 1.42, -s * 1.42, f), s * 1.3 + sin(f * PI) * s * 0.2 + sin(_t * 1.5 + f * 6.0) * s * 0.04))
+	# Outline: rounded velvet shoulders hugging his sides, falling to a flared hem.
+	var edge := []   # [left side points top to bottom]
+	for j in 12:   # left shoulder: tucked behind his head, swelling out round his side
+		var f := j / 11.0
+		var a := lerpf(PI * 1.5, PI * 1.0, f)
+		edge.append(Vector2(cos(a), sin(a)) * s * lerpf(0.9, 1.1, smoothstep(0.35, 0.8, f)))
+	for j in range(1, 7):   # then down, flaring out to the hem
+		var f := j / 6.0
+		edge.append(Vector2(-s * lerpf(1.1, 1.42, f * f) , lerpf(0.0, s * 1.3, f)))
+	var shape := PackedVector2Array()
+	for v in edge:
+		shape.append(v)
+	for j in range(hem.size() - 1, -1, -1):
+		shape.append(hem[j])
+	for j in range(edge.size() - 1, -1, -1):
+		shape.append(Vector2(-edge[j].x, edge[j].y))
+	var lining := PackedVector2Array()
+	for v in shape:
+		lining.append(v * 1.04 + Vector2(0, s * 0.02))
+	draw_colored_polygon(lining, Color(0.24, 0.03, 0.07, alpha))
+	draw_colored_polygon(shape, Color(0.55, 0.07, 0.12, alpha))
+	# Velvet sheen: a lighter band down each side of the middle.
+	for side in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([Vector2(side * s * 0.45, -s * 0.2), Vector2(side * s * 0.75, -s * 0.1),
+			Vector2(side * s * 1.15, s * 1.3), Vector2(side * s * 0.7, s * 1.38)]), Color(0.78, 0.16, 0.22, 0.35 * alpha))
+	# Folds: curved shadows with a thin highlight beside each.
+	for x in [-1.05, -0.55, 0.0, 0.55, 1.05]:
+		var fold := PackedVector2Array()
+		var lit := PackedVector2Array()
+		for j in 9:
+			var f := j / 8.0
+			var p := Vector2(lerpf(x * 0.8, x * 1.1, f) + sway * f * f * 0.05, lerpf(-0.2, 1.32 + sin((x + 1.42) / 2.84 * PI) * 0.18, f)) * s
+			fold.append(p)
+			lit.append(p + Vector2(s * 0.07, 0))
+		draw_polyline(fold, Color(0.25, 0.02, 0.06, 0.8 * alpha), maxf(2.0, s * 0.09), true)
+		draw_polyline(lit, Color(0.9, 0.3, 0.32, 0.3 * alpha), maxf(1.0, s * 0.03), true)
+	# Gold embroidered border down both front edges, beaded, with ember motifs between.
+	var gold := Color(1.0, 0.78, 0.3, alpha)
+	for side in [-1.0, 1.0]:   # gold braid along each shoulder and side, beaded inside
+		var trim := PackedVector2Array()
+		for v in edge:
+			trim.append(Vector2(v.x * side * -1.0, v.y) * 0.94 + Vector2(0, s * 0.03))
+		draw_polyline(trim, Color(0.55, 0.35, 0.08, alpha), maxf(2.0, s * 0.08), true)
+		draw_polyline(trim, gold, maxf(1.0, s * 0.035), true)
+		for j in range(1, trim.size() - 1):
+			draw_circle(trim[j] * 0.93, s * 0.022, gold)
+	for m in [Vector2(-1.1, 0.75), Vector2(1.1, 0.75), Vector2(-0.95, 1.08), Vector2(0.95, 1.08), Vector2(-0.6, 1.2), Vector2(0.6, 1.2), Vector2(-1.15, 0.35), Vector2(1.15, 0.35)]:
+		var c: Vector2 = m * s
+		var r := s * 0.07
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 1.6), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), Color(1.0, 0.75, 0.28, 0.85 * alpha))
+		draw_circle(c + Vector2(0, -r * 0.1), r * 0.35, Color(1.0, 0.45, 0.15, alpha))
+	draw_polyline(hem, gold, maxf(2.0, s * 0.34), true)   # a gold band just above the fur
+	# Ermine hem: thick white fur with black tails.
+	draw_polyline(hem, Color(0.72, 0.7, 0.68, alpha), maxf(4.0, s * 0.26), true)
+	draw_polyline(hem, Color(0.97, 0.95, 0.91, alpha), maxf(3.0, s * 0.2), true)
+	for j in range(1, 16, 2):
+		_ermine_tail(hem[j] + Vector2(0, -s * 0.02), s)
+
+
+## A black ermine tail: a little teardrop hanging point-down.
+func _ermine_tail(c: Vector2, s: float) -> void:
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.035, -s * 0.03), c + Vector2(s * 0.035, -s * 0.03), c + Vector2(0, s * 0.08)]), Color(0.07, 0.05, 0.05, alpha))
+	draw_circle(c + Vector2(0, -s * 0.03), s * 0.035, Color(0.07, 0.05, 0.05, alpha))
+
+
+## The ermine shoulder cape over his lower front, a gold chain and an ember medallion.
+func _draw_ermine_cape(s: float, alpha: float) -> void:
+	var cape := PackedVector2Array()
+	for j in 21:   # top edge follows the body
+		var a := lerpf(PI * 0.1, PI * 0.9, j / 20.0)
+		cape.append(Vector2(cos(a), sin(a)) * s * 0.8)
+	for j in 21:   # scalloped bottom edge, just outside the body
+		var a := lerpf(PI * 0.9, PI * 0.1, j / 20.0)
+		cape.append(Vector2(cos(a), sin(a)) * s * (1.06 + 0.04 * cos(j * PI)))
+	draw_colored_polygon(cape, Color(0.97, 0.95, 0.91, alpha))
+	var shade := PackedVector2Array()
+	for j in 21:
+		var a := lerpf(PI * 0.1, PI * 0.9, j / 20.0)
+		shade.append(Vector2(cos(a), sin(a)) * s * 0.8)
+	draw_polyline(shade, Color(0.7, 0.68, 0.66, alpha), maxf(1.5, s * 0.05), true)
+	for j in 6:
+		var a := lerpf(PI * 0.2, PI * 0.8, j / 5.0)
+		_ermine_tail(Vector2(cos(a), sin(a)) * s * (0.93 if j % 2 == 0 else 0.88), s)
+	# Gold chain sagging across the cape to an ember medallion.
+	var chain := PackedVector2Array()
+	for j in 15:
+		var f := j / 14.0
+		var x := lerpf(-s * 0.62, s * 0.62, f)
+		chain.append(Vector2(x, s * 0.62 + sin(f * PI) * s * 0.3))
+	for j in chain.size():
+		draw_circle(chain[j], s * 0.03, Color(1.0, 0.8, 0.32, alpha) if j % 2 == 0 else Color(0.75, 0.5, 0.12, alpha))
+	var m := Vector2(0, s * 0.98)
+	draw_circle(m, s * 0.14, Color(0.7, 0.45, 0.1, alpha))
+	draw_circle(m, s * 0.115, Color(1.0, 0.8, 0.3, alpha))
+	var eg := s * 0.22
+	draw_texture_rect(_glow_tex(), Rect2(m.x - eg, m.y - eg, eg * 2.0, eg * 2.0), false, Color(1, 0.45, 0.15, 0.6 * alpha))
+	draw_circle(m, s * 0.06, Color(0.9, 0.2, 0.08, alpha))
+
+
+## His crown, sat on his head: a gold band that curves round his brow and five points
+## tipped with embers. It blazes mid-Coronation (`blaze` 0..1).
+func _draw_crown(s: float, alpha: float, blaze: float) -> void:
+	var gold := Color(1.0, 0.78, 0.25, alpha).lerp(Color(1, 0.97, 0.8, alpha), blaze * 0.6)
+	var deep := Color(0.62, 0.4, 0.08, alpha)
+	var base := -s * 0.5          # bottom of the band at its middle
+	var band := s * 0.17
+	var w := s * 0.8              # half-width: the head's width there
+	if blaze > 0.0:
+		var g := s * (0.9 + blaze * 0.6)
+		draw_texture_rect(_glow_tex(), Rect2(-g, base - s * 0.45 - g, g * 2.0, g * 2.0), false, Color(1, 0.85, 0.4, 0.7 * blaze * alpha))
+	var curve := func(x: float) -> float: return s * 0.1 * (1.0 - (x / w) * (x / w))   # band dips in the middle: round the head
+	draw_colored_polygon(PackedVector2Array([Vector2(-w, base), Vector2(w, base), Vector2(w * 0.85, base + s * 0.12), Vector2(-w * 0.85, base + s * 0.12)]), Color(0, 0, 0, 0.35 * alpha))   # its shadow on his brow
+	var pts := PackedVector2Array()
+	var tips := []
+	for j in 11:   # top edge of the band, with the points rising from it
+		var x := lerpf(-w, w, j / 10.0)
+		pts.append(Vector2(x, base - band + curve.call(x)))
+	var outline := PackedVector2Array()
+	outline.append(Vector2(-w, base + curve.call(-w)))
+	outline.append(Vector2(-w, base - band + curve.call(-w)))
+	for i in 5:
+		var x := lerpf(-w, w, (i + 0.5) / 5.0)
+		var h := s * (0.6 if i == 2 else (0.46 if i % 2 == 1 else 0.36))
+		var y: float = base - band + curve.call(x)
+		outline.append(Vector2(x - w * 0.15, y))
+		outline.append(Vector2(x, y - h))
+		tips.append(Vector2(x, y - h))
+		outline.append(Vector2(x + w * 0.15, y))
+	outline.append(Vector2(w, base - band + curve.call(w)))
+	for j in 11:   # bottom edge, right to left
+		var x := lerpf(w, -w, j / 10.0)
+		outline.append(Vector2(x, base + curve.call(x)))
+	draw_colored_polygon(outline, gold)
+	draw_polyline(outline + PackedVector2Array([outline[0]]), deep, maxf(1.5, s * 0.035), true)
+	draw_polyline(pts, deep, maxf(1.0, s * 0.025), true)
+	for i in 5:   # jewels round the band
+		var x := lerpf(-w * 0.7, w * 0.7, i / 4.0)
+		var j := Vector2(x, base - band * 0.5 + curve.call(x))
+		draw_circle(j, s * 0.05, Color(0.8, 0.1, 0.12, alpha) if i % 2 == 0 else Color(0.2, 0.4, 0.9, alpha))
+		draw_circle(j + Vector2(-s * 0.015, -s * 0.015), s * 0.015, Color(1, 1, 1, 0.6 * alpha))
+	for t in tips:   # ember tips
+		var eg := s * (0.14 + blaze * 0.1)
+		draw_texture_rect(_glow_tex(), Rect2(t.x - eg, t.y - eg, eg * 2.0, eg * 2.0), false, Color(1, 0.5, 0.15, 0.8 * alpha))
+		draw_circle(t, s * 0.05, Color(1, 0.6, 0.2, alpha))
+
+
+## A Crown Guard: a small pale-gold Wisp in a steel kettle helm with a little spear.
+## Marching (no king to circle) it leans forward, spear lowered like a lance.
+func _draw_guard() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var march: bool = liege == null
+	var y: float = -s * 1.7 + sin(_t * (6.0 if march else 3.0) + orbit_a) * 3.0 * board.view_scale
+	_oval(Vector2(0, 2), s * 0.6, s * 0.18, Color(0, 0, 0, 0.3 * alpha))
+	draw_set_transform(Vector2(0, y), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var gr := s * 2.2
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(1, 0.85, 0.45, 0.45 * alpha))
+	# Spear: upright beside it, or lowered towards the fire like a lance on the march.
+	var steel := Color(0.75, 0.78, 0.82, alpha)
+	var wood := Color(0.45, 0.3, 0.15, alpha)
+	var fdir: Vector2 = board.proj(Vector2.ZERO) - position
+	fdir = fdir.normalized() if fdir.length() > 0.01 else Vector2.DOWN
+	var a0 := Vector2(s * 0.95, s * 0.9) if not march else -fdir * s * 1.2 + Vector2(0, s * 0.4)
+	var a1 := Vector2(s * 0.95, -s * 1.5) if not march else fdir * s * 1.5 + Vector2(0, s * 0.2)
+	draw_line(a0, a1, wood, maxf(1.5, s * 0.1))
+	var dir := (a1 - a0).normalized()
+	var nrm := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([a1 + nrm * s * 0.12, a1 + dir * s * 0.4, a1 - nrm * s * 0.12]), steel)
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.8)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.95 * alpha))
+	# Kettle helm: a steel dome with a wide brim.
+	var dome := PackedVector2Array()
+	for j in 13:
+		var a := lerpf(PI, TAU, j / 12.0)
+		dome.append(Vector2(cos(a) * s * 0.82, -s * 0.3 + sin(a) * s * 0.75))
+	draw_colored_polygon(dome, steel)
+	draw_line(Vector2(-s * 1.15, -s * 0.28), Vector2(s * 1.15, -s * 0.28), Color(0.55, 0.58, 0.62, alpha), maxf(2.0, s * 0.16))
+	draw_circle(Vector2(-s * 0.3, -s * 0.75), s * 0.1, Color(1, 1, 1, 0.4 * alpha))
+	var ink := Color(0.1, 0.07, 0.03, alpha)
+	for side in [-1.0, 1.0]:
+		draw_circle(Vector2(side * s * 0.35, 0.0), s * 0.13, ink)
+		if march:   # grim, determined brows
+			draw_line(Vector2(side * s * 0.55, -s * 0.22), Vector2(side * s * 0.15, -s * 0.12), ink, maxf(1.5, s * 0.08))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_buckler(c: Vector2, r: float, alpha: float) -> void:
 	var hit := _clang / 0.25
 	draw_circle(c, r, Color(0.45, 0.29, 0.16, alpha).lerp(Color.WHITE, 0.7 * hit))
@@ -1071,3 +1461,11 @@ func _oval(c: Vector2, rx: float, ry: float, col: Color) -> void:
 		var a := TAU * i / 24.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	draw_colored_polygon(pts, col)
+
+
+func _oval_ring(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 33:
+		var a := TAU * i / 32.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, maxf(1.5, 2.5 * board.view_scale), true)

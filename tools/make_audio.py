@@ -656,6 +656,75 @@ def sfx_boris_arrive():
     return np.tanh(1.3 * out) * np.clip((dur - t) / 0.2, 0, 1)
 
 
+def sfx_king_arrive():
+    """The Ember King arrives: a slow royal brass fanfare (root, fifth, octave)
+    over a deep timpani roll, ending on a held major chord with a cymbal swell."""
+    dur = 3.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    def brass(f, t0, d, amp):
+        k0 = int(t0 * SR)
+        m = min(n - k0, int(d * SR))
+        tt = np.arange(m) / SR
+        env = np.clip(tt / 0.06, 0, 1) * np.clip((d - tt) / 0.25, 0, 1)
+        vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * tt) * np.clip(tt / 0.3, 0, 1)
+        ph = 2 * np.pi * f * np.cumsum(vib) / SR
+        sig = sum(np.sin(h * ph) / h ** 0.9 for h in range(1, 9))
+        out[k0:k0 + m] += amp * np.tanh(1.6 * sig) * env
+    for f, t0, d in [(196, 0.0, 0.35), (196, 0.4, 0.2), (294, 0.62, 0.35), (392, 1.02, 1.9)]:
+        brass(f, t0, d, 0.5)
+    for f in (247, 294):   # the closing chord
+        brass(f, 1.02, 1.9, 0.3)
+    roll = fft_filter(rng.standard_normal(n), hi=300) * np.clip(t / 0.9, 0, 1) * np.clip((1.1 - t) / 0.1, 0, 1)
+    out += 0.8 * roll / np.abs(roll).max()
+    tt = t[:n - int(1.0 * SR)]
+    boom = np.sin(2 * np.pi * (55 + 60 * np.exp(-tt / 0.03)) * tt) * np.exp(-tt / 0.4)
+    out[int(1.0 * SR):] += 0.9 * boom
+    cym = fft_filter(rng.standard_normal(n), lo=5000) * np.clip((t - 0.7) / 0.35, 0, 1) * np.exp(-np.clip(t - 1.05, 0, None) / 0.7)
+    out += 0.35 * cym / np.abs(cym).max()
+    return np.tanh(out / np.abs(out).max() * 1.2) * np.clip((dur - t) / 0.3, 0, 1)
+
+
+def sfx_coronation():
+    """His Coronation begins: a choir-like chord swelling up and rising for four
+    seconds, with a bright shimmer on top."""
+    dur = 4.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    env = np.clip(t / 3.2, 0, 1) ** 1.5 * np.clip((dur - t) / 0.4, 0, 1)
+    out = np.zeros(n)
+    for m in (55, 59, 62, 67, 71):
+        f = mtof(m) * (1 + 0.06 * t / dur)
+        for d in (-0.003, 0.003):
+            ph = 2 * np.pi * np.cumsum(f * (1 + d)) / SR
+            out += sum(np.sin(h * ph) / h ** 1.5 for h in range(1, 6))
+    shim = fft_filter(rng.standard_normal(n), lo=6000) * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * t))
+    out = out / np.abs(out).max() + 0.15 * shim / np.abs(shim).max()
+    return np.tanh(1.2 * out * env)
+
+
+def sfx_crown_break():
+    """The crown shatters: a sharp metal crack, a spray of glassy tinkles, and a
+    low falling groan."""
+    dur = 1.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    crack = fft_filter(rng.standard_normal(n), lo=1500) * np.exp(-t / 0.04)
+    out = 1.2 * crack / np.abs(crack).max()
+    for i in range(14):
+        t0 = 0.02 + rng.uniform(0, 0.6)
+        k0 = int(t0 * SR)
+        tt = np.arange(n - k0) / SR
+        f = rng.uniform(2500, 6500)
+        out[k0:] += 0.25 * np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.08)
+    f = 160 * np.exp(-t / 0.8) + 50
+    groan = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR))
+    groan = fft_filter(groan, hi=700) * np.clip(t / 0.1, 0, 1) * np.clip((dur - t) / 0.5, 0, 1)
+    out += 0.6 * groan / np.abs(groan).max()
+    return np.tanh(out / np.abs(out).max() * 1.3)
+
+
 def sfx_shield_up():
     """Boris raises his buckler: a heavy wooden whoomp and a short iron scrape."""
     dur = 0.5
@@ -865,7 +934,8 @@ def write_sfx(only=None):
                      ("sierra_arrive", sfx_sierra_arrive), ("sierra_hover", sfx_sierra_hover), ("sierra_dive", sfx_sierra_dive),
                      ("boris_arrive", sfx_boris_arrive), ("shield_up", sfx_shield_up), ("clang", sfx_clang),
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
-                     ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll)]:
+                     ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
+                     ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break)]:
         if only and name not in only:
             continue
         mono = fn()
