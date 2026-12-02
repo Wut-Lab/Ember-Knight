@@ -121,6 +121,7 @@ var _death := 0.0
 ## A still, animated portrait of a spirit (the boss briefing): no movement, and
 ## nothing drawn from the run's random numbers.
 var portrait := false
+var sealed := false         ## a Red Altar before Robert's wave: can't be harmed or targeted
 var altar := false          ## a Red Altar: stands still, never reaches the fire
 var dmg_mult := 1.0         ## Robert: set by the battle from his altars (Exalted / Fallen God)
 var altars_up := -1         ## Robert: altars still standing (-1: none planned)
@@ -257,6 +258,8 @@ func hit(amount: float, flash := true, src := "") -> void:
 	if dead:
 		return
 	if down_t > 0.0:   # lying in the mud: nothing to hit
+		return
+	if sealed:
 		return
 	if dais_at > 0.0:
 		amount = _king_hit(amount)
@@ -1169,6 +1172,15 @@ func _draw_altar() -> void:
 		var x := -s * 0.4 + i * s * 0.22
 		draw_polyline(PackedVector2Array([Vector2(x, -s * 2.0), Vector2(x + s * 0.12, -s * 1.6), Vector2(x - s * 0.05, -s * 1.25), Vector2(x + s * 0.1, -s * 0.9)]),
 			Color(0.08, 0.02, 0.02, 0.9 * alpha), maxf(1.5, s * 0.07))
+	if sealed:   # a red ward over it, runes turning, until Robert's wave
+		var c2 := Vector2(0, -s * 1.7)
+		var rr := s * 2.0
+		draw_circle(c2, rr, Color(0.9, 0.15, 0.12, (0.12 + 0.04 * sin(t * 2.5)) * alpha))
+		draw_arc(c2, rr, 0.0, TAU, 48, Color(1.0, 0.45, 0.3, 0.7 * alpha), maxf(1.5, s * 0.07), true)
+		for i in 8:
+			var a := t * 0.6 + i * TAU / 8.0
+			var p := c2 + Vector2(cos(a), sin(a)) * rr * 0.86
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 0.14), p + Vector2(s * 0.1, 0), p + Vector2(0, s * 0.14), p + Vector2(-s * 0.1, 0)]), Color(1.0, 0.7, 0.35, 0.8 * alpha))
 	# A small health bar.
 	if hp < max_hp and not dead:
 		var w := s * 2.2

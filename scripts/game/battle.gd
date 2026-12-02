@@ -361,7 +361,7 @@ func _start_prep() -> void:
 	if Run.night == 0 and wave == 0:
 		_hint.text = "Tap a die to hold it, then tap a glowing tile.  Or drag it there.  Star and Pine Log dice go on the fire."
 	elif not altars.is_empty() and not boss_wave:
-		_hint.text = "Red Altars have risen!  Break them now and tonight's boss comes in weaker.  Defenses fire on them only when no spirit is in reach."
+		_hint.text = "Red Altars have risen, sealed until his wave.  Place defenses near them now: each altar shields tonight's boss."
 	elif mod != "":
 		_hint.text = "%s: %s  Place your dice, then Fight!" % [Defs.WAVE_MODS[mod]["name"], Defs.WAVE_MODS[mod]["desc"]]
 	elif boss_wave:
@@ -984,29 +984,37 @@ func _plan_altars() -> void:
 	if _altar_plan.is_empty():
 		var full: float = Defs.SPIRITS["robert"]["hp"] * Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size()) \
 			* (Defs.SHRINE_CURSE_HP if Run.shrine_curse else 1.0) * d["altar_share"]
-		for i in int(d["altars"]):
-			var lane: int = (i * maxi(1, board.lane_count / int(d["altars"])) + i / maxi(1, board.lane_count)) % board.lane_count
-			var L: float = board.path_lengths[lane]
-			var best := [INF, Vector2.ZERO]
-			var dd := 0.0
-			while dd < L:
-				var from_fire := L - dd
-				if from_fire >= 230.0 + 60.0 * (i / board.lane_count) and from_fire <= 380.0:
-					var p: Vector2 = board.path_point(lane, dd)
-					var near := INF
-					var tile := Vector2.ZERO
-					for tw in board.tiles:
-						if tw.distance_to(p) < near:
-							near = tw.distance_to(p)
-							tile = tw
-					var crowd := 0.0
-					for a in _altar_plan:
-						if a["pos"].distance_to(p) < 140.0:
-							crowd = 1000.0
-					var score := absf(near - 150.0) + crowd
-					if score < best[0]:
-						best = [score, p + (tile - p).normalized() * 34.0]
-				dd += 10.0
+		var used := []
+		for i in int(d["altars"]):   # the best free spot on any trail, spread out, different trails where possible
+			var best := [INF, Vector2.ZERO, 0]
+			for lane in board.lane_count:
+				var L: float = board.path_lengths[lane]
+				var dd := 0.0
+				while dd < L:
+					var from_fire := L - dd
+					if from_fire >= 210.0 and from_fire <= 430.0:
+						var p: Vector2 = board.path_point(lane, dd)
+						var near := INF
+						var tile := Vector2.ZERO
+						for tw in board.tiles:
+							if tw.distance_to(p) < near:
+								near = tw.distance_to(p)
+								tile = tw
+						var crowd := 0.0
+						for a in _altar_plan:
+							var gap: float = a["pos"].distance_to(p)
+							if gap < 90.0:
+								crowd = INF   # never on top of another
+							elif gap < 170.0:
+								crowd = maxf(crowd, 1000.0 - gap)
+						var sp_: Vector2 = board.proj(p)   # keep clear of the HUD and the screen edges
+						var high := 3000.0 if sp_.y < -90.0 * board.view_scale or absf(sp_.x) > 540.0 else 0.0
+						var again := 60.0 * used.count(lane)
+						var score := absf(near - 150.0) + crowd + high + again
+						if score < best[0]:
+							best = [score, p + (tile - p).normalized() * 34.0, lane]
+					dd += 10.0
+			used.append(best[2])
 			_altar_plan.append({"pos": best[1], "hp": full, "max": full})
 		AudioDirector.play_sfx("bell_toll", -4.0, 0.0)   # they rise
 	if not altars.is_empty():
@@ -1025,6 +1033,7 @@ func _plan_altars() -> void:
 		sp.world = a["pos"]
 		sp.position = board.proj(sp.world)
 		sp._fade_in = 0.0
+		sp.sealed = not boss_wave   # sealed until Robert's own wave
 		sp.set_meta("plan", a)
 		sp.banished.connect(_on_altar_broken)
 		altars.append(sp)
@@ -1431,7 +1440,7 @@ func pick_target(from: Vector2, rng: float):
 func _altar_in(from: Vector2, lo: float, hi: float):
 	var best = null
 	for a in altars:
-		if not a.dead and a.world.distance_to(from) >= lo and a.world.distance_to(from) <= hi \
+		if not a.dead and not a.sealed and a.world.distance_to(from) >= lo and a.world.distance_to(from) <= hi \
 				and (best == null or a.world.distance_to(from) < best.world.distance_to(from)):
 			best = a
 	return best
@@ -1457,7 +1466,7 @@ func spirits_in_range(at: Vector2, rng: float) -> Array:
 		if not sp.dead and sp.down_t <= 0.0 and sp.world.distance_to(at) <= rng:
 			out.append(sp)
 	for a in altars:   # splash and steam reach the altars too
-		if not a.dead and a.world.distance_to(at) <= rng:
+		if not a.dead and not a.sealed and a.world.distance_to(at) <= rng:
 			out.append(a)
 	return out
 

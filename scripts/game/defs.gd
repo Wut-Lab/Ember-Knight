@@ -899,14 +899,14 @@ const SPIRITS := {
 	## core, a great turning gold aureole behind him, a floating gold ring over his
 	## head, two short horns of flame, blazing white eyes, and red embers falling off
 	## him. Red Altars: from wave 2 of his night, `altars` altars (red_altar) stand
-	## beside the trails; their damage carries over to wave 3. While any stand he is
+	## beside the trails, sealed (unharmed, untargeted) until his wave. While any stand he is
 	## Exalted: he takes exalt x less for each standing altar's share. With all of
 	## them broken he is a Fallen God and takes fallen x damage.
 	"robert": {"name": "Robert, the Red God", "boss": true, "hp": 260.0, "speed": 18.0, "damage": 50.0,
 		"size": 2.9, "color": Color("#a3121c"), "bar_color": Color("#e8423a"),
 		"altars": 3, "altar_share": 0.18, "exalt": 0.5, "fallen": 1.15,
-		"hint": ["Red Altars rise the wave before he comes. His worshippers' stones guard him.", "Break them, and a god can bleed."],
-		"brief": ["From wave 2 of his night, three Red Altars stand beside the trails. Damage to them carries over to his wave.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
+		"hint": ["Red Altars rise the wave before he comes, sealed until he arrives. His worshippers' stones guard him.", "Break them, and a god can bleed."],
+		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
 		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
 	## Robert's altar: a crimson-and-gold statue of him on a stone plinth. Doesn't move;
 	## defenses fire on it only when no spirit is in reach.
