@@ -945,6 +945,13 @@ static func roll_bosses(rng: RandomNumberGenerator) -> Array:
 ## Horace's Studied: how each damage source is named under him.
 const STUDIED_NAMES := {"torch": "Torches", "mortar": "Mortars", "vent": "Vents", "char": "Char",
 	"lamp": "Lamps", "wall": "Ember Walls", "dryad": "the Dryad", "burn": "Burning"}
+## The Last Night (every final boss). Dread: while he lives, Char's reach is
+## FINAL_DREAD x. Last Stand: the first time he drops below LAST_STAND_AT of his
+## health he roars, and every other spirit is LAST_STAND_HASTE faster for LAST_STAND_TIME s.
+const FINAL_DREAD := 0.95
+const LAST_STAND_AT := 0.25
+const LAST_STAND_HASTE := 0.2
+const LAST_STAND_TIME := 3.0
 const BOSS_PEAK := 1.35          ## a boss wave holds this many times the health of the wave before it
 const BOSS_SHARE := 0.55         ## the boss's share of that health; the escort gets the rest
 const BOSS_HP_AVG := 200.0       ## average boss base hp: a boss above it is sturdier than the share, below it lighter

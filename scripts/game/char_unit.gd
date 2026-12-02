@@ -99,6 +99,8 @@ func stats() -> Dictionary:
 		s["damage"] *= Defs.HEAVY_DAMAGE
 		s["rate"] *= Defs.HEAVY_RATE
 		s["range"] *= Defs.HEAVY_RANGE
+	if battle.dread():   # the last night's boss: the guttering fire shrinks his reach
+		s["range"] *= Defs.FINAL_DREAD
 	return s
 
 

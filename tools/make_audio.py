@@ -744,6 +744,22 @@ def sfx_final_heart():
     return out / np.abs(out).max() * np.clip((dur - t) / 0.4, 0, 1)
 
 
+def sfx_final_roar():
+    """Last Stand: a deep, rough roar that swells and breaks, over a low quake."""
+    dur = 2.2
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    env = np.clip(t / 0.25, 0, 1) * np.exp(-np.clip(t - 0.9, 0, None) / 0.45)
+    f0 = 70 + 25 * np.sin(np.pi * np.clip(t / 1.4, 0, 1)) + 6 * smooth_noise(n, 12)
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    voice = sum(np.sin(h * ph) / h ** 0.7 for h in range(1, 14))
+    grit = fft_filter(rng.standard_normal(n), lo=150, hi=2200) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * t))
+    roar = np.tanh(2.2 * (voice / 4 + 0.5 * grit / np.abs(grit).max())) * env
+    quake = fft_filter(rng.standard_normal(n), hi=90) * np.clip(t / 0.2, 0, 1) * np.exp(-t / 1.1)
+    out = roar + 1.2 * quake / np.abs(quake).max()
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.2, 0, 1)
+
+
 def sfx_coronation():
     """His Coronation begins: a choir-like chord swelling up and rising for four
     seconds, with a bright shimmer on top."""
@@ -994,7 +1010,7 @@ def write_sfx(only=None):
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
-                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart)]:
+                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar)]:
         if only and name not in only:
             continue
         mono = fn()

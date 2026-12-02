@@ -116,6 +116,7 @@ var _sear_tick := 0.0
 var final_wave := false    ## the last leg's boss wave: The Last Night (eclipse, entrance, final theme)
 var _eclipse: Control       # the blood moon and red dark over the last night's boss wave
 var _eclipse_k := 0.0
+var _roar_t := 0.0          ## Last Stand: a red pulse over the screen, fading
 var _title: Control         # the last boss's name, huge, as he arrives
 var _boss_intro := false   ## the music has dropped out and the wind blown for the coming boss
 const FINAL_INTRO := 2.6    ## the last night's boss: two heartbeats in silence first
@@ -745,6 +746,20 @@ func _process(delta: float) -> void:
 			_spawn_timer = Defs.spawn_gap(Run.night, wave, Run.oaths.size()) * Run.rng.randf_range(0.8, 1.2)
 			if e[1] >= 0:
 				_spawn_timer *= Defs.SWARM_GAP
+	# Last Stand: the last night's boss, brought low, roars and the others surge.
+	if final_wave:
+		for b in spirits:
+			if b.boss and not b.dead and not b.has_meta("last_stand") and b.hp < b.max_hp * Defs.LAST_STAND_AT:
+				b.set_meta("last_stand", true)
+				AudioDirector.play_sfx("final_roar", 0.0, 0.0)
+				ring_fx(b.world, 260.0, Color("#ff3a2a"))
+				_boss_bar._hit = 0.6
+				_roar_t = 1.0
+				for o in spirits:
+					if o != b and not o.dead and not o.boss:
+						o.haste = maxf(o.haste if o.haste_t > 0.0 else 0.0, Defs.LAST_STAND_HASTE)
+						o.haste_t = maxf(o.haste_t, Defs.LAST_STAND_TIME)
+	_roar_t = maxf(0.0, _roar_t - delta)
 	# Bellringers' tolls hasten the other spirits around them.
 	for b in spirits:
 		if b.tolled:
@@ -2168,6 +2183,16 @@ func _show_pause_options() -> void:
 	back.grab_focus()
 
 
+## Dread: the last night's boss is on the field (Char's reach shrinks a little).
+func dread() -> bool:
+	if not final_wave:
+		return false
+	for sp in spirits:
+		if sp.boss and not sp.dead:
+			return true
+	return false
+
+
 ## The Last Night: a red dark closing in from the edges and a blood moon
 ## risen over the camp, easing in over the first seconds of prep.
 var _vignette: GradientTexture2D
@@ -2188,7 +2213,7 @@ func _draw_eclipse(ci: CanvasItem) -> void:
 		_vignette.fill_from = Vector2(0.5, 0.55)
 		_vignette.fill_to = Vector2(1.05, 0.55)
 	ci.draw_texture_rect(_vignette, Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, k))
-	ci.draw_rect(Rect2(Vector2.ZERO, s), Color(0.35, 0.0, 0.04, 0.10 * k))
+	ci.draw_rect(Rect2(Vector2.ZERO, s), Color(0.35, 0.0, 0.04, 0.10 * k + 0.3 * _roar_t * _roar_t))
 	# The blood moon, risen in the dark at the upper left.
 	var r := 46.0
 	var c := Vector2(s.x * 0.1 + r, 150.0 + r + (1.0 - k) * 90.0)
@@ -2308,7 +2333,11 @@ func _show_brief() -> void:
 	h.add_theme_font_size_override("font_size", 42)
 	h.add_theme_color_override("font_color", Style.ACCENT)
 	box.add_child(h)
-	for line in d.get("brief" if known else "hint", [d.get("blurb", "")]):
+	var lines: Array = d.get("brief" if known else "hint", [d.get("blurb", "")]).duplicate()
+	if final_wave:   # every final boss: Dread and Last Stand
+		lines.append("The Last Night: while he lives, the guttering fire shrinks Char's reach a little. Brought below a quarter of his health, he roars and the other spirits surge forward." if known
+			else "The Last Night: the fire gutters while he lives, and he won't fall quietly.")
+	for line in lines:
 		var l := Label.new()
 		l.text = "•  " + line
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
