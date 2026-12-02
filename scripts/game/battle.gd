@@ -128,6 +128,8 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
+var _brief_dim: ColorRect
 var _dim: ColorRect
 
 var _mire_hit := -1   ## Mire being levelled (index into board.mires), or -1
@@ -258,6 +260,10 @@ func _layout() -> void:
 		_hint.position = Vector2(0, _tray.position.y - 34)
 		_banner.size = Vector2(s.x, 80)
 		_banner.position = Vector2(0, s.y * 0.2)
+	if _brief_card:
+		_brief_card.reset_size()
+		_brief_card.position = (s - _brief_card.size) / 2
+		_brief_dim.size = s
 	if _pause_card:
 		_pause_card.reset_size()
 		_pause_card.position = (s - _pause_card.size) / 2
@@ -325,6 +331,7 @@ func _start_prep() -> void:
 	_royal_road.queue_redraw()
 	_plan_horace()
 	_plan_carl()
+	_maybe_brief.call_deferred()
 	_update_hud()
 	if ambush:
 		_show_banner("Ambush in the fog!")
@@ -1836,6 +1843,16 @@ func _has_neighbour(i: int) -> bool:
 
 # ------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
+	if _brief_card and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept")):
+		_close_brief()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and boss_wave and phase == Phase.PREP and _brief_card == null and _boss_bar.visible \
+			and _boss_bar.bar_rect().has_point(event.position):   # tap the boss bar: the briefing again
+		_show_brief()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -2125,6 +2142,99 @@ func _show_pause_options() -> void:
 	var back := _pause_button("Back", _show_pause_menu)
 	box.add_child(back)
 	back.grab_focus()
+
+
+## The boss briefing: shown in prep the first time a profile meets a boss (and
+## every time in the Dev Corner), and again whenever the boss bar is tapped in prep.
+func _maybe_brief() -> void:
+	if not boss_wave or phase != Phase.PREP or Run.autoplay:
+		return
+	var id: String = Run.boss_for(Run.night)
+	if Run.dev_mode or id not in Profile.bosses_seen:
+		_show_brief()
+
+
+func _show_brief() -> void:
+	_close_brief()
+	var id: String = Run.boss_for(Run.night)
+	var d: Dictionary = Defs.SPIRITS[id]
+	_brief_dim = ColorRect.new()
+	_brief_dim.color = Color(0, 0, 0, 0.6)
+	_brief_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_brief_dim)
+	_brief_card = PanelContainer.new()
+	_brief_card.set_meta("boss", id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	# Portrait: the boss himself, drawn live as in battle.
+	var pic := Panel.new()   # a framed picture
+	pic.custom_minimum_size = Vector2(190, 230)
+	pic.clip_contents = true
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#110e17")
+	frame.border_color = Style.LINE
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(10)
+	pic.add_theme_stylebox_override("panel", frame)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var holder := Node2D.new()
+	var sp := Spirit.new()
+	sp.setup_portrait(board, id)
+	var r := 52.0
+	var k: float = r / (15.0 * sp.size_k * board.view_scale)
+	holder.scale = Vector2(k, k)
+	holder.position = Vector2(95, 115 + 1.7 * r)
+	holder.add_child(sp)
+	pic.add_child(holder)
+	row.add_child(pic)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	var tag := Label.new()
+	var title := "Final boss" if Defs.leg_of(Run.night) >= Defs.LEGS - 1 else "Boss"
+	tag.text = title + ("  ·  first meeting" if id not in Profile.bosses_seen else "")
+	tag.add_theme_font_size_override("font_size", 17)
+	tag.add_theme_color_override("font_color", Style.MUTE)
+	box.add_child(tag)
+	var h := Label.new()
+	h.text = d["name"]
+	h.add_theme_font_override("font", Style.display_font())
+	h.add_theme_font_size_override("font_size", 42)
+	h.add_theme_color_override("font_color", Style.ACCENT)
+	box.add_child(h)
+	for line in d.get("brief", [d.get("blurb", "")]):
+		var l := Label.new()
+		l.text = "•  " + line
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(440, 0)
+		l.add_theme_font_size_override("font_size", 21)
+		l.add_theme_color_override("font_color", Style.FG)
+		box.add_child(l)
+	var hint := Label.new()
+	hint.text = "Tap the boss bar during prep to read this again."
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Style.MUTE)
+	box.add_child(hint)
+	var ok := Button.new()
+	ok.text = "Got it"
+	ok.custom_minimum_size = Vector2(180, 56)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_close_brief)
+	box.add_child(ok)
+	row.add_child(box)
+	_brief_card.add_child(row)
+	add_child(_brief_card)
+	ok.grab_focus.call_deferred()
+	_layout.call_deferred()
+
+
+func _close_brief() -> void:
+	if _brief_card == null:
+		return
+	Profile.see_boss(_brief_card.get_meta("boss"))
+	_brief_card.queue_free()
+	_brief_dim.queue_free()
+	_brief_card = null
+	_brief_dim = null
 
 
 ## Replaces whatever pause card is showing with a fresh one; returns its column.

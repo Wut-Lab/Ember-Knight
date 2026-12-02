@@ -117,6 +117,27 @@ var _fade_in := 0.0
 var _death := 0.0
 
 
+## A still, animated portrait of a spirit (the boss briefing): no movement, and
+## nothing drawn from the run's random numbers.
+var portrait := false
+func setup_portrait(b, k: String) -> void:
+	board = b
+	kind = k
+	portrait = true
+	var d: Dictionary = Defs.SPIRITS[k]
+	boss = d.get("boss", false)
+	max_hp = d["hp"]
+	hp = max_hp
+	size_k = d["size"]
+	base_color = d["color"]
+	for f in ["dais_at", "studied", "burn_range", "hover_at", "shield_every", "halt_at", "dim_range", "dash_every",
+			"ring_every", "zap_range", "orbit_r", "dim_bob", "dash_time", "dash_mult", "hover_time", "shield_time", "block_chance"]:
+		if d.has(f):
+			set(f, d[f])
+	_crown_fx = 9.0
+	_fade_in = 1.0
+
+
 func setup(b, k: String, path: int, hp_scale: float) -> void:
 	board = b
 	kind = k
@@ -261,6 +282,9 @@ func hit(amount: float, flash := true, src := "") -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if portrait:
+		queue_redraw()
+		return
 	_flash = maxf(0.0, _flash - delta)
 	scorch_t = maxf(0.0, scorch_t - delta)
 	_fade_in = minf(1.0, _fade_in + delta / 0.8)

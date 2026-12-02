@@ -819,6 +819,7 @@ const SPIRITS := {
 	## Light defenses (LIGHT_DEFENSES) inside his dim_range fire dim slower. He
 	## bobs, and the dimming circle bobs with him (dim_bob world units, back and forth).
 	"dark_wisp": {"name": "Carl, the Dark Wisp", "boss": true,
+		"brief": ["Torches and Mortars inside his dark circle fire 40% slower.", "His circle bobs with him, so defenses at its edge flicker in and out.", "Slow and tough. Reaching the fire costs 40 flame."],
 		"blurb": "dims Torches and Mortars near him: they fire slower", "arrive_sfx": "dark_arrive", "hp": 220.0, "speed": 22.0, "damage": 40.0,
 		"size": 2.6, "color": Color("#16121f"), "bar_color": Color("#9b7fe8"), "dim_range": 170.0, "dim": 0.4, "dim_bob": 26.0},
 	## Boss: the Lantern Thief. A small, quick gold Wisp in a bandit's mask. Every
@@ -827,6 +828,7 @@ const SPIRITS := {
 	"lantern_thief": {"name": "The Lantern Thief", "boss": true, "hp": 150.0, "speed": 60.0, "damage": 30.0,
 		"size": 1.6, "color": Color("#f2c14e"), "dash_every": 3.0, "dash_time": 1.0, "dash_mult": 2.4,
 		"snuff_range": 190.0, "snuff_time": 3.0,
+		"brief": ["Every 3 seconds he dashes. Any defense near him mid-dash is snuffed out for 3 seconds.", "Quick and fragile. Reaching the fire costs 30 flame."],
 		"blurb": "dashes past your defenses and snuffs them out for a few seconds", "arrive_sfx": "thief_arrive"},
 	## Boss: Helio, the Midnight Sun. A large, furious yellow Wisp in an orange glow.
 	## At each summon_at share of his trail he stops for summon_pause s and calls up
@@ -835,6 +837,7 @@ const SPIRITS := {
 	"helio": {"name": "Helio, the Midnight Sun", "boss": true, "hp": 240.0, "speed": 26.0, "damage": 0.0,
 		"size": 2.8, "color": Color("#ffd23a"), "summon_at": [0.25, 0.5, 0.72], "summon_pause": 1.4,
 		"burn_range": 110.0, "burn_dps": 4.0,
+		"brief": ["Three times on his way in he stops to call up 1–2 fast Sun Rays.", "Close to the fire he holds still and sears it: 4 flame a second until he's banished."],
 		"blurb": "calls up Midnight Sun Rays, then sears the fire from close by", "arrive_sfx": "helio_arrive"},
 	## Boss: Sierra, the Sun-catcher. A rainbow Wisp with a pulsing rainbow glow,
 	## cheerful eyes and no mouth. She moves in fits: go_time s at full speed, then
@@ -844,6 +847,7 @@ const SPIRITS := {
 	"sierra": {"name": "Sierra, the Sun-catcher", "boss": true, "hp": 200.0, "speed": 46.0, "damage": 45.0,
 		"size": 2.6, "color": Color("#ff8fd0"), "bar_color": Color("#ff9be0"),
 		"go_time": [0.6, 1.6], "stop_time": [0.4, 1.2], "hover_at": 120.0, "hover_time": 3.0, "dive_mult": 4.0,
+		"brief": ["She moves in fits and starts.", "120 from the fire she hovers for 3 seconds, then dives for 45 flame.", "Banish her during the hover and she never dives."],
 		"blurb": "flits down her trail in fits and starts, then hovers by the fire and dives on it", "arrive_sfx": "sierra_arrive"},
 	## Boss: Boris, the Beast. A deep red Wisp with green swirls in a green aura,
 	## angry eyes under an iron Gjermundbu helmet, and a buckler orbiting him.
@@ -854,6 +858,7 @@ const SPIRITS := {
 	"boris": {"name": "Boris, the Beast", "boss": true, "hp": 230.0, "speed": 18.0, "damage": 40.0,
 		"size": 2.4, "color": Color("#b8282a"), "bar_color": Color("#4fd06a"),
 		"block_chance": 0.05, "shield_every": 6.0, "shield_time": 1.5, "shield_slow": 0.5,
+		"brief": ["Shield Wall: every 6 seconds he raises his buckler and blocks every shot for 1.5 seconds.", "Char's bolts, Vent steam, burning, Ember Walls and the dryad always get through."],
 		"blurb": "raises his buckler to block every shot, though Char's bolts always get through", "arrive_sfx": "boris_arrive"},
 	## Final boss: Cinderhal, the Ember King. A huge charcoal Wisp streaked with molten
 	## gold, in an embroidered crimson mantle trimmed with ermine and a tall gold crown
@@ -869,6 +874,7 @@ const SPIRITS := {
 		"guards": 4, "minion": "crown_guard", "summon_sfx": "chime", "dais_at": 260.0,
 		"crown_time": 5.0, "crown_break": 0.15, "crown_heal": 0.3,
 		"crownless_speed": 1.6, "crownless_hurt": 1.25,
+		"brief": ["The crimson carpet is his road. On the gold dais he stops for a 5-second Coronation.", "Deal 15% of his health during it to shatter his crown. If you don't, he heals and new guards form.", "When the Coronation starts, his guards march on to the fire."],
 		"blurb": "lays a royal carpet down his road and crowns himself on its dais while his guards march on", "arrive_sfx": "king_arrive"},
 	## Final boss: Horace, the Skilled. A gold Wisp with a deep orange swirl turning
 	## round his face, a silver and red aura and steady, determined eyes; a faint
@@ -880,6 +886,7 @@ const SPIRITS := {
 	"horace": {"name": "Horace, the Skilled", "boss": true, "hp": 230.0, "speed": 20.0, "damage": 45.0,
 		"size": 2.4, "color": Color("#e9b437"), "bar_color": Color("#d8dcea"),
 		"leaps": [[0.5], [0.66, 0.36]], "leap_time": 0.8, "studied": 0.25,
+		"brief": ["The bronze line is his road. At each star he leaps to where the dashed arc lands.", "Studied: he takes 25% less from whatever has hurt him most so far (named under him). Mix your defenses."],
 		"blurb": "leaps between trails at his bronze stars, and shrugs off whatever has hurt him most", "arrive_sfx": "horace_arrive"},
 	## The Ember King's guard: a small pale-gold Wisp in a steel kettle helm with a
 	## little spear. Circles him at orbit_r until his Coronation, then marches to the fire.
@@ -896,6 +903,7 @@ const SPIRITS := {
 		"size": 1.3, "color": Color("#bcd6ff"), "bar_color": Color("#a99cf0"), "halt_at": 280.0,
 		"bolt_every": 4.0, "summon_every": 5.0, "decay": 0.03, "fog_range": 150.0, "fog_boost": 1.6,
 		"minion": "phantom_wisp", "zap_sfx": "phantom_bolt", "summon_sfx": "phantom_summon",
+		"brief": ["He stops 280 from the fire, out of Char's reach, and bolts it every 4 seconds.", "He raises Phantom Wisps, which race through his fog.", "Once stopped, he slowly fades away on his own."],
 		"blurb": "haunts the middle of a trail, bolting the fire and raising Phantom Wisps", "arrive_sfx": "phantom_arrive"},
 	## Frederick's minion: a small, weak, see-through copy of him. Speeds up in his fog.
 	"phantom_wisp": {"hp": 10.0, "speed": 50.0, "damage": 3.0, "size": 0.7, "color": Color("#c4d2ff")},
