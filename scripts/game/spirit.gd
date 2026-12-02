@@ -91,6 +91,16 @@ var _shield_t := 0.0       ## counts up; Shield Wall while it's past shield_ever
 var _clang := 0.0          ## time left on the visible block flash
 var _clang_cd := 0.0       ## keeps the clang sound from stacking
 var boost := 1.0           ## speed multiplier set by the battle (Frederick's fog)
+var guard_cut := 0.0       ## >0 (Ember King): each living Crown Guard takes this share off his hits
+var guards: Array = []     ## Ember King: his Crown Guards
+var liege = null           ## Crown Guard: the king it circles
+var orbit_a := 0.0
+var orbit_r := 0.0
+var crown_at := 0.0        ## Ember King: health share where he halts for his Coronation
+var _crown := -1.0         ## time left on the Coronation; -1 not yet, -2 over
+var _crown_dmg := 0.0      ## damage taken during the Coronation
+var crownless := false     ## the crown shattered
+var _crown_fx := 0.0       ## time since the Coronation ended (burst / shatter flash)
 
 var board
 var _t := 0.0
@@ -139,6 +149,10 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	shield_time = d.get("shield_time", 0.0)
 	shield_slow = d.get("shield_slow", 1.0)
 	_shield_t = shield_every * 0.3
+	guard_cut = d.get("guard_cut", 0.0)
+	crown_at = d.get("crown_at", 0.0)
+	orbit_r = d.get("orbit_r", 0.0)
+	_crown_fx = 9.0
 	hover_at = d.get("hover_at", 0.0)
 	hover_time = d.get("hover_time", 0.0)
 	dive_mult = d.get("dive_mult", 1.0)
@@ -210,7 +224,13 @@ func hit(amount: float, flash := true) -> void:
 		return
 	if down_t > 0.0:   # lying in the mud: nothing to hit
 		return
+	if guard_cut > 0.0:
+		amount = _king_hit(amount)
 	hp -= amount
+	if guard_cut > 0.0 and _crown == -1.0 and hp > 0.0 and hp <= max_hp * crown_at:
+		_crown = Defs.SPIRITS[kind]["crown_time"]   # halts for his Coronation
+		_crown_dmg = 0.0
+		AudioDirector.play_sfx("coronation", -3.0)
 	if flash:
 		_flash = 0.12
 	if hp <= 0.0 and not revived and revive_chance > 0.0 and Run.rng.randf() < revive_chance:
@@ -259,6 +279,16 @@ func _process(delta: float) -> void:
 		hit(smoulder_dps * delta, false)
 		if dead:
 			return
+	if liege != null:
+		_guard_tick(delta)
+		return
+	if crowning():
+		_crown -= delta
+		if _crown <= 0.0:
+			_crowned()
+		queue_redraw()
+		return
+	_crown_fx += delta
 	if zap_range > 0.0 and world.length() <= zap_range:
 		# In range: hold still and zap the fire.
 		_zap_t -= delta
@@ -321,6 +351,69 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	world = board.path_point(path_idx, dist)
+	position = board.proj(world)
+	queue_redraw()
+
+
+## The Ember King mid-Coronation (halted; his guards kneel).
+func crowning() -> bool:
+	return _crown >= 0.0 and not dead
+
+
+func living_guards() -> int:
+	guards = guards.filter(func(g): return is_instance_valid(g) and not g.dead)
+	return guards.size()
+
+
+## The Ember King takes a hit: his guards soak a share (not while kneeling), a
+## Crownless king takes extra, and Coronation damage counts towards the shatter.
+func _king_hit(amount: float) -> float:
+	var d: Dictionary = Defs.SPIRITS[kind]
+	if crownless:
+		amount *= d["crownless_hurt"]
+	elif not crowning():
+		amount *= maxf(0.0, 1.0 - guard_cut * living_guards())
+	else:
+		_crown_dmg += amount
+		if _crown_dmg >= max_hp * d["crown_break"]:
+			_shatter()
+	return amount
+
+
+## The crown breaks: his guards fall and he charges on, Crownless.
+func _shatter() -> void:
+	_crown = -2.0
+	_crown_fx = 0.0
+	crownless = true
+	speed *= Defs.SPIRITS[kind]["crownless_speed"]
+	AudioDirector.play_sfx("crown_break", -2.0)
+	for g in guards:
+		if is_instance_valid(g) and not g.dead:
+			g.hit(g.hp + 1.0, false)
+	guards.clear()
+
+
+## The Coronation finished: he heals and his guard is filled up again.
+func _crowned() -> void:
+	var d: Dictionary = Defs.SPIRITS[kind]
+	_crown = -2.0
+	_crown_fx = 0.0
+	hp = minf(max_hp, hp + max_hp * d["crown_heal"])
+	var n: int = d["guards"] - living_guards()
+	if n > 0:
+		summoned.emit(self, n)
+
+
+## A Crown Guard circles its king (kneeling, still, while he's crowned) and falls with him.
+func _guard_tick(delta: float) -> void:
+	if not is_instance_valid(liege) or liege.dead:
+		hit(hp + 1.0, false)
+		return
+	if not liege.crowning():
+		orbit_a += delta * 0.8
+	path_idx = liege.path_idx
+	dist = liege.dist
+	world = liege.world + Vector2(cos(orbit_a), sin(orbit_a)) * orbit_r
 	position = board.proj(world)
 	queue_redraw()
 
@@ -428,6 +521,12 @@ func _helio_tick(delta: float) -> void:
 func _draw() -> void:
 	if smoulder_t > 0.0 and not dead:
 		_draw_smoulder()
+	if guard_cut > 0.0:
+		_draw_king()
+		return
+	if liege != null:
+		_draw_guard()
+		return
 	if burn_range > 0.0:
 		_draw_helio()
 		return
@@ -858,6 +957,172 @@ func _draw_boris() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Cinderhal, the Ember King: a huge charcoal Wisp cracked with molten gold, in a
+## crimson mantle trimmed with ermine, stern gold eyes and a tall gold crown set with
+## embers. Mid-Coronation the crown lifts and blazes; Crownless he burns red and shakes.
+func _draw_king() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var bob: float = sin(_t * 1.2) * 2.5 * board.view_scale
+	var ck := 0.0   # Coronation progress 0..1
+	if crowning():
+		ck = 1.0 - _crown / Defs.SPIRITS[kind]["crown_time"]
+	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s * 0.03 if crownless else Vector2.ZERO
+	_oval(Vector2(0, 2), s * 0.85, s * 0.24, Color(0, 0, 0, 0.32 * alpha))
+	if crowning():   # gold rings rising off the ground
+		for i in 3:
+			var f := fmod(_t * 0.8 + i / 3.0, 1.0)
+			_oval_ring(Vector2(0, 2 - f * s * 0.6), s * (0.9 + f * 0.9), s * (0.26 + f * 0.26), Color(1, 0.8, 0.3, (1.0 - f) * 0.7 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob) + shake, 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var pulse := 1.0 + sin(_t * 1.8) * 0.06
+	var gc := Color(1.0, 0.35, 0.15) if crownless else Color(1.0, 0.78, 0.3)
+	var gr: float = s * (2.7 + ck * 0.8) * pulse
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(gc, (0.5 + ck * 0.35) * alpha))
+	# Crimson mantle hanging behind him, with ermine trim along the hem.
+	var red := Color(0.55, 0.08, 0.12, alpha)
+	var mantle := PackedVector2Array()
+	mantle.append(Vector2(-s * 0.75, -s * 0.2))
+	mantle.append(Vector2(s * 0.75, -s * 0.2))
+	var hem := PackedVector2Array()
+	for j in 13:
+		var f := j / 12.0
+		var x := lerpf(s * 1.35, -s * 1.35, f)
+		hem.append(Vector2(x, s * 1.3 + sin(f * PI) * s * 0.18 + sin(_t * 1.5 + f * 6.0) * s * 0.04))
+	mantle.append_array(hem)
+	draw_colored_polygon(mantle, red)
+	for x in [-0.6, 0.0, 0.6]:   # folds
+		draw_line(Vector2(s * x * 0.6, s * 0.1), Vector2(s * x * 1.1, s * 1.3), Color(0.32, 0.03, 0.07, alpha), maxf(1.5, s * 0.06))
+	draw_polyline(hem, Color(0.96, 0.94, 0.9, alpha), maxf(3.0, s * 0.2))
+	for j in range(1, 12, 2):
+		draw_circle(hem[j], s * 0.035, Color(0.08, 0.06, 0.06, alpha))
+	# The body, cracked with molten gold.
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color(1.0, 0.8, 0.55), 0.25)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.98 * alpha))
+	var lava := Color(1.0, 0.4, 0.15) if crownless else Color(1.0, 0.75, 0.25)
+	var glow_k := 0.55 + 0.35 * sin(_t * 2.2) + ck * 0.3
+	for crack in [[Vector2(-0.75, 0.2), Vector2(-0.45, 0.3), Vector2(-0.35, 0.6), Vector2(-0.1, 0.72)],
+			[Vector2(0.8, 0.05), Vector2(0.55, 0.25), Vector2(0.6, 0.5), Vector2(0.35, 0.7)],
+			[Vector2(-0.55, -0.55), Vector2(-0.68, -0.25), Vector2(-0.88, -0.15)],
+			[Vector2(0.45, -0.6), Vector2(0.62, -0.35), Vector2(0.85, -0.3)]]:
+		var pts := PackedVector2Array()
+		for v in crack:
+			pts.append(v * s)
+		draw_polyline(pts, Color(lava, 0.35 * glow_k * alpha), maxf(4.0, s * 0.14), true)
+		draw_polyline(pts, Color(lava.lerp(Color.WHITE, 0.3), glow_k * alpha), maxf(1.5, s * 0.05), true)
+	draw_circle(Vector2(-s * 0.35, -s * 0.35), s * 0.4, Color(1, 0.85, 0.6, 0.06 * alpha))
+	# Ermine collar round the lower front, a gold clasp at the middle.
+	draw_arc(Vector2.ZERO, s * 0.93, PI * 0.18, PI * 0.82, 20, Color(0.96, 0.94, 0.9, alpha), maxf(3.0, s * 0.2), true)
+	for j in 5:
+		var a := lerpf(PI * 0.25, PI * 0.75, j / 4.0)
+		draw_circle(Vector2(cos(a), sin(a)) * s * 0.93, s * 0.035, Color(0.08, 0.06, 0.06, alpha))
+	draw_circle(Vector2(0, s * 0.93), s * 0.12, Color(1.0, 0.8, 0.3, alpha))
+	draw_circle(Vector2(0, s * 0.93), s * 0.06, Color(0.85, 0.15, 0.1, alpha))
+	# Stern eyes: gold almonds under a heavy level lid (slanted and red when Crownless).
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var look: Vector2 = (fwd.normalized() if fwd.length() > 0.01 else Vector2.DOWN) * s * 0.04
+	var ink := Color(0.06, 0.03, 0.02, alpha)
+	var eyec := Color(1.0, 0.55, 0.3, alpha) if crownless else Color(1.0, 0.9, 0.55, alpha)
+	for side in [-1.0, 1.0]:
+		var e := Vector2(side * s * 0.34, -s * 0.12) + look
+		var eg := s * 0.3
+		draw_texture_rect(_glow_tex(), Rect2(e.x - eg, e.y - eg, eg * 2.0, eg * 2.0), false, Color(eyec, 0.45 * alpha))
+		var eye := PackedVector2Array([e + Vector2(-s * 0.2, 0), e + Vector2(-s * 0.08, -s * 0.07), e + Vector2(s * 0.1, -s * 0.07),
+			e + Vector2(s * 0.2, 0), e + Vector2(s * 0.06, s * 0.08), e + Vector2(-s * 0.08, s * 0.08)])
+		draw_colored_polygon(eye, eyec)
+		draw_circle(e + Vector2(0, s * 0.01), s * 0.05, ink)
+		var tilt := s * 0.09 if crownless else 0.0
+		draw_line(e + Vector2(-s * 0.25, -s * 0.07 - tilt * side * -1.0), e + Vector2(s * 0.25, -s * 0.07 + tilt * side * -1.0), ink, maxf(3.0, s * 0.08))
+	# The crown: lifted and blazing mid-Coronation, gone once it shatters.
+	if not crownless:
+		var lift := -s * 0.55 * ease(ck, 0.5)
+		_draw_crown(Vector2(0, -s * 0.72 + lift), s, alpha, ck)
+	elif _crown_fx < 0.9:   # shards flying off
+		var f := _crown_fx / 0.9
+		for i in 9:
+			var a := -PI * 0.5 + (i - 4) * 0.35
+			var p := Vector2(0, -s * 0.9) + Vector2(cos(a), sin(a)) * s * (0.3 + f * 1.6) + Vector2(0, f * f * s * 1.2)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.06, 0), p + Vector2(0, -s * 0.12), p + Vector2(s * 0.06, 0)]), Color(1, 0.8, 0.3, (1.0 - f) * alpha))
+	if _crown_fx < 0.8 and not crownless:   # crowned: a gold burst
+		var f := _crown_fx / 0.8
+		draw_arc(Vector2.ZERO, s * (1.0 + f * 1.8), 0.0, TAU, 40, Color(1, 0.85, 0.35, (1.0 - f) * alpha), maxf(2.0, s * 0.12 * (1.0 - f)), true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A tall gold crown on its band at `base`, five points tipped with embers.
+func _draw_crown(base: Vector2, s: float, alpha: float, blaze: float) -> void:
+	var gold := Color(1.0, 0.78, 0.25, alpha).lerp(Color(1, 0.97, 0.8, alpha), blaze * 0.6)
+	var deep := Color(0.7, 0.45, 0.1, alpha)
+	if blaze > 0.0:
+		var g := s * (0.9 + blaze * 0.6)
+		draw_texture_rect(_glow_tex(), Rect2(base.x - g, base.y - s * 0.4 - g, g * 2.0, g * 2.0), false, Color(1, 0.85, 0.4, 0.7 * blaze * alpha))
+	var w := s * 0.66
+	var top := base.y - s * 0.2
+	var pts := PackedVector2Array([Vector2(-w, base.y), Vector2(-w, top)])
+	var tips := []
+	for i in 5:
+		var x := lerpf(-w, w, (i + 0.5) / 5.0)
+		var h := s * (0.62 if i == 2 else (0.48 if i % 2 == 1 else 0.38))
+		pts.append(Vector2(x - w * 0.16, top))
+		pts.append(Vector2(x, top - h))
+		tips.append(Vector2(x, top - h))
+		pts.append(Vector2(x + w * 0.16, top))
+	pts.append(Vector2(w, top))
+	pts.append(Vector2(w, base.y))
+	draw_colored_polygon(pts, gold)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), deep, maxf(1.5, s * 0.035), true)
+	draw_line(Vector2(-w, top + s * 0.02), Vector2(w, top + s * 0.02), deep, maxf(1.0, s * 0.025))
+	for i in 3:   # jewels on the band
+		var j := Vector2(lerpf(-w * 0.6, w * 0.6, i / 2.0), base.y - s * 0.1)
+		draw_circle(j, s * 0.055, Color(0.8, 0.1, 0.12, alpha) if i != 1 else Color(0.2, 0.4, 0.9, alpha))
+	for t in tips:   # ember tips
+		var eg := s * (0.14 + blaze * 0.1)
+		draw_texture_rect(_glow_tex(), Rect2(t.x - eg, t.y - eg, eg * 2.0, eg * 2.0), false, Color(1, 0.5, 0.15, 0.8 * alpha))
+		draw_circle(t, s * 0.05, Color(1, 0.6, 0.2, alpha))
+
+
+## A Crown Guard: a small pale-gold Wisp in a steel kettle helm with a little spear.
+## While its king is crowned it kneels: sunk low, spear lowered.
+func _draw_guard() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var kneel: bool = is_instance_valid(liege) and liege.crowning()
+	var y: float = -s * (0.9 if kneel else 1.7) + sin(_t * 3.0 + orbit_a) * (0.0 if kneel else 3.0) * board.view_scale
+	_oval(Vector2(0, 2), s * 0.6, s * 0.18, Color(0, 0, 0, 0.3 * alpha))
+	draw_set_transform(Vector2(0, y), 0.0, Vector2(1.0, 0.85 if kneel else 1.0) * (1.0 + _death * 2.0))
+	var gr := s * 2.2
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(1, 0.85, 0.45, 0.45 * alpha))
+	# Spear: upright beside it, or lowered across the front while kneeling.
+	var steel := Color(0.75, 0.78, 0.82, alpha)
+	var wood := Color(0.45, 0.3, 0.15, alpha)
+	var a0 := Vector2(s * 0.95, s * 0.9) if not kneel else Vector2(-s * 1.2, s * 0.6)
+	var a1 := Vector2(s * 0.95, -s * 1.5) if not kneel else Vector2(s * 1.4, s * 0.2)
+	draw_line(a0, a1, wood, maxf(1.5, s * 0.1))
+	var dir := (a1 - a0).normalized()
+	var nrm := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([a1 + nrm * s * 0.12, a1 + dir * s * 0.4, a1 - nrm * s * 0.12]), steel)
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.8)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.95 * alpha))
+	# Kettle helm: a steel dome with a wide brim.
+	var dome := PackedVector2Array()
+	for j in 13:
+		var a := lerpf(PI, TAU, j / 12.0)
+		dome.append(Vector2(cos(a) * s * 0.82, -s * 0.3 + sin(a) * s * 0.75))
+	draw_colored_polygon(dome, steel)
+	draw_line(Vector2(-s * 1.15, -s * 0.28), Vector2(s * 1.15, -s * 0.28), Color(0.55, 0.58, 0.62, alpha), maxf(2.0, s * 0.16))
+	draw_circle(Vector2(-s * 0.3, -s * 0.75), s * 0.1, Color(1, 1, 1, 0.4 * alpha))
+	var ink := Color(0.1, 0.07, 0.03, alpha)
+	for side in [-1.0, 1.0]:
+		if kneel:   # eyes shut, bowed
+			draw_line(Vector2(side * s * 0.38 - s * 0.12, s * 0.05), Vector2(side * s * 0.38 + s * 0.12, s * 0.05), ink, maxf(1.5, s * 0.08))
+		else:
+			draw_circle(Vector2(side * s * 0.35, 0.0), s * 0.13, ink)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_buckler(c: Vector2, r: float, alpha: float) -> void:
 	var hit := _clang / 0.25
 	draw_circle(c, r, Color(0.45, 0.29, 0.16, alpha).lerp(Color.WHITE, 0.7 * hit))
@@ -1071,3 +1336,11 @@ func _oval(c: Vector2, rx: float, ry: float, col: Color) -> void:
 		var a := TAU * i / 24.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	draw_colored_polygon(pts, col)
+
+
+func _oval_ring(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 33:
+		var a := TAU * i / 32.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, maxf(1.5, 2.5 * board.view_scale), true)

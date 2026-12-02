@@ -925,6 +925,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
+	if sp.boss and Defs.SPIRITS[kind].has("guards"):   # the Ember King walks in with his guard
+		_on_summoned(sp, Defs.SPIRITS[kind]["guards"])
 	return sp
 
 
@@ -938,6 +940,11 @@ func _on_summoned(boss, count: int) -> void:
 	for i in count:
 		var r = _spawn(bd.get("minion", "sun_ray"), boss.path_idx)
 		r.place_at(maxf(0.0, boss.dist - 6.0 * i))
+		if r.orbit_r > 0.0:   # Crown Guards circle their king
+			r.liege = boss
+			r.orbit_a = TAU * i / count + randf() * 0.4
+			boss.guards.append(r)
+			r._guard_tick(0.0)
 
 
 ## A Mud Wisp sinks into the mud; it will get back up, slower.

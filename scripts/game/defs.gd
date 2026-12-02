@@ -855,6 +855,23 @@ const SPIRITS := {
 		"size": 2.4, "color": Color("#b8282a"), "bar_color": Color("#4fd06a"),
 		"block_chance": 0.05, "shield_every": 6.0, "shield_time": 1.5, "shield_slow": 0.5,
 		"blurb": "raises his buckler to block every shot, though Char's bolts always get through", "arrive_sfx": "boris_arrive"},
+	## Final boss: Cinderhal, the Ember King. A huge charcoal Wisp cracked with molten
+	## gold, in a crimson mantle trimmed with ermine and a tall gold crown set with
+	## embers. He walks in with `guards` Crown Guards circling him: each one alive takes
+	## guard_cut off every hit he suffers. At crown_at of his health he halts for his
+	## Coronation (crown_time s; his guards kneel and stop shielding him). Deal
+	## crown_break x his max hp during it and the crown shatters: his guards fall, and
+	## he's Crownless for good (crownless_speed x as fast, takes crownless_hurt x
+	## damage). Let it finish and he heals crown_heal x max hp and his guard is refilled.
+	"ember_king": {"name": "Cinderhal, the Ember King", "boss": true, "hp": 280.0, "speed": 16.0, "damage": 50.0,
+		"size": 3.0, "color": Color("#2a1f1c"), "bar_color": Color("#ffc94a"),
+		"guards": 4, "guard_cut": 0.12, "minion": "crown_guard", "summon_sfx": "chime",
+		"crown_at": 0.5, "crown_time": 4.0, "crown_break": 0.18, "crown_heal": 0.3,
+		"crownless_speed": 1.6, "crownless_hurt": 1.25,
+		"blurb": "shielded by his Crown Guards; at half health he crowns himself: break the crown or he heals", "arrive_sfx": "king_arrive"},
+	## The Ember King's escort: a small pale-gold Wisp in a steel kettle helm with a
+	## little spear, circling him at orbit_r. It never walks the trail itself.
+	"crown_guard": {"hp": 16.0, "speed": 0.0, "damage": 0.0, "size": 0.8, "color": Color("#ffe6a0"), "orbit_r": 48.0},
 	## Helio's minion: a small, quick, furious yellow Wisp. Light hits only.
 	"sun_ray": {"hp": 8.0, "speed": 88.0, "damage": 3.0, "size": 0.65, "color": Color("#ffe14d")},
 	## Boss: Frederick, the Phantom. A hazy pale-blue ghost about a Charged Wisp's size,
@@ -879,7 +896,7 @@ const SPIRITS := {
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris"],   # leg 2
-	[],                              # leg 3: the final bosses (none yet)
+	["ember_king"],                  # leg 3: the final bosses
 ]
 
 
