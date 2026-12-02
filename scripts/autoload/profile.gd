@@ -24,7 +24,7 @@ func _ready() -> void:
 
 
 func add_essence(n: int) -> void:
-	if n <= 0:
+	if n <= 0 or Run.dev_mode:   # Dev Corner runs earn nothing
 		return
 	essence += n
 	_save()
@@ -90,6 +90,8 @@ func stat(name: String) -> int:
 
 ## Counts toward a stat, then unlocks anything whose goal it now meets.
 func add_stat(name: String, n := 1) -> void:
+	if Run.dev_mode:
+		return
 	stats[name] = stat(name) + n
 	for id in Defs.UNLOCKS:
 		var u: Dictionary = Defs.UNLOCKS[id]

@@ -37,6 +37,10 @@ var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for t
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
 var rng := RandomNumberGenerator.new()
+## Dev Corner: a test setup waiting for the run screen ({night, wave, boss, dice, oaths}).
+var dev_setup := {}
+## This run came from the Dev Corner: nothing is saved and the profile is left alone.
+var dev_mode := false
 ## `-- --autoplay`: the game plays itself (for previews and balance checks).
 ## `-- --autoplay --quit-at-end` also prints the result and quits.
 var test_stop := ""   ## --stop=<id>: every night uses this map (testing)
@@ -55,6 +59,7 @@ func _init() -> void:
 
 func new_run() -> void:
 	rng.randomize()
+	Defs.dev_boss_at = Vector2i(-1, -1)
 	night = 0
 	rites_used = false
 	mine_bonus = 0.0
@@ -296,6 +301,8 @@ var _checkpoint := {}
 
 ## Called when the camp choice for a night is shown.
 func checkpoint() -> void:
+	if dev_mode:
+		return
 	_checkpoint = {}
 	for k in SAVE_KEYS:
 		_checkpoint[k] = get(k).duplicate() if get(k) is Array else get(k)
@@ -315,6 +322,8 @@ func checkpoint() -> void:
 
 
 func save_run() -> void:
+	if dev_mode:
+		return
 	if _checkpoint.is_empty():
 		checkpoint()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -379,6 +388,27 @@ func load_run() -> bool:
 
 
 func clear_save() -> void:
+	if dev_mode:
+		return
 	_checkpoint = {}
 	if has_save():
 		DirAccess.remove_absolute(SAVE_PATH)
+
+
+## Dev Corner: jump straight to a night with the chosen dice, oaths and boss.
+func apply_dev(d: Dictionary) -> void:
+	night = int(d["night"])
+	nights_survived = night
+	pool.assign(d["dice"])
+	loadout = pool.duplicate()
+	apply_loadout()
+	oaths.assign(d["oaths"])
+	riders_picked = true
+	chosen_stops.clear()
+	for n in night + 1:
+		chosen_stops.append("road")
+	layout_seed = rng.randi()
+	var boss: String = d.get("boss", "")
+	if boss != "":
+		bosses[Defs.leg_of(night)] = boss
+		Defs.dev_boss_at = Vector2i(night, int(d["wave"]))
