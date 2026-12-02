@@ -83,6 +83,13 @@ var _moving := true
 var _fit_t := 0.0          ## time left on the current go or stop
 var _hover := -1.0         ## time left hovering; -1 = not there yet
 var diving := false
+var block_chance := 0.0    ## >0 (Boris): chance a direct hit clangs off his buckler
+var shield_every := 0.0    ## >0 (Boris): raises the buckler (Shield Wall) this often
+var shield_time := 0.0
+var shield_slow := 1.0
+var _shield_t := 0.0       ## counts up; Shield Wall while it's past shield_every - shield_time
+var _clang := 0.0          ## time left on the visible block flash
+var _clang_cd := 0.0       ## keeps the clang sound from stacking
 var boost := 1.0           ## speed multiplier set by the battle (Frederick's fog)
 
 var board
@@ -127,6 +134,11 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	burn_range = d.get("burn_range", 0.0)
 	burn_dps = d.get("burn_dps", 0.0)
 	revive_chance = d.get("revive_chance", 0.0)
+	block_chance = d.get("block_chance", 0.0)
+	shield_every = d.get("shield_every", 0.0)
+	shield_time = d.get("shield_time", 0.0)
+	shield_slow = d.get("shield_slow", 1.0)
+	_shield_t = shield_every * 0.3
 	hover_at = d.get("hover_at", 0.0)
 	hover_time = d.get("hover_time", 0.0)
 	dive_mult = d.get("dive_mult", 1.0)
@@ -227,6 +239,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	_arc = maxf(0.0, _arc - delta)
+	_clang = maxf(0.0, _clang - delta)
+	_clang_cd = maxf(0.0, _clang_cd - delta)
 	if down_t > 0.0:   # sunk in the mud, hauling itself back up
 		down_t -= delta
 		queue_redraw()
@@ -265,6 +279,10 @@ func _process(delta: float) -> void:
 			return
 	var d0 := dist
 	var burst := 1.0
+	if shield_every > 0.0:
+		_shield_tick(delta)
+		if shielding():
+			burst *= shield_slow
 	if hover_at > 0.0:
 		burst = _sierra_tick(delta)
 		if burst <= 0.0:
@@ -324,6 +342,34 @@ func _haunt_tick(delta: float) -> void:
 		_summon_t = summon_every
 		summoned.emit(self, 1)
 	hit(max_hp * decay * delta, false)
+
+
+## Boris's Shield Wall: up for the last shield_time of every shield_every seconds.
+func shielding() -> bool:
+	return shield_every > 0.0 and not dead and _shield_t >= shield_every - shield_time
+
+
+func _shield_tick(delta: float) -> void:
+	var was := shielding()
+	_shield_t += delta
+	if _shield_t >= shield_every:
+		_shield_t -= shield_every
+	if shielding() and not was:
+		AudioDirector.play_sfx("shield_up", -4.0)
+
+
+## Does Boris's buckler stop this direct hit? Callers skip the hit when true.
+## Char's bolts never ask, so they always land.
+func blocks() -> bool:
+	if block_chance <= 0.0 or dead:
+		return false
+	if shielding() or randf() < block_chance:
+		_clang = 0.25
+		if _clang_cd <= 0.0:
+			_clang_cd = 0.15
+			AudioDirector.play_sfx("clang", -6.0)
+		return true
+	return false
 
 
 ## Sierra's fits and starts, hover and dive. Returns her speed multiplier (0 = still).
@@ -387,6 +433,9 @@ func _draw() -> void:
 		return
 	if hover_at > 0.0:
 		_draw_sierra()
+		return
+	if shield_every > 0.0:
+		_draw_boris()
 		return
 	if halt_at > 0.0 or kind == "phantom_wisp":
 		_draw_phantom()
@@ -704,6 +753,87 @@ func _draw_helio() -> void:
 	# A scowling mouth.
 	draw_polyline(PackedVector2Array([Vector2(-s * 0.3, s * 0.52), Vector2(0, s * 0.4), Vector2(s * 0.3, s * 0.52)]), ink, maxf(2.0, s * 0.08), true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Boris, the Beast: a deep red Wisp with turning green swirls in a green aura,
+## angry eyes behind the spectacle guard of an iron Gjermundbu helmet, and a round
+## wooden buckler with an iron boss orbiting him. In Shield Wall the buckler swings
+## in front of him, larger; a block flashes it white with a burst of sparks.
+func _draw_boris() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var bob: float = sin(_t * 1.6) * 2.5 * board.view_scale
+	var wall := shielding()
+	_oval(Vector2(0, 2), s * 0.75, s * 0.22, Color(0, 0, 0, 0.3 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var pulse := 1.0 + sin(_t * 2.4) * 0.07
+	var gr: float = s * 2.8 * pulse
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.3, 0.95, 0.4, 0.55 * alpha))
+	# Where the buckler sits: orbiting slowly, or swung out front (towards the fire) in Shield Wall.
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector2.DOWN
+	var orbit := Vector2(cos(_t * 1.3), sin(_t * 1.3) * 0.45)
+	var bpos: Vector2 = (fwd * Vector2(1.0, 0.45) * s * 0.95 + Vector2(0, s * 0.55)) if wall else orbit * s * 1.45
+	var brad := s * (0.6 if wall else 0.4)
+	var behind := not wall and orbit.y < 0.0
+	if behind:
+		_draw_buckler(bpos, brad, alpha)
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.8)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.97 * alpha))
+	# Green swirls turning round him.
+	for i in 3:
+		var a0 := _t * 0.8 + i * TAU / 3.0
+		var pts := PackedVector2Array()
+		for j in 10:
+			var f := j / 9.0
+			pts.append(Vector2(cos(a0 + f * 2.2), sin(a0 + f * 2.2)) * s * lerpf(0.25, 0.85, f))
+		draw_polyline(pts, Color(0.4, 1.0, 0.5, 0.9 * alpha), maxf(2.5, s * 0.12), true)
+	draw_circle(Vector2(-s * 0.35, -s * 0.05), s * 0.5, Color(1, 0.5, 0.4, 0.12 * alpha))
+	# Gjermundbu helmet: a rounded iron cap with a brow band, a ridge over the top,
+	# and a spectacle guard round the eyes with a nose bar.
+	var iron := Color(0.52, 0.55, 0.6, alpha)
+	var dark := Color(0.25, 0.26, 0.3, alpha)
+	var rim := -s * 0.42   # the helmet's brow band sits on his upper third
+	var cap := PackedVector2Array()
+	var half := sqrt(s * s - rim * rim) * 1.04
+	for j in 17:
+		var a := lerpf(PI + asin(-rim / s), TAU - asin(-rim / s), j / 16.0)
+		cap.append(Vector2(cos(a) * s * 1.04, sin(a) * s * 1.04))
+	draw_colored_polygon(cap, iron)
+	draw_line(Vector2(-half, rim), Vector2(half, rim), dark, maxf(3.0, s * 0.12))
+	draw_line(Vector2(0, -s * 1.04), Vector2(0, rim), dark, maxf(2.5, s * 0.09))
+	draw_circle(Vector2(-s * 0.35, -s * 0.78), s * 0.1, Color(1, 1, 1, 0.35 * alpha))
+	var look: Vector2 = fwd * s * 0.05
+	var ink := Color(0.12, 0.02, 0.02, alpha)
+	for side in [-1.0, 1.0]:
+		var c := Vector2(side * s * 0.34, -s * 0.12) + look
+		draw_arc(c, s * 0.25, PI * 0.95, PI * 2.05, 14, iron, maxf(2.5, s * 0.09), true)   # spectacle guard
+		var eye := PackedVector2Array([c + Vector2(-side * s * 0.16, -s * 0.1), c + Vector2(side * s * 0.18, s * 0.02),
+			c + Vector2(side * s * 0.12, s * 0.12), c + Vector2(-side * s * 0.14, s * 0.06)])
+		draw_colored_polygon(eye, Color(0.85, 1.0, 0.4, alpha))
+		draw_circle(c + Vector2(side * s * 0.03, s * 0.04), s * 0.055, ink)
+		draw_line(c + Vector2(-side * s * 0.2, -s * 0.16), c + Vector2(side * s * 0.22, -s * 0.02), ink, maxf(2.5, s * 0.08))   # scowl
+	draw_line(Vector2(0, rim) + look, Vector2(0, s * 0.2) + look, iron, maxf(2.5, s * 0.1))   # nose bar
+	if not behind:
+		_draw_buckler(bpos, brad, alpha)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_buckler(c: Vector2, r: float, alpha: float) -> void:
+	var hit := _clang / 0.25
+	draw_circle(c, r, Color(0.45, 0.29, 0.16, alpha).lerp(Color.WHITE, 0.7 * hit))
+	for j in 3:   # planks
+		draw_line(c + Vector2(-r * 0.9, (j - 1) * r * 0.5), c + Vector2(r * 0.9, (j - 1) * r * 0.5), Color(0.3, 0.18, 0.1, 0.6 * alpha), maxf(1.0, r * 0.06))
+	draw_arc(c, r, 0.0, TAU, 24, Color(0.4, 0.42, 0.46, alpha), maxf(2.0, r * 0.16), true)
+	draw_circle(c, r * 0.32, Color(0.6, 0.62, 0.66, alpha).lerp(Color.WHITE, hit))
+	draw_circle(c + Vector2(-r * 0.1, -r * 0.1), r * 0.12, Color(1, 1, 1, 0.5 * alpha))
+	if hit > 0.0:   # sparks off a block
+		for j in 6:
+			var a := j * TAU / 6.0 + 0.4
+			var d := Vector2(cos(a), sin(a))
+			draw_line(c + d * r * (1.0 + 0.2 * (1.0 - hit)), c + d * r * (1.5 + 0.6 * (1.0 - hit)), Color(1.0, 0.85, 0.4, hit * alpha), maxf(1.5, r * 0.08))
 
 
 ## Sierra, the Sun-catcher: a Wisp whose body slowly cycles through the rainbow,

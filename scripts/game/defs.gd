@@ -845,6 +845,16 @@ const SPIRITS := {
 		"size": 2.6, "color": Color("#ff8fd0"), "bar_color": Color("#ff9be0"),
 		"go_time": [0.6, 1.6], "stop_time": [0.4, 1.2], "hover_at": 120.0, "hover_time": 3.0, "dive_mult": 4.0,
 		"blurb": "flits down her trail in fits and starts, then hovers by the fire and dives on it", "arrive_sfx": "sierra_arrive"},
+	## Boss: Boris, the Beast. A deep red Wisp with green swirls in a green aura,
+	## angry eyes under an iron Gjermundbu helmet, and a buckler orbiting him.
+	## Any direct hit except Char's bolts has block_chance to clang off the buckler.
+	## Every shield_every s he raises it in front for shield_time s (Shield Wall):
+	## it blocks every such hit, and he moves shield_slow x as fast until he lowers it.
+	## Lingering damage (Vent steam, burning, Ember Walls, the dryad) gets through.
+	"boris": {"name": "Boris, the Beast", "boss": true, "hp": 230.0, "speed": 18.0, "damage": 40.0,
+		"size": 2.4, "color": Color("#b8282a"), "bar_color": Color("#4fd06a"),
+		"block_chance": 0.05, "shield_every": 6.0, "shield_time": 1.5, "shield_slow": 0.5,
+		"blurb": "raises his buckler to block every shot, though Char's bolts always get through", "arrive_sfx": "boris_arrive"},
 	## Helio's minion: a small, quick, furious yellow Wisp. Light hits only.
 	"sun_ray": {"hp": 8.0, "speed": 88.0, "damage": 3.0, "size": 0.65, "color": Color("#ffe14d")},
 	## Boss: Frederick, the Phantom. A hazy pale-blue ghost about a Charged Wisp's size,
@@ -868,7 +878,7 @@ const SPIRITS := {
 ## hold three; leg 3 holds the final bosses.
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
-	["phantom", "lantern_thief"],    # leg 2
+	["phantom", "lantern_thief", "boris"],   # leg 2
 	[],                              # leg 3: the final bosses (none yet)
 ]
 

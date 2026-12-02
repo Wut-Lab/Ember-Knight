@@ -45,12 +45,14 @@ func _process(delta: float) -> void:
 	if to.length() <= step:
 		if splash > 0.0:
 			for sp in battle.spirits_in_range(_aim, splash):
+				if style != "char" and sp.blocks():   # Boris's buckler
+					continue
 				sp.hit(damage)
 				sp.ignite(burn.x, burn.y)
 				if style == "mortar" and Run.has_oath("crossfire"):
 					sp.scorch_t = Defs.CROSSFIRE_SCORCH
 			battle.ring_fx(_aim, splash, Color("#e0603a"))
-		elif is_instance_valid(target) and not target.dead:
+		elif is_instance_valid(target) and not target.dead and (style == "char" or not target.blocks()):
 			if style == "torch" and target.scorch_t > 0.0:   # Oath of Crossfire
 				damage *= Defs.CROSSFIRE_TORCH
 			target.hit(damage)

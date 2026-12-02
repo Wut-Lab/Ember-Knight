@@ -637,6 +637,45 @@ def sfx_sierra_dive():
     return np.tanh(0.8 * whistle + 0.5 * whoosh)
 
 
+def sfx_boris_arrive():
+    """Boris, the Beast appears: a deep, rough growling roar swelling up, a war-horn
+    blast under it, and a heavy shield thump at the end."""
+    dur = 2.2
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    env = np.clip(t / 0.5, 0, 1) * np.clip((1.7 - t) / 0.6, 0, 1)
+    f = 70 + 25 * np.sin(np.pi * np.clip(t / 1.7, 0, 1))
+    growl = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * (1 + 0.6 * np.sin(2 * np.pi * 23 * t))
+    growl = fft_filter(growl, hi=900) * env
+    horn = sum(np.sin(2 * np.pi * fr * t) / (i + 1) for i, fr in enumerate([110, 220, 330, 440])) * env
+    rasp = fft_filter(rng.standard_normal(n), lo=200, hi=1500) * env
+    out = growl / np.abs(growl).max() + 0.4 * horn / np.abs(horn).max() + 0.25 * rasp / np.abs(rasp).max()
+    k = int(1.75 * SR)
+    tt = t[:n - k]
+    out[k:] += 1.2 * np.sin(2 * np.pi * (60 + 80 * np.exp(-tt / 0.02)) * tt) * np.exp(-tt / 0.12)
+    return np.tanh(1.3 * out) * np.clip((dur - t) / 0.2, 0, 1)
+
+
+def sfx_shield_up():
+    """Boris raises his buckler: a heavy wooden whoomp and a short iron scrape."""
+    dur = 0.5
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    thud = np.sin(2 * np.pi * (80 + 120 * np.exp(-t / 0.015)) * t) * np.exp(-t / 0.09)
+    scrape = fft_filter(rng.standard_normal(n), lo=2000, hi=6000) * np.exp(-((t - 0.08) / 0.05) ** 2)
+    return np.tanh(1.4 * thud + 0.4 * scrape / np.abs(scrape).max())
+
+
+def sfx_clang():
+    """A shot glances off Boris's buckler: a short bright metallic clang."""
+    dur = 0.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / d) for f, d in [(1180, 0.12), (1890, 0.08), (2730, 0.05), (3520, 0.04)])
+    tick = fft_filter(rng.standard_normal(n), lo=3000) * np.exp(-t / 0.004)
+    return np.tanh(out / 2 + 0.6 * tick / np.abs(tick).max()) * np.minimum(1, t / 0.001)
+
+
 def sfx_phantom_arrive():
     """Frederick, the Phantom appears: a wavering ghostly wail sliding down over a
     cold breathy fog, a hollow choir-like hum and a soft low thud."""
@@ -824,6 +863,7 @@ def write_sfx(only=None):
                      ("charge_hum", sfx_charge_hum), ("zap", sfx_zap), ("wind", sfx_wind),
                      ("dark_arrive", sfx_dark_arrive), ("thief_arrive", sfx_thief_arrive), ("helio_arrive", sfx_helio_arrive), ("phantom_arrive", sfx_phantom_arrive), ("phantom_bolt", sfx_phantom_bolt), ("phantom_summon", sfx_phantom_summon),
                      ("sierra_arrive", sfx_sierra_arrive), ("sierra_hover", sfx_sierra_hover), ("sierra_dive", sfx_sierra_dive),
+                     ("boris_arrive", sfx_boris_arrive), ("shield_up", sfx_shield_up), ("clang", sfx_clang),
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll)]:
         if only and name not in only:
