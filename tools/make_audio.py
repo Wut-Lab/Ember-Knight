@@ -745,19 +745,45 @@ def sfx_final_heart():
 
 
 def sfx_final_roar():
-    """Last Stand: a deep, rough roar that swells and breaks, over a low quake."""
-    dur = 2.2
+    """Last Stand: a cinematic blast. A deep boom, a heavy minor brass chord
+    swelling over it, a breathy throat-roar (noise shaped by "ah" formants,
+    sliding down) and a thin metallic shriek riding on top."""
+    dur = 2.4
     n = int(dur * SR)
     t = np.arange(n) / SR
-    env = np.clip(t / 0.25, 0, 1) * np.exp(-np.clip(t - 0.9, 0, None) / 0.45)
-    f0 = 70 + 25 * np.sin(np.pi * np.clip(t / 1.4, 0, 1)) + 6 * smooth_noise(n, 12)
-    ph = 2 * np.pi * np.cumsum(f0) / SR
-    voice = sum(np.sin(h * ph) / h ** 0.7 for h in range(1, 14))
-    grit = fft_filter(rng.standard_normal(n), lo=150, hi=2200) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * t))
-    roar = np.tanh(2.2 * (voice / 4 + 0.5 * grit / np.abs(grit).max())) * env
-    quake = fft_filter(rng.standard_normal(n), hi=90) * np.clip(t / 0.2, 0, 1) * np.exp(-t / 1.1)
-    out = roar + 1.2 * quake / np.abs(quake).max()
-    return out / np.abs(out).max() * np.clip((dur - t) / 0.2, 0, 1)
+    out = np.zeros(n)
+    # Boom: a sub drop with a soft click.
+    boom = np.sin(2 * np.pi * np.cumsum(38 + 70 * np.exp(-t / 0.08)) / SR) * np.exp(-t / 0.7)
+    out += 0.9 * boom
+    # Brass: D minor, low and wide, swelling in then fading.
+    env = np.clip(t / 0.18, 0, 1) * np.exp(-np.clip(t - 0.7, 0, None) / 0.6)
+    for f, a in ((73.4, 0.5), (110.0, 0.4), (146.8, 0.35), (174.6, 0.3), (220.0, 0.2)):
+        ph = 2 * np.pi * f * np.cumsum(1 + 0.003 * np.sin(2 * np.pi * 5.0 * t)) / SR
+        out += a * np.tanh(1.8 * sum(np.sin(h * ph) / h ** 0.85 for h in range(1, 10)) / 3) * env
+    # Throat: noise through two "ah" formants that slide down as it fades.
+    noise = rng.standard_normal(n)
+    roar = np.zeros(n)
+    seg = int(0.05 * SR)
+    for k0 in range(0, n, seg):
+        k1 = min(n, k0 + seg * 2)
+        tm = k0 / SR
+        drop = 1 - 0.25 * min(1.0, tm / 1.6)
+        chunk = fft_filter(noise[k0:k1], lo=550 * drop, hi=1300 * drop) + 0.6 * fft_filter(noise[k0:k1], lo=2200 * drop, hi=2900 * drop)
+        w = np.hanning(k1 - k0)
+        roar[k0:k1] += chunk * w
+    renv = np.clip(t / 0.12, 0, 1) * np.exp(-np.clip(t - 0.5, 0, None) / 0.55)
+    out += 0.9 * roar / np.abs(roar).max() * renv
+    # Shriek: a thin metallic band sweeping down.
+    sh = np.zeros(n)
+    for k0 in range(0, n, seg):
+        k1 = min(n, k0 + seg * 2)
+        fc = 5200 - 2200 * min(1.0, k0 / SR / 1.2)
+        sh[k0:k1] += fft_filter(noise[::-1][k0:k1], lo=fc * 0.92, hi=fc * 1.08) * np.hanning(k1 - k0)
+    out += 0.35 * sh / np.abs(sh).max() * np.clip(t / 0.2, 0, 1) * np.exp(-t / 0.7)
+    out = np.tanh(1.3 * out / np.abs(out).max())
+    wet = circ_convolve(np.stack([out, out]), reverb_ir(2.0, 2.2, 21, bright=5000))[0]
+    out = 0.8 * out + 0.45 * wet / np.abs(wet).max()
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.3, 0, 1)
 
 
 def sfx_coronation():
