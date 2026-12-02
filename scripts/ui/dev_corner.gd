@@ -1,13 +1,13 @@
 extends Control
 ## Dev Corner: a small button in the bottom-right of the title screen. Behind a
-## password (set on first use, kept on this device as a hash), it starts a test
+## password (stored below as a SHA-256 hash), it starts a test
 ## run at any night and wave, with any boss, dice and oaths. Dev runs never save
 ## and never touch the profile (no essence, stats or unlocks).
 
 const Defs := preload("res://scripts/game/defs.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 const RUN_SCENE := "res://scenes/run.tscn"
-const CFG_PATH := "user://dev.cfg"
+const PASS_HASH := "0ffe1abd1a08215353c233d6e009613e95eec4253832a761af28ff37ac5a150c"
 const MAX_DICE := 8
 
 var _button: Button
@@ -45,25 +45,9 @@ func _ready() -> void:
 				_bosses.append(id)
 
 
-func _hash() -> String:
-	var cfg := ConfigFile.new()
-	if cfg.load(CFG_PATH) != OK:
-		return ""
-	return cfg.get_value("dev", "hash", "")
-
-
-func _set_hash(pw: String) -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("dev", "hash", pw.sha256_text())
-	cfg.save(CFG_PATH)
-
-
 # ------------------------------------------------------------ card shell
 func _open() -> void:
-	if _hash() == "":
-		_password_card(true)
-	else:
-		_password_card(false)
+	_password_card()
 
 
 func _new_card(heading: String, width := 420.0) -> VBoxContainer:
@@ -142,38 +126,22 @@ func _row_buttons(items: Array) -> HBoxContainer:
 
 
 # ------------------------------------------------------------ password
-## setting: no password yet (or changing it) -> enter it twice.
-func _password_card(setting: bool) -> void:
-	var box := _new_card("Set Dev Password" if setting else "Dev Corner")
-	box.add_child(_note("Pick a password for the Dev Corner on this device." if setting else "Password:"))
+func _password_card() -> void:
+	var box := _new_card("Dev Corner")
+	box.add_child(_note("Password:"))
 	var pw := LineEdit.new()
 	pw.secret = true
 	pw.placeholder_text = "Password"
 	box.add_child(pw)
-	var pw2 := LineEdit.new()
-	if setting:
-		pw2.secret = true
-		pw2.placeholder_text = "Again"
-		box.add_child(pw2)
 	var err := _note("", Color("#ff7a6a"))
 	box.add_child(err)
 	var go := func():
-		if setting:
-			if pw.text.length() < 4:
-				err.text = "At least 4 characters."
-				return
-			if pw.text != pw2.text:
-				err.text = "The two don't match."
-				return
-			_set_hash(pw.text)
-			_setup_card()
-		elif pw.text.sha256_text() == _hash():
+		if pw.text.sha256_text() == PASS_HASH:
 			_setup_card()
 		else:
 			err.text = "Wrong password."
 			pw.clear()
 	pw.text_submitted.connect(func(_t): go.call())
-	pw2.text_submitted.connect(func(_t): go.call())
 	box.add_child(_row_buttons([["Cancel", _close], ["OK", go]]))
 	pw.grab_focus.call_deferred()
 
@@ -253,7 +221,7 @@ func _setup_card() -> void:
 		_oaths[id] = c
 		ogrid.add_child(c)
 
-	box.add_child(_row_buttons([["Close", _close], ["New Password", func(): _password_card(true)], ["Start", _start]]))
+	box.add_child(_row_buttons([["Close", _close], ["Start", _start]]))
 
 
 func _spin(lo: int, hi: int, v: int) -> SpinBox:
