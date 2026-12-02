@@ -37,6 +37,7 @@ var _vignette: TextureRect
 var _intro: Tween
 var _fade: ColorRect
 
+const DevCorner := preload("res://scripts/ui/dev_corner.gd")
 const RUN_SCENE := "res://scenes/run.tscn"
 
 
@@ -58,6 +59,7 @@ func _ready() -> void:
 	add_child(_prompt)
 	_menu = MainMenu.new()
 	add_child(_menu)
+	add_child(DevCorner.new())
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)

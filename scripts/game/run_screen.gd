@@ -40,6 +40,15 @@ func _ready() -> void:
 	AudioDirector.start_fire(0.5)
 	AudioDirector.start_crickets(1.0)
 	AudioDirector.start_music(1.0)
+	var dev: Dictionary = Run.dev_setup
+	Run.dev_setup = {}
+	Run.dev_mode = not dev.is_empty()
+	if Run.dev_mode:   # Dev Corner: straight into the chosen night and wave
+		Run.resume = false
+		Run.new_run()
+		Run.apply_dev(dev)
+		_start_battle(int(dev["wave"]))
+		return
 	if not (Run.resume and Run.load_run()):
 		Run.clear_save()
 		Run.new_run()
@@ -140,8 +149,9 @@ func show_oaths() -> void:
 	add_child(OathsMenu.new())
 
 
-func _start_battle() -> void:
+func _start_battle(first_wave := 0) -> void:
 	var b := Battle.new()
+	b.wave = first_wave
 	b.ambush = _ambush
 	b.night_over.connect(_on_ambush_over if _ambush else _on_night_over)
 	b.save_and_quit.connect(_save_and_quit)

@@ -911,8 +911,13 @@ const FORGE_MAX_BELLOWS := 4    ## ...counting at most this many (+24%)
 const WAKE_MAX_JUMPS := 3       ## Oath of the Ember Wake: jumps per burn chain
 
 
+## Dev Corner: this (night, wave) is forced to be a boss wave (-1: none).
+static var dev_boss_at := Vector2i(-1, -1)
+
 ## Is this the boss wave? Wave 3 of each leg's 4th night (0-based night/wave).
 static func is_boss_wave(night: int, wave: int) -> bool:
+	if dev_boss_at == Vector2i(night, wave):
+		return true
 	return night_in_leg(night) == NIGHTS_PER_LEG - 1 and wave == WAVES_PER_NIGHT - 1
 
 ## Ember Drop: a banished spirit may leave a coal; tap it to heal.
