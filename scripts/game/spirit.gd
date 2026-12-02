@@ -782,40 +782,77 @@ func _draw_boris() -> void:
 	if _flash > 0.0:
 		col = col.lerp(Color.WHITE, 0.8)
 	draw_circle(Vector2.ZERO, s, Color(col, 0.97 * alpha))
-	# Green swirls turning round him.
+	# Green swirls blended into the red: three spiral arms of soft, overlapping
+	# blobs that fade in from the core and turn slowly.
 	for i in 3:
-		var a0 := _t * 0.8 + i * TAU / 3.0
-		var pts := PackedVector2Array()
-		for j in 10:
-			var f := j / 9.0
-			pts.append(Vector2(cos(a0 + f * 2.2), sin(a0 + f * 2.2)) * s * lerpf(0.25, 0.85, f))
-		draw_polyline(pts, Color(0.4, 1.0, 0.5, 0.9 * alpha), maxf(2.5, s * 0.12), true)
-	draw_circle(Vector2(-s * 0.35, -s * 0.05), s * 0.5, Color(1, 0.5, 0.4, 0.12 * alpha))
-	# Gjermundbu helmet: a rounded iron cap with a brow band, a ridge over the top,
-	# and a spectacle guard round the eyes with a nose bar.
-	var iron := Color(0.52, 0.55, 0.6, alpha)
-	var dark := Color(0.25, 0.26, 0.3, alpha)
-	var rim := -s * 0.42   # the helmet's brow band sits on his upper third
+		var a0 := _t * 0.7 + i * TAU / 3.0
+		for j in 30:
+			var f := j / 29.0
+			var a := a0 + f * 4.6
+			var r := s * lerpf(0.06, 0.72, f)
+			var blob := s * lerpf(0.05, 0.15, f)
+			var g := Color(0.3, 0.9, 0.35).lerp(Color(0.55, 1.0, 0.5), f)
+			draw_circle(Vector2(0, s * 0.15) + Vector2(cos(a), sin(a) * 0.85) * r, blob, Color(g, 0.32 * sin(PI * minf(1.0, f * 1.15)) * alpha))
+			draw_circle(Vector2(0, s * 0.15) + Vector2(cos(a), sin(a) * 0.85) * r, blob * 2.0, Color(g, 0.08 * sin(PI * minf(1.0, f * 1.15)) * alpha))
+	draw_circle(Vector2(-s * 0.35, -s * 0.05), s * 0.5, Color(1, 0.5, 0.4, 0.1 * alpha))
+	# Gjermundbu helmet: a rounded iron cap with a ridge strap and a short spike
+	# on top, a broad brow band, and below it the spectacle guard: two rounded eye
+	# openings ringed in thick iron, meeting in a V over a nose plate that runs
+	# down to a point.
+	var iron := Color(0.5, 0.52, 0.56, alpha)
+	var mid := Color(0.38, 0.39, 0.43, alpha)
+	var dark := Color(0.2, 0.2, 0.23, alpha)
+	var rim := -s * 0.38   # bottom of the brow band
+	var band := s * 0.2
 	var cap := PackedVector2Array()
-	var half := sqrt(s * s - rim * rim) * 1.04
-	for j in 17:
-		var a := lerpf(PI + asin(-rim / s), TAU - asin(-rim / s), j / 16.0)
-		cap.append(Vector2(cos(a) * s * 1.04, sin(a) * s * 1.04))
+	var top := rim - band
+	for j in 19:
+		var a := lerpf(PI + asin(-top / s), TAU - asin(-top / s), j / 18.0)
+		cap.append(Vector2(cos(a) * s * 1.05, sin(a) * s * 1.05))
 	draw_colored_polygon(cap, iron)
-	draw_line(Vector2(-half, rim), Vector2(half, rim), dark, maxf(3.0, s * 0.12))
-	draw_line(Vector2(0, -s * 1.04), Vector2(0, rim), dark, maxf(2.5, s * 0.09))
-	draw_circle(Vector2(-s * 0.35, -s * 0.78), s * 0.1, Color(1, 1, 1, 0.35 * alpha))
-	var look: Vector2 = fwd * s * 0.05
-	var ink := Color(0.12, 0.02, 0.02, alpha)
+	var bw := sqrt(maxf(0.0, s * s - rim * rim)) * 1.05
+	var tw := sqrt(maxf(0.0, s * s - top * top)) * 1.05
+	draw_colored_polygon(PackedVector2Array([Vector2(-tw, top), Vector2(tw, top), Vector2(bw, rim), Vector2(-bw, rim)]), mid)
+	draw_line(Vector2(-tw, top), Vector2(tw, top), dark, maxf(1.5, s * 0.04))
+	draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.09, -s * 1.04), Vector2(s * 0.09, -s * 1.04), Vector2(s * 0.09, top), Vector2(-s * 0.09, top)]), mid)   # ridge strap
+	draw_colored_polygon(PackedVector2Array([Vector2(-s * 0.05, -s * 1.03), Vector2(0, -s * 1.3), Vector2(s * 0.05, -s * 1.03)]), mid)   # spike
+	draw_circle(Vector2(-s * 0.42, -s * 0.78), s * 0.09, Color(1, 1, 1, 0.3 * alpha))
+	var look: Vector2 = fwd * s * 0.04
+	# The guard plate: from the band, round under each eye, to a point under the nose.
+	var plate := PackedVector2Array()
+	plate.append(Vector2(-s * 0.8, rim))
+	for j in 9:
+		var a := lerpf(PI, PI * 0.5, j / 8.0)
+		plate.append(Vector2(-s * 0.36, rim + s * 0.08) + Vector2(cos(a) * s * 0.44, sin(a) * s * 0.42))
+	plate.append(Vector2(0, rim + s * 0.62))
+	for j in 9:
+		var a := lerpf(PI * 0.5, 0.0, j / 8.0)
+		plate.append(Vector2(s * 0.36, rim + s * 0.08) + Vector2(cos(a) * s * 0.44, sin(a) * s * 0.42))
+	plate.append(Vector2(s * 0.8, rim))
+	draw_colored_polygon(plate, mid)
+	draw_polyline(plate, dark, maxf(1.5, s * 0.04), true)
+	var ink := Color(0.1, 0.02, 0.02, alpha)
 	for side in [-1.0, 1.0]:
-		var c := Vector2(side * s * 0.34, -s * 0.12) + look
-		draw_arc(c, s * 0.25, PI * 0.95, PI * 2.05, 14, iron, maxf(2.5, s * 0.09), true)   # spectacle guard
-		var eye := PackedVector2Array([c + Vector2(-side * s * 0.16, -s * 0.1), c + Vector2(side * s * 0.18, s * 0.02),
-			c + Vector2(side * s * 0.12, s * 0.12), c + Vector2(-side * s * 0.14, s * 0.06)])
-		draw_colored_polygon(eye, Color(0.85, 1.0, 0.4, alpha))
-		draw_circle(c + Vector2(side * s * 0.03, s * 0.04), s * 0.055, ink)
-		draw_line(c + Vector2(-side * s * 0.2, -s * 0.16), c + Vector2(side * s * 0.22, -s * 0.02), ink, maxf(2.5, s * 0.08))   # scowl
-	draw_line(Vector2(0, rim) + look, Vector2(0, s * 0.2) + look, iron, maxf(2.5, s * 0.1))   # nose bar
+		# The eye opening: rounded below, pointed up into the V by the nose.
+		var c := Vector2(side * s * 0.36, rim + s * 0.12)
+		var hole := PackedVector2Array()
+		for j in 13:
+			var a := lerpf(-0.15 * PI, 1.15 * PI, j / 12.0)
+			hole.append(c + Vector2(cos(a) * s * 0.27 * side, sin(a) * s * 0.22))
+		hole.append(c + Vector2(-side * s * 0.25, -s * 0.13))
+		hole.append(c + Vector2(-side * s * 0.05, -s * 0.2))
+		hole.append(c + Vector2(side * s * 0.25, -s * 0.12))
+		draw_colored_polygon(hole, Color(0.16, 0.02, 0.03, alpha))
+		draw_polyline(hole + PackedVector2Array([hole[0]]), dark, maxf(1.5, s * 0.05), true)
+		# Angry eyes glowing in the dark: a hard lid slanting down to the nose.
+		var e := c + look + Vector2(0, s * 0.02)
+		var eg := s * 0.32
+		draw_texture_rect(_glow_tex(), Rect2(e.x - eg, e.y - eg, eg * 2.0, eg * 2.0), false, Color(0.8, 1.0, 0.3, 0.55 * alpha))
+		var eye := PackedVector2Array([e + Vector2(side * s * 0.23, -s * 0.1), e + Vector2(-side * s * 0.2, s * 0.02),
+			e + Vector2(-side * s * 0.12, s * 0.12), e + Vector2(side * s * 0.05, s * 0.14), e + Vector2(side * s * 0.2, s * 0.06)])
+		draw_colored_polygon(eye, Color(0.95, 1.0, 0.5, alpha))
+		draw_circle(e + Vector2(side * s * 0.0, s * 0.06), s * 0.055, ink)
+		draw_line(e + Vector2(side * s * 0.27, -s * 0.15), e + Vector2(-side * s * 0.24, s * 0.0), ink, maxf(3.0, s * 0.09))
 	if not behind:
 		_draw_buckler(bpos, brad, alpha)
 	draw_set_transform(Vector2.ZERO)
