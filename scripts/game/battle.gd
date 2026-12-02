@@ -71,6 +71,9 @@ var _carl_view: Control       # the badge, over everything
 var _carl_trail: Control      # the glowing lane, under spirits and Char
 var _royal_road: Control      # the Ember King's carpet and dais
 var _king_lane := -1          ## the Ember King's trail this wave (-1: no king)
+var _star_road: Control       # Horace's bronze stars: where he leaps
+var _horace_lane := -1        ## Horace's starting trail this wave (-1: no Horace)
+var _horace_leaps: Array = [] ## Horace's leaps: [[from the fire, to trail, landing along it], ...]
 var _props: Array = []   ## the stagecoach and horse Char is guarding
 var _spawn_queue: Array = []
 var _spawn_timer := 0.0
@@ -157,6 +160,10 @@ func _ready() -> void:
 	_royal_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_royal_road.draw_fn = _draw_royal_road
 	_world.add_child(_royal_road)
+	_star_road = DrawProxy.new()
+	_star_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_road.draw_fn = _draw_star_road
+	_world.add_child(_star_road)
 	_world.add_child(_entities)
 	_world.add_child(_fx)
 	_carl_view = DrawProxy.new()
@@ -316,6 +323,7 @@ func _start_prep() -> void:
 	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("dais_at"):   # the Ember King lays out his road
 		_king_lane = Run.rng.randi() % board.lane_count
 	_royal_road.queue_redraw()
+	_plan_horace()
 	_plan_carl()
 	_update_hud()
 	if ambush:
@@ -677,6 +685,8 @@ func _process(delta: float) -> void:
 		_autoplay_step(delta)
 	if _king_lane >= 0 and (phase == Phase.PREP or _king_alive()):   # the carpet's drifting diamonds
 		_royal_road.queue_redraw()
+	if _horace_lane >= 0:
+		_star_road.queue_redraw()
 	if _carl_view.visible:
 		_carl_view.queue_redraw()
 		_carl_trail.queue_redraw()
@@ -896,6 +906,94 @@ func _draw_royal_road(ci: CanvasItem) -> void:
 		top + Vector2(0, -ch * 0.6), top + Vector2(cw * 0.5, 0), top + Vector2(cw, -ch * 0.4), top + Vector2(cw, ch * 0.4)]), Color(1.0, 0.8, 0.3, 0.7 + 0.3 * g))
 
 
+## Horace's road, set in prep: a start trail and 1-2 leaps, each at a share of
+## the shortest trail's length from the fire, to a different trail.
+func _plan_horace() -> void:
+	_horace_lane = -1
+	_horace_leaps = []
+	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("leaps") and board.lane_count >= 2:
+		var d: Dictionary = Defs.SPIRITS[Run.boss_for(Run.night)]
+		var short := INF
+		for i in board.lane_count:
+			short = minf(short, board.path_lengths[i])
+		_horace_lane = Run.rng.randi() % board.lane_count
+		var cur := _horace_lane
+		var plan: Array = d["leaps"][Run.rng.randi() % d["leaps"].size()]
+		for f in plan:   # leap to a nearby trail: the nearest, or a near-tie at random
+			var at: Vector2 = board.path_point(cur, board.path_lengths[cur] - f * short)
+			var near := []
+			for i in board.lane_count:
+				if i != cur:
+					var best := [INF, 0.0]
+					var dd := 0.0
+					while dd < board.path_lengths[i] - 120.0:
+						var gap: float = board.path_point(i, dd).distance_to(at)
+						if gap < best[0]:
+							best = [gap, dd]
+						dd += 10.0
+					near.append([best[0], i, best[1]])
+			near.sort_custom(func(x, y): return x[0] < y[0])
+			var pick: Array = near[0]
+			if near.size() > 1 and near[1][0] < near[0][0] * 1.3 and Run.rng.randf() < 0.5:
+				pick = near[1]
+			_horace_leaps.append([f * short, pick[1], pick[2]])
+			cur = pick[1]
+	_star_road.queue_redraw()
+
+
+func _horace_alive() -> bool:
+	for sp in spirits:
+		if sp.studied > 0.0 and not sp.dead:
+			return true
+	return _spawn_queue.size() > 0
+
+
+## Horace's road: a dotted bronze line along the way he'll go, a star where he
+## enters, and at each leap a bronze star, a dashed arc and a ringed landing star.
+func _draw_star_road(ci: CanvasItem) -> void:
+	if _horace_lane < 0 or not (phase == Phase.PREP or _horace_alive()):
+		return
+	var vs: float = board.view_scale
+	var bronze := Color("#c08a4a")
+	var t := Time.get_ticks_msec() / 1000.0
+	var lane := _horace_lane
+	var from := 0.0
+	var stars := [[lane, 30.0, false]]
+	for lp in _horace_leaps + [[0.0, -1, 0.0]]:
+		var L: float = board.path_lengths[lane]
+		var to_d: float = L - lp[0]
+		var d := from
+		while d < to_d:   # dotted line along this stretch
+			ci.draw_circle(board.proj(board.path_point(lane, d)), 2.4 * vs, Color(bronze, 0.55))
+			d += 22.0
+		if lp[1] < 0:
+			break
+		var a: Vector2 = board.proj(board.path_point(lane, to_d))
+		var nl: int = lp[1]
+		var land: float = lp[2]
+		var b: Vector2 = board.proj(board.path_point(nl, land))
+		var mid := (a + b) * 0.5 + Vector2(0, -a.distance_to(b) * 0.35)
+		for j in 24:   # dashed arc
+			if j % 2 == 0:
+				var f0 := j / 24.0
+				var f1 := (j + 1) / 24.0
+				ci.draw_line(a.lerp(mid, f0).lerp(mid.lerp(b, f0), f0), a.lerp(mid, f1).lerp(mid.lerp(b, f1), f1), Color(bronze, 0.8), 2.5 * vs, true)
+		stars.append([lane, to_d, false])
+		stars.append([nl, land, true])
+		lane = nl
+		from = land
+	for st in stars:
+		var c: Vector2 = board.proj(board.path_point(st[0], st[1]))
+		var r := 14.0 * vs * (1.0 + 0.08 * sin(t * 2.0))
+		var pts := PackedVector2Array()
+		for i in 10:
+			var an := -PI * 0.5 + i * PI / 5.0
+			pts.append(c + Vector2(cos(an), sin(an) * Board.K * 1.6) * (r if i % 2 == 0 else r * 0.42))
+		ci.draw_colored_polygon(pts, Color(0.3, 0.18, 0.08, 0.6) if st[2] else Color(bronze, 0.9))
+		pts.append(pts[0])
+		ci.draw_polyline(pts, Color("#e6b67a"), 1.5 * vs, true)
+
+
 func _ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 32:
@@ -971,11 +1069,15 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	var hp_scale := Defs.spirit_hp_scale(Run.night, Run.current_stop(), Run.oaths.size(), wave)
 	if Defs.SPIRITS[kind].has("dais_at") and _king_lane >= 0:
 		lane = _king_lane   # he walks his carpet
+	if Defs.SPIRITS[kind].has("leaps") and _horace_lane >= 0:
+		lane = _horace_lane   # he starts at his first star
 	if Defs.SPIRITS[kind].get("boss", false):
 		hp_scale = Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
 	if Run.shrine_curse:
 		hp_scale *= Defs.SHRINE_CURSE_HP
 	sp.setup(board, kind, lane, hp_scale * (Defs.HEARTY_HP if hearty else 1.0))
+	if Defs.SPIRITS[kind].has("leaps") and _horace_lane >= 0:
+		sp.leaps = _horace_leaps.duplicate(true)
 	if hearty:
 		sp.size_k *= 1.2
 	if mod == "angry":
@@ -1196,11 +1298,13 @@ func spirits_in_range(at: Vector2, rng: float) -> Array:
 	return out
 
 
-func shoot(origin_world: Vector2, muzzle: Vector2, target, damage: float, style: String, splash := 0.0, burn := Vector2.ZERO) -> void:
+func shoot(origin_world: Vector2, muzzle: Vector2, target, damage: float, style: String, splash := 0.0, burn := Vector2.ZERO, src := "") -> void:
 	var p := Projectile.new()
 	_fx.add_child(p)
 	p.setup(self, board, origin_world + Vector2(muzzle.x / board.view_scale, 0), -muzzle.y / board.view_scale, target, damage, style)
 	p.splash = splash
+	if src != "":
+		p.src = src
 	p.burn = burn
 	p.position = board.proj(p.world) + Vector2(0, muzzle.y)
 	AudioDirector.play_sfx("bolt", -12.0 if style == "bolt" else -14.0)

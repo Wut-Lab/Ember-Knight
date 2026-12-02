@@ -9,6 +9,7 @@ var battle
 var target
 var damage := 1.0
 var style := "bolt"
+var src := ""               ## damage source for Horace's Studied (defaults to style)
 var splash := 0.0           ## > 0: hits every spirit this close to the impact
 var burn := Vector2.ZERO    ## Ember Brazier: (dps, seconds) to set the hit smouldering
 var height := 40.0          ## screen-space lift above the ground
@@ -27,6 +28,7 @@ func setup(b, bd, from_world: Vector2, lift: float, t, dmg: float, st: String) -
 	target = t
 	damage = dmg
 	style = st
+	src = st
 	_aim = t.world
 	_from = from_world
 
@@ -47,7 +49,7 @@ func _process(delta: float) -> void:
 			for sp in battle.spirits_in_range(_aim, splash):
 				if style != "char" and sp.blocks():   # Boris's buckler
 					continue
-				sp.hit(damage)
+				sp.hit(damage, true, src)
 				sp.ignite(burn.x, burn.y)
 				if style == "mortar" and Run.has_oath("crossfire"):
 					sp.scorch_t = Defs.CROSSFIRE_SCORCH
@@ -55,7 +57,7 @@ func _process(delta: float) -> void:
 		elif is_instance_valid(target) and not target.dead and (style == "char" or not target.blocks()):
 			if style == "torch" and target.scorch_t > 0.0:   # Oath of Crossfire
 				damage *= Defs.CROSSFIRE_TORCH
-			target.hit(damage)
+			target.hit(damage, true, src)
 			target.ignite(burn.x, burn.y)
 			if style == "char" and target.dead:
 				battle.char_kill(target.world)

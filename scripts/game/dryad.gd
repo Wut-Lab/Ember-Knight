@@ -99,7 +99,7 @@ func _touch(delta: float) -> void:
 		wrap.board = board
 		wrap.size_k = sp.size_k
 		sp.add_child(wrap)
-		sp.hit(Defs.DRYAD_DAMAGE)
+		sp.hit(Defs.DRYAD_DAMAGE, true, "dryad")
 		AudioDirector.play_sfx("vine", -8.0, 0.1)
 
 

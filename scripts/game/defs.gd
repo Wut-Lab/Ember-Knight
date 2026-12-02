@@ -870,6 +870,17 @@ const SPIRITS := {
 		"crown_time": 5.0, "crown_break": 0.15, "crown_heal": 0.3,
 		"crownless_speed": 1.6, "crownless_hurt": 1.25,
 		"blurb": "lays a royal carpet down his road and crowns himself on its dais while his guards march on", "arrive_sfx": "king_arrive"},
+	## Final boss: Horace, the Skilled. A gold Wisp with a deep orange swirl turning
+	## round his face, a silver and red aura and steady, determined eyes; a faint
+	## bronze star hangs behind him. In prep, bronze stars on the trails mark where
+	## he leaps to the nearest point of a nearby trail (1-2 leaps, at `leaps` shares of
+	## the shortest trail from the fire, leap_time s in the air); he never turns off at forks.
+	## Studied: whichever damage source has hurt him most so far, he takes
+	## `studied` x less from (shown under him).
+	"horace": {"name": "Horace, the Skilled", "boss": true, "hp": 230.0, "speed": 20.0, "damage": 45.0,
+		"size": 2.4, "color": Color("#e9b437"), "bar_color": Color("#d8dcea"),
+		"leaps": [[0.5], [0.66, 0.36]], "leap_time": 0.8, "studied": 0.25,
+		"blurb": "leaps between trails at his bronze stars, and shrugs off whatever has hurt him most", "arrive_sfx": "horace_arrive"},
 	## The Ember King's guard: a small pale-gold Wisp in a steel kettle helm with a
 	## little spear. Circles him at orbit_r until his Coronation, then marches to the fire.
 	"crown_guard": {"hp": 16.0, "speed": 58.0, "damage": 8.0, "size": 0.8, "color": Color("#ffe6a0"), "orbit_r": 48.0},
@@ -897,7 +908,7 @@ const SPIRITS := {
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris"],   # leg 2
-	["ember_king"],                  # leg 3: the final bosses
+	["ember_king", "horace"],        # leg 3: the final bosses
 ]
 
 
@@ -915,6 +926,9 @@ static func roll_bosses(rng: RandomNumberGenerator) -> Array:
 						pool.append(id)
 		out.append(pool[rng.randi() % pool.size()])
 	return out
+## Horace's Studied: how each damage source is named under him.
+const STUDIED_NAMES := {"torch": "Torches", "mortar": "Mortars", "vent": "Vents", "char": "Char",
+	"lamp": "Lamps", "wall": "Ember Walls", "dryad": "the Dryad", "burn": "Burning"}
 const BOSS_PEAK := 1.35          ## a boss wave holds this many times the health of the wave before it
 const BOSS_SHARE := 0.55         ## the boss's share of that health; the escort gets the rest
 const BOSS_HP_AVG := 200.0       ## average boss base hp: a boss above it is sturdier than the share, below it lighter

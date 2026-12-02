@@ -686,6 +686,49 @@ def sfx_king_arrive():
     return np.tanh(out / np.abs(out).max() * 1.2) * np.clip((dur - t) / 0.3, 0, 1)
 
 
+def sfx_horace_arrive():
+    """Horace arrives: a crisp, rising trumpet call in fourths (a duelist's salute),
+    a ringing blade-like shimmer, and a low bronze gong under the last note."""
+    dur = 2.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    def horn(f, t0, d, amp):
+        k0 = int(t0 * SR)
+        m = min(n - k0, int(d * SR))
+        tt = np.arange(m) / SR
+        env = np.clip(tt / 0.025, 0, 1) * np.clip((d - tt) / 0.18, 0, 1)
+        ph = 2 * np.pi * f * tt * (1 + 0.003 * np.sin(2 * np.pi * 6 * tt) * np.clip(tt / 0.25, 0, 1))
+        sig = sum(np.sin(h * ph) / h ** 1.1 for h in range(1, 10))
+        out[k0:k0 + m] += amp * np.tanh(1.8 * sig) * env
+    for f, t0, d in [(330, 0.0, 0.16), (440, 0.18, 0.16), (587, 0.36, 0.16), (880, 0.56, 1.3)]:
+        horn(f, t0, d, 0.45)
+    horn(659, 0.56, 1.3, 0.22)
+    k0 = int(0.56 * SR)
+    tt = t[:n - k0]
+    ring = sum(np.sin(2 * np.pi * f * tt) * np.exp(-tt / dcy) for f, dcy in [(2640, 0.9), (3520, 0.6), (4950, 0.4)])
+    out[k0:] += 0.12 * ring
+    gong = sum(np.sin(2 * np.pi * f * tt) * np.exp(-tt / 1.2) / i for i, f in enumerate([98, 146.8, 247.5, 351], 1))
+    out[k0:] += 0.35 * gong * np.clip(tt / 0.01, 0, 1)
+    return np.tanh(out / np.abs(out).max() * 1.2) * np.clip((dur - t) / 0.3, 0, 1)
+
+
+def sfx_horace_leap():
+    """Horace leaps: a fast rising whoosh with a bright glint, then a light landing."""
+    dur = 1.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    air = fft_filter(rng.standard_normal(n), lo=500, hi=5000)
+    air = air / np.abs(air).max() * np.sin(np.pi * np.clip(t / 0.8, 0, 1)) ** 2
+    out = 0.6 * air
+    f = 600 + 900 * np.clip(t / 0.4, 0, 1)
+    out += 0.25 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.25)
+    k0 = int(0.78 * SR)
+    tt = t[:n - k0]
+    out[k0:] += 0.8 * np.sin(2 * np.pi * (70 + 80 * np.exp(-tt / 0.02)) * tt) * np.exp(-tt / 0.08)
+    return out / np.abs(out).max() * np.clip((dur - t) / 0.05, 0, 1)
+
+
 def sfx_coronation():
     """His Coronation begins: a choir-like chord swelling up and rising for four
     seconds, with a bright shimmer on top."""
@@ -935,7 +978,8 @@ def write_sfx(only=None):
                      ("boris_arrive", sfx_boris_arrive), ("shield_up", sfx_shield_up), ("clang", sfx_clang),
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
-                     ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break)]:
+                     ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
+                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap)]:
         if only and name not in only:
             continue
         mono = fn()
