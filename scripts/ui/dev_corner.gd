@@ -20,6 +20,8 @@ var _boss: OptionButton
 var _dice := {}    ## die id -> SpinBox
 var _oaths := {}   ## oath id -> CheckBox
 var _dice_note: Label
+var _kit: OptionButton
+var _kit_ids: Array = [""]   ## "" = Default, then every Defs.KITS id
 var _bosses: Array = []
 
 
@@ -238,6 +240,21 @@ func _setup_card() -> void:
 
 	# Dice
 	body.add_child(_section("Dice"))
+	var krow := HBoxContainer.new()
+	krow.add_theme_constant_override("separation", 12)
+	krow.add_child(_note("Starting kit", Style.FG, 18, false))
+	_kit = OptionButton.new()
+	_kit.add_item("Default (Ember Dice)")
+	for id in Defs.KITS:
+		var k: Dictionary = Defs.KITS[id]
+		var tag := ("  ·  %d Essence" % int(k["cost"])) if k.has("cost") else ("  ·  unlockable" if k.has("unlock") else "")
+		_kit.add_item(k["name"] + tag)
+		_kit_ids.append(id)
+	_kit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_kit.item_selected.connect(func(_i): _default_dice())
+	krow.add_child(_kit)
+	body.add_child(krow)
+	body.add_child(_note("A kit fills the dice below (locked or unbought kits too). Slots past 3 on later legs get the Ember Dice a run earns there.", Style.MUTE, 15))
 	_dice_note = _note("", Style.MUTE, 15)
 	body.add_child(_dice_note)
 	var dgrid := GridContainer.new()
@@ -287,11 +304,17 @@ func _section(text: String) -> Label:
 	return l
 
 
-## Night changed: fill that night's slots with Ember Dice.
+## Night or kit changed: fill that night's slots with the kit's dice (Ember
+## Dice for Default), plus an Ember Die for each slot a leg reward added.
 func _default_dice() -> void:
 	for id in _dice:
 		_dice[id].set_value_no_signal(0)
-	_dice["ember"].set_value_no_signal(Defs.dice_slots(int(_night.value) - 1))
+	var slots := Defs.dice_slots(int(_night.value) - 1)
+	var kit: String = _kit_ids[_kit.selected] if _kit and _kit.selected >= 0 else ""
+	var start: Array = Defs.KITS[kit]["dice"] if kit != "" else []
+	for id in start:
+		_dice[id].set_value_no_signal(_dice[id].value + 1)
+	_dice["ember"].set_value_no_signal(_dice["ember"].value + maxi(0, slots - start.size()))
 	_count_dice()
 
 
