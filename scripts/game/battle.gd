@@ -516,6 +516,8 @@ func _wave_cleared() -> void:
 		Run.nights_survived += 1
 		Profile.add_stat("nights_won")
 		Profile.add_stat("night_%d_won" % (Run.night + 1))
+		if Run.loadout.count("crazy") >= 2:
+			Profile.add_stat("crazy_pair_nights")   # unlocks the Gambler's Set kit
 		char_unit.set_mood("happy")
 		var gained := Defs.essence_for_night(Run.flame, Run.night)
 		if Run.current_stop() == "swamp":

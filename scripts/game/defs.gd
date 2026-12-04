@@ -301,6 +301,9 @@ const KITS := {
 	## Vents and two Ashes faces.
 	"bonfire": {"name": "Bonfire Kit", "dice": ["stoking", "blazing", "ember"],
 		"desc": "Stoke the fire high. Char burns bright and the Torches burn hot."},
+	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
+	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
+		"desc": "Roll the bones. A little of everything, and a lot of luck."},
 }
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
@@ -333,6 +336,8 @@ const UNLOCKS := {
 		"hint": "Survive a night in the Sunken Chapel.", "hidden": true},
 	"starting_kits": {"type": "misc", "ref": "starting_kits", "stat": "nights_won", "goal": 1,
 		"hint": "Survive night 1."},
+	"gamblers_set": {"type": "misc", "ref": "gamblers_set", "stat": "crazy_pair_nights", "goal": 1,
+		"hint": "Survive a night with 2 Crazy Dice in your loadout."},
 	"heavy_support": {"type": "misc", "ref": "heavy_support", "stat": "night_3_won", "goal": 1,
 		"hint": "Survive night 3."},
 	"warden_helm": {"type": "outfit", "ref": "helm", "stat": "night_4_won", "goal": 1,
@@ -537,6 +542,8 @@ const QUICK_REWARDS := {
 const MISC_UNLOCKS := {
 	"starting_kits": {"name": "Starting Kits", "icon": "hearth",
 		"desc": "Before a run, pick one of three starting dice sets, or keep the Default."},
+	"gamblers_set": {"name": "Gambler's Set", "icon": "gambler",
+		"desc": "A starting kit: Crazy Die, Ember Die, Ashen Torch Die."},
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
