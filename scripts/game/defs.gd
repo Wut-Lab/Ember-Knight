@@ -301,6 +301,12 @@ const KITS := {
 	## Vents and two Ashes faces.
 	"bonfire": {"name": "Bonfire Kit", "dice": ["stoking", "blazing", "ember"],
 		"desc": "Stoke the fire high. Char burns bright and the Torches burn hot."},
+	## Safe and steady: Default's Kindle, half its Torches, more Vents and Ash Wards.
+	"warding": {"name": "Warding Set", "dice": ["ember", "steam", "ward"],
+		"desc": "Slow them down and weather the night. Hard to break, slow to kill."},
+	## Tile groups: stack Torches round a Bellows so the whole group fires faster.
+	"forge": {"name": "Forge Kit", "dice": ["forge", "torch", "ember"],
+		"desc": "Build a hot spot. Torches round a Bellows burn faster together."},
 	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
 	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
 		"desc": "Roll the bones. A little of everything, and a lot of luck."},
