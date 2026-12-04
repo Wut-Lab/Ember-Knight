@@ -307,6 +307,10 @@ const KITS := {
 	## Tile groups: stack Torches round a Bellows so the whole group fires faster.
 	"forge": {"name": "Forge Kit", "dice": ["forge", "torch", "ember"],
 		"desc": "Build a hot spot. Torches round a Bellows burn faster together."},
+	## Unlockable (hidden): one swamp die and one chapel die. Mire holds spirits
+	## by the Votive Candles, which heal the fire as they fall.
+	"wayfarer": {"name": "Wayfarer's Set", "dice": ["bog", "votive", "ember"], "unlock": "wayfarers_set",
+		"desc": "Hold them in the mud by the candles, and mend as they fall."},
 	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
 	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
 		"desc": "Roll the bones. A little of everything, and a lot of luck."},
@@ -344,6 +348,8 @@ const UNLOCKS := {
 		"hint": "Survive night 1."},
 	"gamblers_set": {"type": "misc", "ref": "gamblers_set", "stat": "crazy_pair_nights", "goal": 1,
 		"hint": "Survive a night with 2 Crazy Dice in your loadout."},
+	"wayfarers_set": {"type": "misc", "ref": "wayfarers_set", "stat": "wayfarer_nights", "goal": 1,
+		"hint": "Survive a night at the Swamp Turnpike and one at the Sunken Chapel.", "hidden": true},
 	"heavy_support": {"type": "misc", "ref": "heavy_support", "stat": "night_3_won", "goal": 1,
 		"hint": "Survive night 3."},
 	"warden_helm": {"type": "outfit", "ref": "helm", "stat": "night_4_won", "goal": 1,
@@ -550,6 +556,8 @@ const MISC_UNLOCKS := {
 		"desc": "Before a run, pick one of three starting dice sets, or keep the Default."},
 	"gamblers_set": {"name": "Gambler's Set", "icon": "gambler",
 		"desc": "A starting kit: Crazy Die, Ember Die, Ashen Torch Die."},
+	"wayfarers_set": {"name": "Wayfarer's Set", "icon": "votive",
+		"desc": "A starting kit: Bog Die, Votive Die, Ember Die."},
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]

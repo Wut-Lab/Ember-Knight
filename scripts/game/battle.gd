@@ -522,9 +522,13 @@ func _wave_cleared() -> void:
 		var gained := Defs.essence_for_night(Run.flame, Run.night)
 		if Run.current_stop() == "swamp":
 			gained *= Defs.SWAMP_ESSENCE
+			Profile.add_stat("swamp_nights_won")
 		elif Run.current_stop() == "chapel":
 			gained *= Defs.CHAPEL_ESSENCE
 			Profile.add_stat("chapel_nights_won")   # for Paolo the Priest, later
+		# Wayfarer's Set (hidden): a night survived at the swamp and one at the chapel, any runs.
+		if Profile.stat("swamp_nights_won") > 0 and Profile.stat("chapel_nights_won") > 0 and not Profile.is_unlocked("wayfarers_set"):
+			Profile.add_stat("wayfarer_nights")
 		Profile.add_essence(gained)
 		_show_banner("Dawn breaks!  +%d Essence" % gained)
 		AudioDirector.play_sfx("chime", -2.0)
