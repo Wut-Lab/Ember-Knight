@@ -316,6 +316,10 @@ const KITS := {
 	## Bought (60 Essence): Braziers set Torch-hit spirits smouldering.
 	"ember_kit": {"name": "Ember Kit", "dice": ["fire_support", "torch", "ember"], "cost": 60,
 		"desc": "Set them smouldering. Braziers make every Torch hit burn."},
+	## Bought (100 Essence), the expert kit: Walls hold packs where the Mortars
+	## land, but no Torches, little Kindle and lots of Ashes. Weak up close.
+	"siege": {"name": "Siege Kit", "dice": ["ashen_mortar", "mason", "ward"], "cost": 100, "icon": "mortar",
+		"desc": "For experienced keepers. Walls hold them out where the Mortars fall; little guards the fire up close."},
 	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
 	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
 		"desc": "Roll the bones. A little of everything, and a lot of luck."},
