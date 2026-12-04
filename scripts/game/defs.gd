@@ -280,6 +280,18 @@ const OATHS := {
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_DICE := ["crazy", "mender"]
+
+## Starting kits (unlock "starting_kits", from surviving night 1): before a
+## run, pick one of KIT_CHOICES random kits, or keep the Default
+## (STARTING_DICE Ember Dice). A kit may hold dice the player hasn't unlocked
+## yet, as a taste of them. A kit with "unlock" (a UNLOCKS id) is only offered
+## once that's earned. Each kit fills the LOADOUT_SIZE starting slots.
+const KIT_CHOICES := 3
+const KITS := {
+	## Example kit: Mender's Die is locked until 200 flame healed.
+	"hearthkeeper": {"name": "Hearthkeeper's Kit", "dice": ["mender", "healing", "ember"],
+		"desc": "Keep the fire alive and let the night come to you."},
+}
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
 
@@ -307,6 +319,8 @@ const UNLOCKS := {
 		"hint": "Reach night 12. Appears from night 9.", "hidden": true},
 	"paolo": {"type": "member", "ref": "priest", "stat": "chapel_nights_won", "goal": 1,
 		"hint": "Survive a night in the Sunken Chapel.", "hidden": true},
+	"starting_kits": {"type": "misc", "ref": "starting_kits", "stat": "nights_won", "goal": 1,
+		"hint": "Survive night 1."},
 	"heavy_support": {"type": "misc", "ref": "heavy_support", "stat": "night_3_won", "goal": 1,
 		"hint": "Survive night 3."},
 	"warden_helm": {"type": "outfit", "ref": "helm", "stat": "night_4_won", "goal": 1,
@@ -506,6 +520,11 @@ const QUICK_REWARDS := {
 	"adjustment": {"name": "Adjustment", "desc": "Move one defense to another open tile, for free."},
 	"heavy_support": {"name": "Heavy Support Fire", "icon": "mortar",
 		"desc": "Wave 3: Char lobs mortar shots. +50% damage, a blast and double range, but slower shots."},
+}
+## Misc unlocks that aren't Quick Rewards: what the Unlocks list shows for them.
+const MISC_UNLOCKS := {
+	"starting_kits": {"name": "Starting Kits", "icon": "hearth",
+		"desc": "Before a run, pick one of three starting dice sets, or keep the Default."},
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]

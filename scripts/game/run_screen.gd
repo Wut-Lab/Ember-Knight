@@ -18,6 +18,7 @@ const FerryEvent := preload("res://scripts/game/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/woods_event.gd")
 const MineEvent := preload("res://scripts/game/mine_event.gd")
 const RiderScreen := preload("res://scripts/game/rider_screen.gd")
+const KitScreen := preload("res://scripts/game/kit_screen.gd")
 
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 
@@ -49,18 +50,32 @@ func _ready() -> void:
 		Run.apply_dev(dev)
 		_start_battle(int(dev["wave"]))
 		return
-	if not (Run.resume and Run.load_run()):
+	var fresh := not (Run.resume and Run.load_run())
+	if fresh:
 		Run.clear_save()
 		Run.new_run()
 	Run.resume = false
+	var kits: Array = Run.kit_offer() if fresh and not Run.autoplay else []
+	if not kits.is_empty():
+		var k := KitScreen.new()
+		k.offer = kits
+		k.done.connect(_after_kit)
+		k.back.connect(_abandon)
+		_show(k, false)
+	else:
+		_after_kit(false)
+
+
+## After the kit pick (or none): who rides along, then the map.
+func _after_kit(fade := true) -> void:
 	if not Run.riders_picked and not Profile.members.is_empty() and not Run.autoplay:
 		var r := RiderScreen.new()
 		r.done.connect(func(): _show(_make_map()))
 		r.back.connect(_abandon)
-		_show(r, false)
+		_show(r, fade)
 	else:
 		Run.riders_picked = true
-		_show(_make_map(), false)
+		_show(_make_map(), fade)
 
 
 func _show(screen: Control, fade := true) -> void:
@@ -212,7 +227,15 @@ func _end(won: bool) -> void:
 	e.play_again.connect(func():
 		Run.new_run()
 		Run.clear_save()
-		_show(_make_map()))
+		var kits: Array = Run.kit_offer()
+		if kits.is_empty():
+			_show(_make_map())
+		else:
+			var k := KitScreen.new()
+			k.offer = kits
+			k.done.connect(func(): _show(_make_map()))
+			k.back.connect(_abandon)
+			_show(k))
 	e.main_menu.connect(_to_title)
 	_show(e)
 	if Run.autoplay:

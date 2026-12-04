@@ -106,6 +106,31 @@ func new_run() -> void:
 
 
 ## Builds tonight's dice from the loadout.
+## Starting kits: swap the starter dice for a kit's ("" keeps the Default).
+func apply_kit(id: String) -> void:
+	if not Defs.KITS.has(id):
+		return
+	pool.assign(Defs.KITS[id]["dice"])
+	loadout = pool.slice(0, Defs.LOADOUT_SIZE)
+	apply_loadout()
+
+
+## Up to Defs.KIT_CHOICES kits to offer at the start of a run (empty until
+## Starting Kits is unlocked).
+func kit_offer() -> Array:
+	if not Profile.is_unlocked("starting_kits"):
+		return []
+	var ids := []
+	for id in Defs.KITS:
+		var u: String = Defs.KITS[id].get("unlock", "")
+		if u == "" or Profile.is_unlocked(u):
+			ids.append(id)
+	for i in range(ids.size() - 1, 0, -1):   # shuffle with the run's rng
+		var j := rng.randi_range(0, i)
+		var t = ids[i]; ids[i] = ids[j]; ids[j] = t
+	return ids.slice(0, Defs.KIT_CHOICES)
+
+
 func apply_loadout() -> void:
 	dice.clear()
 	for id in loadout:
