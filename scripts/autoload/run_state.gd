@@ -122,8 +122,11 @@ func kit_offer() -> Array:
 		return []
 	var ids := []
 	for id in Defs.KITS:
-		var u: String = Defs.KITS[id].get("unlock", "")
-		if u == "" or Profile.is_unlocked(u):
+		var k: Dictionary = Defs.KITS[id]
+		if k.has("cost"):   # bought in the Caravan's Kits tab
+			if id in Profile.kits:
+				ids.append(id)
+		elif k.get("unlock", "") == "" or Profile.is_unlocked(k["unlock"]):
 			ids.append(id)
 	for i in range(ids.size() - 1, 0, -1):   # shuffle with the run's rng
 		var j := rng.randi_range(0, i)

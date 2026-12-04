@@ -288,7 +288,9 @@ const LOCKED_DICE := ["crazy", "mender", "stalwart"]
 ## run, pick one of KIT_CHOICES random kits, or keep the Default
 ## (STARTING_DICE Ember Dice). A kit may hold dice the player hasn't unlocked
 ## yet, as a taste of them. A kit with "unlock" (a UNLOCKS id) is only offered
-## once that's earned. Each kit fills the LOADOUT_SIZE starting slots.
+## once that's earned; one with "cost" is bought with Essence in the Caravan's
+## Kits tab (shown once Starting Kits is unlocked). Each kit fills the
+## LOADOUT_SIZE starting slots.
 const KIT_CHOICES := 3
 const KITS := {
 	## Example kit: Mender's Die is locked until 200 flame healed.
@@ -311,6 +313,9 @@ const KITS := {
 	## by the Votive Candles, which heal the fire as they fall.
 	"wayfarer": {"name": "Wayfarer's Set", "dice": ["bog", "votive", "ember"], "unlock": "wayfarers_set",
 		"desc": "Hold them in the mud by the candles, and mend as they fall."},
+	## Bought (60 Essence): Braziers set Torch-hit spirits smouldering.
+	"ember_kit": {"name": "Ember Kit", "dice": ["fire_support", "torch", "ember"], "cost": 60,
+		"desc": "Set them smouldering. Braziers make every Torch hit burn."},
 	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
 	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
 		"desc": "Roll the bones. A little of everything, and a lot of luck."},

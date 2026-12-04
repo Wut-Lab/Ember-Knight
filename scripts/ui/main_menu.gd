@@ -260,10 +260,15 @@ func _caravan_card() -> PanelContainer:
 	tabs.add_theme_constant_override("separation", 10)
 	box.add_child(tabs)
 	_tab_buttons.clear()
-	for t in CARAVAN_TABS:
+	var tab_names := CARAVAN_TABS.duplicate()
+	if Profile.is_unlocked("starting_kits"):   # the Kits shop opens with Starting Kits
+		tab_names.insert(2, "Kits")
+	elif _caravan_tab == "Kits":
+		_caravan_tab = CARAVAN_TABS[0]
+	for t in tab_names:
 		var b := Button.new()
 		b.text = t
-		b.custom_minimum_size = Vector2(180, 48)
+		b.custom_minimum_size = Vector2(180 if tab_names.size() < 4 else 140, 48)
 		b.toggle_mode = true
 		b.button_pressed = t == _caravan_tab
 		b.pressed.connect(_show_caravan_tab.bind(t))
@@ -295,6 +300,8 @@ func _show_caravan_tab(t: String) -> void:
 			_fill_members(list)
 		"Wardrobe":
 			_fill_wardrobe(list)
+		"Kits":
+			_fill_kits(list)
 		_:
 			_fill_milestones(list)
 
@@ -435,6 +442,67 @@ func _outfit_row(id: String, svg: String) -> Control:
 				Profile.wear(id)
 				AudioDirector.play_sfx("chime")
 				_show_caravan_tab("Wardrobe"))
+	return row
+
+
+## Starting kits for sale: once bought, a kit can turn up in the kit pick
+## before a run.
+func _fill_kits(list: VBoxContainer) -> void:
+	list.add_child(_note("Buy starting kits with Essence. Once bought, a kit can be offered when you choose your kit before a run."))
+	for id in Defs.KITS:
+		if Defs.KITS[id].has("cost"):
+			list.add_child(_kit_row(id))
+
+
+func _kit_row(id: String) -> Control:
+	var k: Dictionary = Defs.KITS[id]
+	var got: bool = id in Profile.kits
+	var row := _row_panel()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	row.add_child(h)
+	var col := Style.ACCENT if got else Color("#b0a69b")
+	h.add_child(_icon_box(k.get("icon", "brazier"), 76.0, col, true))
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.add_theme_constant_override("separation", 2)
+	h.add_child(text)
+	var name := Label.new()
+	name.text = k["name"]
+	name.add_theme_font_size_override("font_size", 22)
+	name.add_theme_color_override("font_color", col if got else Style.FG)
+	text.add_child(name)
+	var desc := Label.new()
+	var dice := []
+	for d in k["dice"]:
+		dice.append(Defs.DICE[d]["name"])
+	desc.text = k["desc"] + "\n" + ", ".join(dice)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 18)
+	desc.add_theme_color_override("font_color", Style.MUTE)
+	text.add_child(desc)
+	if got:
+		var done := Label.new()
+		done.text = "Owned"
+		done.custom_minimum_size = Vector2(130, 0)
+		done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		done.add_theme_font_size_override("font_size", 20)
+		done.add_theme_color_override("font_color", Color("#8fd17f"))
+		h.add_child(done)
+	else:
+		var b := Button.new()
+		var cost := int(k["cost"])
+		b.text = "Buy  %d" % cost
+		b.tooltip_text = "%d Essence" % cost
+		b.custom_minimum_size = Vector2(130, 48)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = Profile.essence < cost
+		b.pressed.connect(func():
+			if Profile.buy_kit(id):
+				AudioDirector.play_sfx("chime")
+				_show_caravan_tab("Kits"))
+		h.add_child(b)
 	return row
 
 

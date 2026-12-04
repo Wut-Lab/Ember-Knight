@@ -16,6 +16,7 @@ var stats := {}             ## stat name -> count, for unlock progress
 var members: Array = []     ## Defs.CARAVAN ids hired
 var riders: Array = []      ## last run's riders, offered again next run
 var outfits: Array = []     ## Defs.OUTFITS ids bought
+var kits: Array = []        ## Defs.KITS ids bought in the Caravan's Kits tab
 var outfit := "ember"       ## the one Char wears
 var bosses_seen: Array = [] ## bosses whose briefing has been shown
 
@@ -62,6 +63,17 @@ func buy_outfit(id: String) -> bool:
 	if not spend_essence(int(Defs.OUTFITS[id]["cost"])):
 		return false
 	outfits.append(id)
+	_save()
+	return true
+
+
+## Buys a starting kit (one with a "cost") once Starting Kits is unlocked.
+func buy_kit(id: String) -> bool:
+	if id in kits or not Defs.KITS.has(id) or not Defs.KITS[id].has("cost") or not is_unlocked("starting_kits"):
+		return false
+	if not spend_essence(int(Defs.KITS[id]["cost"])):
+		return false
+	kits.append(id)
 	_save()
 	return true
 
@@ -127,7 +139,7 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"essence": essence, "unlocks": unlocks, "stats": stats,
-			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen}))
+			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits}))
 
 
 func _load() -> void:
@@ -144,6 +156,7 @@ func _load() -> void:
 		outfits = Array(d.get("outfits", []))
 		outfit = str(d.get("outfit", "ember"))
 		bosses_seen = Array(d.get("bosses_seen", []))
+		kits = Array(d.get("kits", []))
 		if not Defs.OUTFITS.has(outfit):
 			outfit = "ember"
 		# The Scout became Carl, the Caravan Cat.
