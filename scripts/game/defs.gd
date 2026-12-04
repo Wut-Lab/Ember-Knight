@@ -297,6 +297,10 @@ const KITS := {
 	## Walls and Vents stall spirits for the Torches; low on Kindle, so little healing.
 	"stalwart": {"name": "Stalwart Kit", "dice": ["stalwart", "stalwart", "torch"],
 		"desc": "Hold the line. Walls and steam keep them where the Torches can reach."},
+	## Char-centred: as much Kindle as Default plus Pine Logs and Torch+, but few
+	## Vents and two Ashes faces.
+	"bonfire": {"name": "Bonfire Kit", "dice": ["stoking", "blazing", "ember"],
+		"desc": "Stoke the fire high. Char burns bright and the Torches burn hot."},
 }
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
