@@ -1709,6 +1709,14 @@ func _build_wall(levels: int) -> void:
 		w.level_up()
 	board.walls.append(w)
 	_add_fx("ring", _wall_at, Color("#d9743a"), 50.0)
+	if board.walls.size() >= 3:
+		_stalwart_feat()
+
+
+## Unlocks the Stalwart Die: 3 Ember Walls in one night, or a level-3 Steam Vent.
+func _stalwart_feat() -> void:
+	if not Profile.is_unlocked("stalwart"):
+		Profile.add_stat("stalwart_feats")
 
 
 ## Mire: a spot on a trail (like a Wall), or an existing patch to level up.
@@ -1811,6 +1819,8 @@ func _build_defense(face: String, tile: int, levels := 1) -> void:
 		for i in levels:
 			existing.level_up()
 		_add_fx("ring", existing.world, Color("#ffb238"), 60.0)
+		if existing.kind == "vent" and existing.level >= Defs.MAX_LEVEL:
+			_stalwart_feat()
 		return
 	var df := Defense.new()
 	_entities.add_child(df)
@@ -1819,6 +1829,8 @@ func _build_defense(face: String, tile: int, levels := 1) -> void:
 		df.level_up()
 	board.tile_defense[tile] = df
 	defenses.append(df)
+	if face == "vent" and df.level >= Defs.MAX_LEVEL:   # Vent++
+		_stalwart_feat()
 	_add_fx("ring", df.world, Color("#ffb238"), 60.0)
 
 

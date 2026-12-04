@@ -38,6 +38,9 @@ const DICE := {
 	## Mason Die: Ember Walls hold spirits where the Mortars can land on them.
 	"mason": {"name": "Mason Die", "faces": ["wall", "mortar", "wall+", "ashes", "mortar", "wall"]},
 	"ward": {"name": "Ward Die", "faces": ["ward", "vent", "kindle", "ward", "vent", "kindle"]},
+	## Stalwart Die (unlockable): Walls hold spirits in the Vents' steam while
+	## the Torch and Mortar work on them. Stalls more than it kills.
+	"stalwart": {"name": "Stalwart Die", "faces": ["wall", "vent", "torch", "mortar", "vent", "wall"]},
 	"crazy": {"name": "Crazy Die", "faces": ["torch", "mortar", "vent", "wall", "guide", "ashes"]},
 	## Wayfinder Die: Guide Lights with Torches to light and a Wall to hold the line.
 	"wayfinder": {"name": "Wayfinder Die", "faces": ["guide", "torch", "guide", "wall", "torch", "ashes"]},
@@ -279,7 +282,7 @@ const OATHS := {
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_DICE := ["crazy", "mender"]
+const LOCKED_DICE := ["crazy", "mender", "stalwart"]
 
 ## Starting kits (unlock "starting_kits", from surviving night 1): before a
 ## run, pick one of KIT_CHOICES random kits, or keep the Default
@@ -305,6 +308,8 @@ const UNLOCKS := {
 		"hint": "Skip 10 Dawn Offerings."},
 	"crazy": {"type": "die", "ref": "crazy", "stat": "nights_won", "goal": 1,
 		"hint": "Survive night 1."},
+	"stalwart": {"type": "die", "ref": "stalwart", "stat": "stalwart_feats", "goal": 1,
+		"hint": "Have 3 Ember Walls up in one night, or raise a Steam Vent to level 3."},
 	"steady_hands": {"type": "oath", "ref": "steady_hands", "stat": "night_2_won", "goal": 1,
 		"hint": "Survive night 2."},
 	"ash_clouds": {"type": "oath", "ref": "ash_clouds", "stat": "ashes_rolled", "goal": 50,
