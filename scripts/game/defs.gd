@@ -294,6 +294,9 @@ const KITS := {
 	## Example kit: Mender's Die is locked until 200 flame healed.
 	"hearthkeeper": {"name": "Hearthkeeper's Kit", "dice": ["mender", "healing", "ember"],
 		"desc": "Keep the fire alive and let the night come to you."},
+	## Walls and Vents stall spirits for the Torches; low on Kindle, so little healing.
+	"stalwart": {"name": "Stalwart Kit", "dice": ["stalwart", "stalwart", "torch"],
+		"desc": "Hold the line. Walls and steam keep them where the Torches can reach."},
 }
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
