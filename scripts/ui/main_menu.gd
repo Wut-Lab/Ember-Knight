@@ -13,6 +13,7 @@ const VolumeSliders := preload("res://scripts/ui/volume_sliders.gd")
 const Defs := preload("res://scripts/game/defs.gd")
 const Icons := preload("res://scripts/game/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
+const DieView := preload("res://scripts/game/die_view.gd")
 
 signal play_requested
 
@@ -445,39 +446,66 @@ func _outfit_row(id: String, svg: String) -> Control:
 	return row
 
 
-## Starting kits for sale: once bought, a kit can turn up in the kit pick
-## before a run.
+## The Kits tab sells single dice and starting kits. A bought die can turn
+## up in the Dawn Offerings; a bought kit can be offered before a run.
 func _fill_kits(list: VBoxContainer) -> void:
-	list.add_child(_note("Buy starting kits with Essence. Once bought, a kit can be offered when you choose your kit before a run."))
+	list.add_child(_note("Buy single dice and starting kits with Essence. A bought die can turn up in the Dawn Offerings; a bought kit can be offered when you choose your kit before a run."))
+	list.add_child(_note("Single Dice", 22))
+	for id in Defs.SHOP_DICE:
+		var faces := []
+		for f in Defs.DICE[id]["faces"]:
+			faces.append(Defs.FACE_INFO[Defs.base_face(f)]["name"] + ("+" if f.ends_with("+") else ""))
+		var art := DrawProxy.new()
+		art.custom_minimum_size = Vector2(76, 76)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.draw_fn = func(ci: CanvasItem):
+			DieView.draw_die(ci, Vector2(38, 38), 58.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
+			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		list.add_child(_shop_row(Defs.DICE[id]["name"], "SINGLE DIE", Defs.SHOP_DICE[id]["desc"] + "\n" + ", ".join(faces),
+			id in Profile.dice_bought, int(Defs.SHOP_DICE[id]["cost"]), art, func(): return Profile.buy_die(id)))
+	list.add_child(_note("Starting Kits", 22))
 	for id in Defs.KITS:
-		if Defs.KITS[id].has("cost"):
-			list.add_child(_kit_row(id))
+		var k: Dictionary = Defs.KITS[id]
+		if not k.has("cost"):
+			continue
+		var dice := []
+		for d in k["dice"]:
+			dice.append(Defs.DICE[d]["name"])
+		var got: bool = id in Profile.kits
+		var art := _icon_box(k.get("icon", "brazier"), 76.0, Style.ACCENT if got else Color("#b0a69b"), true)
+		list.add_child(_shop_row(k["name"], "KIT · 3 DICE", k["desc"] + "\n" + ", ".join(dice),
+			got, int(k["cost"]), art, func(): return Profile.buy_kit(id)))
 
 
-func _kit_row(id: String) -> Control:
-	var k: Dictionary = Defs.KITS[id]
-	var got: bool = id in Profile.kits
+## One row in the Kits tab: art, name with a small type tag, description, and
+## Owned or a Buy button.
+func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, art: Control, buy: Callable) -> Control:
 	var row := _row_panel()
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	row.add_child(h)
-	var col := Style.ACCENT if got else Color("#b0a69b")
-	h.add_child(_icon_box(k.get("icon", "brazier"), 76.0, col, true))
+	h.add_child(art)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	text.add_theme_constant_override("separation", 2)
 	h.add_child(text)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	text.add_child(top)
 	var name := Label.new()
-	name.text = k["name"]
+	name.text = title
 	name.add_theme_font_size_override("font_size", 22)
-	name.add_theme_color_override("font_color", col if got else Style.FG)
-	text.add_child(name)
+	name.add_theme_color_override("font_color", Style.ACCENT if got else Style.FG)
+	top.add_child(name)
+	var tg := Label.new()
+	tg.text = tag
+	tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tg.add_theme_font_size_override("font_size", 14)
+	tg.add_theme_color_override("font_color", Color("#ff8a4c"))
+	top.add_child(tg)
 	var desc := Label.new()
-	var dice := []
-	for d in k["dice"]:
-		dice.append(Defs.DICE[d]["name"])
-	desc.text = k["desc"] + "\n" + ", ".join(dice)
+	desc.text = about
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 18)
 	desc.add_theme_color_override("font_color", Style.MUTE)
@@ -492,14 +520,13 @@ func _kit_row(id: String) -> Control:
 		h.add_child(done)
 	else:
 		var b := Button.new()
-		var cost := int(k["cost"])
 		b.text = "Buy  %d" % cost
 		b.tooltip_text = "%d Essence" % cost
 		b.custom_minimum_size = Vector2(130, 48)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.disabled = Profile.essence < cost
 		b.pressed.connect(func():
-			if Profile.buy_kit(id):
+			if buy.call():
 				AudioDirector.play_sfx("chime")
 				_show_caravan_tab("Kits"))
 		h.add_child(b)

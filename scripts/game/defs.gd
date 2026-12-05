@@ -63,6 +63,9 @@ const DICE := {
 	## Tinderbox Die (unlocked by banishing 15 spirits in one wave): Sparks speed
 	## up Char and the defenses as spirits fall; the Brazier sets those hits burning.
 	"tinderbox": {"name": "Tinderbox Die", "faces": ["spark", "torch", "kindle", "brazier", "mortar", "spark"]},
+	## Hearth Die (bought for 50 Essence, SHOP_DICE): a step up from the Ember Die,
+	## one of everything with a Spark to speed it all up.
+	"hearth": {"name": "Hearth Die", "faces": ["spark", "torch", "kindle", "pine", "mortar", "vent"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -295,6 +298,10 @@ const OATHS := {
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
+## Single dice sold in the Caravan's Kits tab: only offered at dawn once bought.
+const SHOP_DICE := {
+	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
+}
 
 ## Starting kits (unlock "starting_kits", from surviving night 1): before a
 ## run, pick one of KIT_CHOICES random kits, or keep the Default
@@ -656,7 +663,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 	var pool := []
 	for id in DICE:
-		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)):
+		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
 	while out.size() < DAWN_DICE and not pool.is_empty():

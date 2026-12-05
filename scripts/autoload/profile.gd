@@ -16,6 +16,7 @@ var stats := {}             ## stat name -> count, for unlock progress
 var members: Array = []     ## Defs.CARAVAN ids hired
 var riders: Array = []      ## last run's riders, offered again next run
 var outfits: Array = []     ## Defs.OUTFITS ids bought
+var dice_bought: Array = []   ## Defs.SHOP_DICE ids bought in the Caravan's Kits tab
 var kits: Array = []        ## Defs.KITS ids bought in the Caravan's Kits tab
 var outfit := "ember"       ## the one Char wears
 var bosses_seen: Array = [] ## bosses whose briefing has been shown
@@ -63,6 +64,17 @@ func buy_outfit(id: String) -> bool:
 	if not spend_essence(int(Defs.OUTFITS[id]["cost"])):
 		return false
 	outfits.append(id)
+	_save()
+	return true
+
+
+## Buys a single die (Defs.SHOP_DICE) so it can turn up in the Dawn Offerings.
+func buy_die(id: String) -> bool:
+	if id in dice_bought or not Defs.SHOP_DICE.has(id) or not is_unlocked("starting_kits"):
+		return false
+	if not spend_essence(int(Defs.SHOP_DICE[id]["cost"])):
+		return false
+	dice_bought.append(id)
 	_save()
 	return true
 
@@ -139,7 +151,7 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"essence": essence, "unlocks": unlocks, "stats": stats,
-			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits}))
+			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits, "dice_bought": dice_bought}))
 
 
 func _load() -> void:
@@ -157,6 +169,7 @@ func _load() -> void:
 		outfit = str(d.get("outfit", "ember"))
 		bosses_seen = Array(d.get("bosses_seen", []))
 		kits = Array(d.get("kits", []))
+		dice_bought = Array(d.get("dice_bought", []))
 		if not Defs.OUTFITS.has(outfit):
 			outfit = "ember"
 		# The Scout became Carl, the Caravan Cat.
