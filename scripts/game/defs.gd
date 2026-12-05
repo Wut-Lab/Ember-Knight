@@ -13,6 +13,7 @@ const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tind
 ## Glow around Char for each face placed on him (aiming ring and landing pulse).
 const FIRE_GLOW := {"kindle": Color("#fff0b0"), "spark": Color("#fffaf0"), "pine": Color("#e0c28e"),
 	"mend": Color("#ff7a5c"), "ward": Color("#b9a8d8"), "reliquary": Color("#e8c66a")}
+const WARMTH_HEAL := 3.0   ## Oath of Warmth: flame at night start per owned die with Ember Mend
 const DRY_KINDLING := 0.03      ## Oath of Dry Kindling: Spark cap +3% per Pine Log on Char...
 const DRY_KINDLING_MAX := 0.09  ## ...up to +9%
 const SPARK_CAP := 0.15        ## ...up to +15% per Spark (each Spark stacks)
@@ -301,6 +302,14 @@ const OATHS := {
 		"short": "Each Pine Log on Char raises every Spark's cap by 3% (up to +9%).",
 		"desc": "Sparks catch on the logs.\n\nEach Pine Log put on Char this wave raises every Spark's cap by 3%, up to +9% (three logs), so a Spark can reach +24%.",
 	},
+	"warmth": {
+		"name": "Oath of Warmth",
+		"rarity": "common",
+		"icon": "mend",
+		"unlock": "mender",
+		"short": "Each night starts with +3 flame per die you own with Ember Mend.",
+		"desc": "The mended fire keeps a little warmth through the day.\n\nAt the start of each night, the fire heals 3 for each die you own with an Ember Mend face. Unlocked with the Mender's Die.",
+	},
 	"ash_clouds": {
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
@@ -310,7 +319,7 @@ const OATHS := {
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
+const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
 ## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
@@ -705,7 +714,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(id)):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < DAWN_OATHS and not left.is_empty():
@@ -727,7 +736,7 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(id)):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():

@@ -156,6 +156,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Style.make_theme()
 
+	if not ambush:
+		_warmth.call_deferred()
 	if not ambush:   # tonight's numbers for the dawn recap
 		Run.recap = {"flame": Run.flame, "banished": Run.spirits_banished,
 			"essence": Profile.essence, "hits": 0, "low": Run.flame}
@@ -1836,6 +1838,20 @@ func _try_place(d, local: Vector2) -> bool:
 	if all_placed:
 		_auto_begin = 0.7
 	return true
+
+
+## Oath of Warmth: the fire heals for each owned die with an Ember Mend face.
+func _warmth() -> void:
+	if not Run.has_oath("warmth"):
+		return
+	var n := 0
+	for id in Run.pool:
+		if "mend" in Defs.DICE[id]["faces"]:
+			n += 1
+	if n > 0:
+		Run.heal(Defs.WARMTH_HEAL * n)
+		_add_fx("text", Vector2(0, -155), Color("#ff7a5c"), 100.0, "Warmth +%d" % roundi(Defs.WARMTH_HEAL * n))
+		_update_hud()
 
 
 ## Spark: each Spark adds +1% attack speed per spirit banished this wave, up to +15%.
