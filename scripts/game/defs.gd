@@ -13,6 +13,8 @@ const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tind
 ## Glow around Char for each face placed on him (aiming ring and landing pulse).
 const FIRE_GLOW := {"kindle": Color("#fff0b0"), "spark": Color("#fffaf0"), "pine": Color("#e0c28e"),
 	"mend": Color("#ff7a5c"), "ward": Color("#b9a8d8"), "reliquary": Color("#e8c66a")}
+const DRY_KINDLING := 0.03      ## Oath of Dry Kindling: Spark cap +3% per Pine Log on Char...
+const DRY_KINDLING_MAX := 0.09  ## ...up to +9%
 const SPARK_CAP := 0.15        ## ...up to +15% per Spark (each Spark stacks)
 ## Spark rerolls one unused die, picking from the first group that has one:
 ## Ashes, then faces that neither attack nor slow, then slows (anything else attacks).
@@ -291,6 +293,13 @@ const OATHS := {
 		"icon": "night_watch",
 		"short": "Char and defenses deal +15% damage in wave 3.",
 		"desc": "Char keeps the last watch of the night, when the dark presses closest.\n\nIn wave 3 of each night, Char and every defense deal +15% damage. Stacks with the Banked Fire.",
+	},
+	"dry_kindling": {
+		"name": "Oath of Dry Kindling",
+		"rarity": "uncommon",
+		"icon": "dry_kindling",
+		"short": "Each Pine Log on Char raises every Spark's cap by 3% (up to +9%).",
+		"desc": "Sparks catch on the logs.\n\nEach Pine Log put on Char this wave raises every Spark's cap by 3%, up to +9% (three logs), so a Spark can reach +24%.",
 	},
 	"ash_clouds": {
 		"name": "Oath of Ash Clouds",

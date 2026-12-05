@@ -39,6 +39,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_mend(ci, c, s, col)
 		"spark":
 			_spark(ci, c, s, col)
+		"dry_kindling":
+			_dry_kindling(ci, c, s, col)
 		"gambler":
 			_gambler(ci, c, s, col)
 		"night_watch":
@@ -474,6 +476,19 @@ static func _mend(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	var dark := col.darkened(0.55)
 	ci.draw_rect(Rect2(p - Vector2(w * 0.5, l), Vector2(w, l * 2.0)), dark)
 	ci.draw_rect(Rect2(p - Vector2(l, w * 0.5), Vector2(l * 2.0, w)), dark)
+
+
+## Oath of Dry Kindling: a log lying low with a spark crackling off it.
+static func _dry_kindling(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	var lc := c + Vector2(-s * 0.04, s * 0.2)
+	var dir := Vector2(1, 0).rotated(-0.25)
+	var n := dir.orthogonal() * s * 0.1
+	var a := lc - dir * s * 0.3
+	var b := lc + dir * s * 0.3
+	ci.draw_colored_polygon(PackedVector2Array([a + n, b + n, b - n, a - n]), col.darkened(0.25))
+	ci.draw_circle(b, s * 0.1, col)
+	ci.draw_circle(b, s * 0.05, col.darkened(0.45))
+	_spark(ci, c + Vector2(s * 0.12, -s * 0.18), s * 0.6, col)
 
 
 ## Spark face: a firecracker crackle, streaks bursting out of a hot core.

@@ -1840,7 +1840,10 @@ func _try_place(d, local: Vector2) -> bool:
 
 ## Spark: each Spark adds +1% attack speed per spirit banished this wave, up to +15%.
 func spark_haste() -> float:
-	return sparks * minf(Defs.SPARK_PER_KILL * spark_kills, Defs.SPARK_CAP)
+	var cap := Defs.SPARK_CAP
+	if Run.has_oath("dry_kindling"):   # each Pine Log on Char lets the Sparks climb higher
+		cap += minf(Defs.DRY_KINDLING * pine_logs, Defs.DRY_KINDLING_MAX)
+	return sparks * minf(Defs.SPARK_PER_KILL * spark_kills, cap)
 
 
 ## Spark: reroll one unused, unheld die, from the lowest group that has one
