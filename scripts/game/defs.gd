@@ -66,6 +66,9 @@ const DICE := {
 	## Hearth Die (bought for 50 Essence, SHOP_DICE): a step up from the Ember Die,
 	## one of everything with a Spark to speed it all up.
 	"hearth": {"name": "Hearth Die", "faces": ["spark", "torch", "kindle", "pine", "mortar", "vent"]},
+	## Watchman's Die (bought for 70 Essence, SHOP_DICE): hold the line. Walls and
+	## steam stall spirits, an Ash Ward for the bad moments, a Torch and a Kindle.
+	"watchman": {"name": "Watchman's Die", "faces": ["wall", "vent", "ward", "kindle", "torch", "wall"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -301,6 +304,7 @@ const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
 ## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
 const SHOP_DICE := {
 	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
+	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments."},
 }
 
 ## Starting kits (unlock "starting_kits", from surviving night 1): before a
