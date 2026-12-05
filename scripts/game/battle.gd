@@ -753,6 +753,8 @@ func _process(delta: float) -> void:
 		ward_t = Defs.WARD_TIME + Defs.WARD_EXTRA * (wards - 1)
 		wards = 0
 		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 900.0)
+		if Run.has_oath("ashen_rampart"):
+			_rampart()
 		if Run.autoplay:
 			print("  ash ward pulse (%.1fs)" % ward_t)
 	if ward_t > 0.0:
@@ -1838,6 +1840,41 @@ func _try_place(d, local: Vector2) -> bool:
 	if all_placed:
 		_auto_begin = 0.7
 	return true
+
+
+## Oath of the Ashen Rampart: on a Ward pulse, mend every Ember Wall and raise
+## a level-1 wall across each trail that has none, RAMPART_AT from the fire.
+func _rampart() -> void:
+	for w in board.walls:
+		if is_instance_valid(w) and not w.broken:
+			w.hp = w.max_hp
+			_add_fx("ring", w.world, Color("#d9743a"), 50.0)
+	for i in board.paths.size():
+		var pts: PackedVector2Array = board.paths[i]
+		var walled := false
+		for w in board.walls:
+			if not is_instance_valid(w) or w.broken:
+				continue
+			for k in range(1, pts.size()):
+				if Geometry2D.get_closest_point_to_segment(w.world, pts[k - 1], pts[k]).distance_to(w.world) < 12.0:
+					walled = true
+					break
+			if walled:
+				break
+		if walled:
+			continue
+		var d: float = board.path_lengths[i] - Defs.RAMPART_AT
+		var at: Vector2 = board.path_point(i, d)
+		var clear := true
+		for w in board.walls:
+			if is_instance_valid(w) and not w.broken and w.world.distance_to(at) < Defs.WALL_GAP:
+				clear = false
+		if not clear:
+			continue
+		_wall_hit = null
+		_wall_at = at
+		_wall_tan = board.path_point(i, d + 4.0) - at
+		_build_wall(1)
 
 
 ## Oath of Warmth: the fire heals for each owned die with an Ember Mend face.

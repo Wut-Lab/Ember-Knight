@@ -13,6 +13,7 @@ const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tind
 ## Glow around Char for each face placed on him (aiming ring and landing pulse).
 const FIRE_GLOW := {"kindle": Color("#fff0b0"), "spark": Color("#fffaf0"), "pine": Color("#e0c28e"),
 	"mend": Color("#ff7a5c"), "ward": Color("#b9a8d8"), "reliquary": Color("#e8c66a")}
+const RAMPART_AT := 200.0  ## Oath of the Ashen Rampart: new walls rise this far from the fire
 const WARMTH_HEAL := 3.0   ## Oath of Warmth: flame at night start per owned die with Ember Mend
 const DRY_KINDLING := 0.03      ## Oath of Dry Kindling: Spark cap +3% per Pine Log on Char...
 const DRY_KINDLING_MAX := 0.09  ## ...up to +9%
@@ -310,6 +311,13 @@ const OATHS := {
 		"short": "Each night starts with +3 flame per die you own with Ember Mend.",
 		"desc": "The mended fire keeps a little warmth through the day.\n\nAt the start of each night, the fire heals 3 for each die you own with an Ember Mend face. Unlocked with the Mender's Die.",
 	},
+	"ashen_rampart": {
+		"name": "Oath of the Ashen Rampart",
+		"rarity": "rare",
+		"icon": "wall",
+		"short": "When an Ash Ward pulses, Ember Walls mend and new ones rise on bare trails.",
+		"desc": "When the fire falters, the walls rise.\n\nWhen an Ash Ward pulses, every Ember Wall is mended to full, and a level-1 Ember Wall rises across each trail that has none, about 200 from the fire. Unlocked by buying the Watchman's Die.",
+	},
 	"ash_clouds": {
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
@@ -319,14 +327,14 @@ const OATHS := {
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth"]
+const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
 ## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
 const SHOP_DICE := {
 	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
 	"soot": {"cost": 40, "desc": "Leave the Ashes showing for the Ash Oaths; the Wards catch you if it goes wrong."},
-	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments."},
+	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments.", "unlocks": "ashen_rampart"},
 }
 
 ## Starting kits (unlock "starting_kits", from surviving night 1): before a

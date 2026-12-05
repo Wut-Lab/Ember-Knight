@@ -459,7 +459,8 @@ func _fill_kits(list: VBoxContainer) -> void:
 		art.draw_fn = func(ci: CanvasItem):
 			DieView.draw_die(ci, Vector2(38, 38), 58.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
 			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		list.add_child(_shop_row(Defs.DICE[id]["name"], "SINGLE DIE", Defs.SHOP_DICE[id]["desc"] + "\n" + ", ".join(faces),
+		list.add_child(_shop_row(Defs.DICE[id]["name"], "SINGLE DIE", Defs.SHOP_DICE[id]["desc"] + "\n" + ", ".join(faces)
+			+ ("\nUnlocks the %s." % Defs.OATHS[Defs.SHOP_DICE[id]["unlocks"]]["name"] if Defs.SHOP_DICE[id].has("unlocks") else ""),
 			id in Profile.dice_bought, int(Defs.SHOP_DICE[id]["cost"]), art, func(): return Profile.buy_die(id)))
 	if not kits:
 		return

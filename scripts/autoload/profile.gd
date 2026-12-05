@@ -75,6 +75,9 @@ func buy_die(id: String) -> bool:
 	if not spend_essence(int(Defs.SHOP_DICE[id]["cost"])):
 		return false
 	dice_bought.append(id)
+	var oath: String = Defs.SHOP_DICE[id].get("unlocks", "")   # some dice bring an Oath with them
+	if oath != "" and not oath in unlocks:
+		unlocks.append(oath)
 	_save()
 	return true
 
