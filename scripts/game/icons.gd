@@ -41,6 +41,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_spark(ci, c, s, col)
 		"dry_kindling":
 			_dry_kindling(ci, c, s, col)
+		"giant_slayer":
+			_giant_slayer(ci, c, s, col)
 		"gambler":
 			_gambler(ci, c, s, col)
 		"night_watch":
@@ -489,6 +491,17 @@ static func _dry_kindling(ci: CanvasItem, c: Vector2, s: float, col: Color) -> v
 	ci.draw_circle(b, s * 0.1, col)
 	ci.draw_circle(b, s * 0.05, col.darkened(0.45))
 	_spark(ci, c + Vector2(s * 0.12, -s * 0.18), s * 0.6, col)
+
+
+## Oath of the Giant-Slayer: a sword driven down through a crackling star.
+static func _giant_slayer(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	_spark(ci, c + Vector2(0, s * 0.12), s * 0.75, col.darkened(0.3))
+	var tip := c + Vector2(0, s * 0.42)
+	var guard := c + Vector2(0, -s * 0.12)
+	ci.draw_colored_polygon(PackedVector2Array([tip, guard + Vector2(s * 0.07, 0), guard + Vector2(-s * 0.07, 0)]), col.lightened(0.4))
+	ci.draw_line(guard + Vector2(-s * 0.2, 0), guard + Vector2(s * 0.2, 0), col, s * 0.07, true)
+	ci.draw_line(guard, guard + Vector2(0, -s * 0.22), col.darkened(0.2), s * 0.07, true)
+	ci.draw_circle(guard + Vector2(0, -s * 0.26), s * 0.05, col)
 
 
 ## Spark face: a firecracker crackle, streaks bursting out of a hot core.

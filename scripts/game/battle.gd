@@ -812,10 +812,13 @@ func _process(delta: float) -> void:
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
 	for sp in spirits:
 		var slow := 0.0
+		sp.steamed = false
 		for d in defenses:
 			var st: Dictionary = d.stats()
 			if st.get("slow", 0.0) > 0.0 and d.world.distance_to(sp.world) <= st["range"]:
 				slow = maxf(slow, st["slow"])
+				if d.kind == "vent":
+					sp.steamed = true
 		for m in board.mires:   # wading a Mire patch
 			var ms: Dictionary = Defs.MIRE[m["level"] - 1]
 			if m["world"].distance_to(sp.world) <= ms["r"]:

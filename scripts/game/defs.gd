@@ -8,6 +8,8 @@ extends RefCounted
 const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes"]
 ## Fire faces go on the fire instead of a tile.
 const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
+const SCALD_MULT := 1.25   ## Oath of Scalding Steam: damage taken inside a Steam Vent
+const SLAYER_MULT := 1.2   ## Oath of the Giant-Slayer: damage to elites
 const SPARK_PER_KILL := 0.01   ## Spark: Char and firing defenses +1% attack speed per spirit banished this wave...
 const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tinderbox Die
 ## Glow around Char for each face placed on him (aiming ring and landing pulse).
@@ -324,6 +326,20 @@ const OATHS := {
 		"icon": "ash_cloud",
 		"short": "Unused Ashes slow the first spirits of a wave.",
 		"desc": "Char scatters the dead ash into a choking cloud.\n\nFor each Ashes face left unused on your dice when a wave begins, one of the first spirits to enter moves 50% slower for the rest of the wave. Bosses are unaffected.",
+	},
+	"scalding_steam": {
+		"name": "Oath of Scalding Steam",
+		"rarity": "common",
+		"icon": "vent",
+		"short": "Spirits slowed by a Steam Vent take 25% more damage.",
+		"desc": "The steam scalds as well as slows.\n\nSpirits inside a Steam Vent's cloud take 25% more damage from everything.",
+	},
+	"giant_slayer": {
+		"name": "Oath of the Giant-Slayer",
+		"rarity": "uncommon",
+		"icon": "giant_slayer",
+		"short": "Char and defenses deal +20% damage to elites.",
+		"desc": "The bigger they are, the harder Char swings.\n\nChar and every defense deal +20% damage to elite spirits, like the Charged Wisp.",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
@@ -928,10 +944,10 @@ const SPIRITS := {
 	## hastened by haste for haste_time. Banish it first.
 	"bellringer": {"hp": 28.0, "speed": 40.0, "damage": 8.0, "size": 1.05, "color": Color("#f0e2b6"),
 		"glow": Color("#c99a3a"), "ring_every": 3.5, "ring_range": 120.0, "haste": 0.35, "haste_time": 2.5},
-	## Elite, wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
+	## Elite ("elite": true; the Giant-Slayer hits these harder), wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
 	## zaps it every zap_every seconds until banished. zap_range is from the fire's
 	## centre, kept under Char's shortest reach so he can always hit it.
-	"charged_wisp": {"hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
+	"charged_wisp": {"elite": true, "hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
 		"zap_range": 80.0, "zap_every": 2.0},
 	## Boss: Carl, the Dark Wisp. A big, slow black Wisp with a lavender glow.
 	## Light defenses (LIGHT_DEFENSES) inside his dim_range fire dim slower. He

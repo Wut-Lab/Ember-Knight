@@ -123,6 +123,8 @@ var _death := 0.0
 var portrait := false
 var sealed := false         ## a Red Altar before Robert's wave: can't be harmed or targeted
 var altar := false          ## a Red Altar: stands still, never reaches the fire
+var elite := false          ## Defs.SPIRITS "elite": hit harder by the Giant-Slayer
+var steamed := false        ## inside a Steam Vent's cloud this frame (Scalding Steam)
 var dmg_mult := 1.0         ## Robert: set by the battle from his altars (Exalted / Fallen God)
 var altars_up := -1         ## Robert: altars still standing (-1: none planned)
 var _fall_fx := 9.0         ## Robert: time since his aureole shattered
@@ -183,6 +185,7 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	shield_every = d.get("shield_every", 0.0)
 	shield_time = d.get("shield_time", 0.0)
 	shield_slow = d.get("shield_slow", 1.0)
+	elite = d.get("elite", false)
 	_shield_t = shield_every * 0.3
 	dais_at = d.get("dais_at", 0.0)
 	studied = d.get("studied", 0.0)
@@ -264,6 +267,10 @@ func hit(amount: float, flash := true, src := "") -> void:
 	if dais_at > 0.0:
 		amount = _king_hit(amount)
 	amount *= dmg_mult
+	if steamed and Run.has_oath("scalding_steam"):
+		amount *= Defs.SCALD_MULT
+	if elite and Run.has_oath("giant_slayer"):
+		amount *= Defs.SLAYER_MULT
 	if studied > 0.0 and src != "":
 		_taken[src] = _taken.get(src, 0.0) + amount
 		if studied_src == "" or _taken[src] > _taken[studied_src]:
