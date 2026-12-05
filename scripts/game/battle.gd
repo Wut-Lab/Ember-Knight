@@ -108,6 +108,8 @@ var banked := 0.0          ## Oath of the Banked Fire: + damage this wave (read 
 var shield := 0.0          ## Reliquaries on the fire: damage left to soak up this wave
 var wards := 0             ## Ash Wards on the fire this wave, waiting to pulse
 var ward_t := 0.0          ## seconds left on the Ash Ward slow
+var sparks := 0            ## Spark levels on the fire this wave (read by Defense and Char)
+var spark_kills := 0       ## spirits banished this wave while a Spark burns
 var pine_logs := 0         ## Pine Logs on the fire this wave (Torches reach farther; read by Defense)
 var heavy := false         ## lull reward Heavy Support Fire: Char lobs mortar shots (read by CharUnit)
 var stoked := false        ## lull reward Stoke: defenses fire faster (read by Defense)
@@ -497,6 +499,8 @@ func _wave_cleared() -> void:
 	fighting = false
 	_store_altars()
 	pine_logs = 0
+	sparks = 0
+	spark_kills = 0
 	wards = 0
 	shield = 0.0
 	board.shield = 0.0
@@ -1327,6 +1331,8 @@ func _on_banished(sp) -> void:
 			best.ignite(sp.smoulder_dps, Defs.DEFENSES["brazier"][0]["burn_t"])
 			_add_fx("spark", best.world, Color("#ff7a3a"))
 	Run.spirits_banished += 1
+	if sparks > 0 and fighting:
+		spark_kills += 1
 	_add_fx("poof", sp.world, Color("#bfc8ff"))
 	AudioDirector.play_sfx("pop", -6.0)
 	if _embers_this_wave < Defs.EMBER_MAX_PER_WAVE and Run.rng.randf() < Defs.EMBER_DROP_CHANCE:
@@ -1789,6 +1795,11 @@ func _try_place(d, local: Vector2) -> bool:
 		shield += Defs.RELIQUARY[mini(d.levels, 3) - 1]
 		board.shield = shield
 		_add_fx("ring", Vector2.ZERO, Color("#e8c66a"), 130.0)
+	elif target == -2 and d.face == "spark":
+		sparks += d.levels
+		_add_fx("ring", Vector2.ZERO, Color("#ffe066"), 130.0)
+		d.placed = true   # so it can't reroll itself
+		_spark_reroll()
 	elif target == -2 and d.face == "ward":
 		wards += d.levels
 		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 130.0)
@@ -1817,6 +1828,43 @@ func _try_place(d, local: Vector2) -> bool:
 	if all_placed:
 		_auto_begin = 0.7
 	return true
+
+
+## Spark: each Spark adds +1% attack speed per spirit banished this wave, up to +15%.
+func spark_haste() -> float:
+	return sparks * minf(Defs.SPARK_PER_KILL * spark_kills, Defs.SPARK_CAP)
+
+
+## Spark: reroll one unused, unheld die, from the lowest group that has one
+## (Ashes, then non-attacking, then slows, then attacks). Not a reroll for
+## the Gambler: no Wisp, and a Kindle it lands on heals in full.
+func _spark_reroll() -> void:
+	var free := []
+	for o in _dice:
+		if not o.placed and not o.held and not o.is_rolling():
+			free.append(o)
+	if free.is_empty():
+		return
+	var pick := []
+	for grp in Defs.SPARK_ORDER:
+		for o in free:
+			if o.face in grp:
+				pick.append(o)
+		if not pick.is_empty():
+			break
+	if pick.is_empty():
+		pick = free
+	var d = pick[Run.rng.randi() % pick.size()]
+	var side: int = Run.rng.randi() % d.faces.size()
+	d.roll(side, 0.45)
+	d.rerolled = false
+	if d.faces[side] == "ashes":
+		Profile.add_stat("ashes_rolled")
+		if Run.has_rider("tinker"):
+			Run.spare_parts += 1
+			member_react("tinker")
+			_parts_pulse = 1.0
+	AudioDirector.play_sfx("dice_roll", -3.0)
 
 
 func _build_defense(face: String, tile: int, levels := 1) -> void:
@@ -1934,6 +1982,10 @@ func _autoplay_step(delta: float) -> void:
 				blanks = blanks or d.face == "ashes"
 		if blanks:
 			reroll()
+			return
+	for d in _dice:   # Sparks first, so their reroll has dice to work on
+		if not d.placed and d.face == "spark":
+			_try_place(d, board.proj(Vector2.ZERO))
 			return
 	for d in _dice:
 		if d.placed or d.face == "ashes":

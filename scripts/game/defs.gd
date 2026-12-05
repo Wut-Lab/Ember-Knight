@@ -5,9 +5,14 @@ extends RefCounted
 # ------------------------------------------------------------ dice
 ## Every face that exists. "kindle" (star) goes on the fire to power up Char.
 ## Every other face must be a key in DEFENSES.
-const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "ashes"]
+const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes"]
 ## Fire faces go on the fire instead of a tile.
-const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary"]
+const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
+const SPARK_PER_KILL := 0.01   ## Spark: Char and firing defenses +1% attack speed per spirit banished this wave...
+const SPARK_CAP := 0.15        ## ...up to +15% per Spark (each Spark stacks)
+## Spark rerolls one unused die, picking from the first group that has one:
+## Ashes, then faces that neither attack nor slow, then slows (anything else attacks).
+const SPARK_ORDER := [["ashes"], ["kindle", "pine", "mend", "reliquary", "spark", "guide", "bellows", "brazier", "votive"], ["vent", "mire", "lure", "ward"]]
 ## A die is a D6: a list of 6 faces. Opposite sides are i and 5 - i.
 ## The player starts every run with STARTING_DICE copies of the starter die.
 const STARTER_DIE := ["torch", "vent", "kindle", "kindle", "vent", "torch"]
@@ -765,6 +770,8 @@ const FACE_INFO := {
 		"desc": "Place on the fire: heals 10 flame. Char's level doesn't change."},
 	"ward": {"name": "Ash Ward", "color": Color("#b9a8d8"),
 		"desc": "Place on the fire. When the fire falls to half flame this wave, it pulses: every spirit 50% slower for 3s (+1.5s per extra Ward)."},
+	"spark": {"name": "Spark", "color": Color("#ffe066"),
+		"desc": "Place on the fire: rerolls one of your unused dice (Ashes first, attacks last). This wave, Char and every defense that fires attack 1% faster per spirit banished, up to +15%. Sparks stack."},
 	"ashes": {"name": "Ashes", "color": Color("#8a8078"),
 		"desc": "Cold ashes. Does nothing: reroll it or leave it."},
 }

@@ -77,6 +77,8 @@ func stats() -> Dictionary:
 			st["slow"] *= 1.0 + ded
 	if Run.has_oath("urgency") and st.has("rate") and not kind in Defs.SUPPORT_FACES:   # every defense that fires
 		st["rate"] *= Defs.URGENCY_RATE
+	if battle.sparks > 0 and st.has("rate") and not kind in Defs.SUPPORT_FACES:   # Spark: faster with each banishing
+		st["rate"] *= 1.0 + battle.spark_haste()
 	if st.has("slow"):
 		st["slow"] = minf(st["slow"], Defs.SLOW_CAP)
 	if st.has("rate") and kind in Defs.LIGHT_DEFENSES:   # a Dark Wisp's dimming

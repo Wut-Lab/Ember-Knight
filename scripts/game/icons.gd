@@ -37,6 +37,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_hourglass(ci, c, s, col)
 		"mend":
 			_mend(ci, c, s, col)
+		"spark":
+			_spark(ci, c, s, col)
 		"gambler":
 			_gambler(ci, c, s, col)
 		"night_watch":
@@ -472,6 +474,17 @@ static func _mend(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	var dark := col.darkened(0.55)
 	ci.draw_rect(Rect2(p - Vector2(w * 0.5, l), Vector2(w, l * 2.0)), dark)
 	ci.draw_rect(Rect2(p - Vector2(l, w * 0.5), Vector2(l * 2.0, w)), dark)
+
+
+## Spark face: a four-point star with two small flecks.
+static func _spark(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 8:
+		var r := s * (0.36 if i % 2 == 0 else 0.09)
+		pts.append(c + Vector2(0, -r).rotated(PI * 0.25 * i))
+	ci.draw_colored_polygon(pts, col)
+	ci.draw_circle(c + Vector2(s * 0.27, -s * 0.24), s * 0.05, col)
+	ci.draw_circle(c + Vector2(-s * 0.25, s * 0.27), s * 0.04, col)
 
 
 ## Oath of the Gambler: two tumbling dice.

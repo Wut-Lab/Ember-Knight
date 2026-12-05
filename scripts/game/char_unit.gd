@@ -93,6 +93,8 @@ func stats() -> Dictionary:
 	if Run.has_oath("urgency"):
 		s["rate"] *= Defs.URGENCY_RATE
 		s["damage"] *= Defs.URGENCY_DAMAGE
+	if battle.sparks > 0:
+		s["rate"] *= 1.0 + battle.spark_haste()
 	if Run.flame < Run.max_flame * Defs.COMEBACK_AT:   # cornered, Char fights harder
 		s["rate"] *= Defs.COMEBACK_RATE
 	if battle.heavy:   # lull reward: Heavy Support Fire
