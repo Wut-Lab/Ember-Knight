@@ -123,7 +123,7 @@ func kit_offer() -> Array:
 	var ids := []
 	for id in Defs.KITS:
 		var k: Dictionary = Defs.KITS[id]
-		if k.has("cost"):   # bought in the Caravan's Kits tab
+		if k.has("cost"):   # bought in the Caravan's Dice tab
 			if id in Profile.kits:
 				ids.append(id)
 		elif k.get("unlock", "") == "" or Profile.is_unlocked(k["unlock"]):

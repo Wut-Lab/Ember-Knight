@@ -16,8 +16,8 @@ var stats := {}             ## stat name -> count, for unlock progress
 var members: Array = []     ## Defs.CARAVAN ids hired
 var riders: Array = []      ## last run's riders, offered again next run
 var outfits: Array = []     ## Defs.OUTFITS ids bought
-var dice_bought: Array = []   ## Defs.SHOP_DICE ids bought in the Caravan's Kits tab
-var kits: Array = []        ## Defs.KITS ids bought in the Caravan's Kits tab
+var dice_bought: Array = []   ## Defs.SHOP_DICE ids bought in the Caravan's Dice tab
+var kits: Array = []        ## Defs.KITS ids bought in the Caravan's Dice tab
 var outfit := "ember"       ## the one Char wears
 var bosses_seen: Array = [] ## bosses whose briefing has been shown
 
@@ -70,7 +70,7 @@ func buy_outfit(id: String) -> bool:
 
 ## Buys a single die (Defs.SHOP_DICE) so it can turn up in the Dawn Offerings.
 func buy_die(id: String) -> bool:
-	if id in dice_bought or not Defs.SHOP_DICE.has(id) or not is_unlocked("starting_kits"):
+	if id in dice_bought or not Defs.SHOP_DICE.has(id):
 		return false
 	if not spend_essence(int(Defs.SHOP_DICE[id]["cost"])):
 		return false

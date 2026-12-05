@@ -298,7 +298,7 @@ const OATHS := {
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
-## Single dice sold in the Caravan's Kits tab: only offered at dawn once bought.
+## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
 const SHOP_DICE := {
 	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
 }
@@ -308,7 +308,7 @@ const SHOP_DICE := {
 ## (STARTING_DICE Ember Dice). A kit may hold dice the player hasn't unlocked
 ## yet, as a taste of them. A kit with "unlock" (a UNLOCKS id) is only offered
 ## once that's earned; one with "cost" is bought with Essence in the Caravan's
-## Kits tab (shown once Starting Kits is unlocked). Each kit fills the
+## Dice tab (its Kits section shows once Starting Kits is unlocked). Each kit fills the
 ## LOADOUT_SIZE starting slots.
 const KIT_CHOICES := 3
 const KITS := {

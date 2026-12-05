@@ -18,7 +18,7 @@ const DieView := preload("res://scripts/game/die_view.gd")
 signal play_requested
 
 const ITEMS := ["Play", "Caravan", "Options", "Credits"]
-const CARAVAN_TABS := ["Members", "Wardrobe", "Milestones"]
+const CARAVAN_TABS := ["Members", "Wardrobe", "Dice", "Milestones"]
 const BUTTON_SIZE := Vector2(320, 60)
 
 ## Title of the card + one line under "Under Construction".
@@ -262,10 +262,6 @@ func _caravan_card() -> PanelContainer:
 	box.add_child(tabs)
 	_tab_buttons.clear()
 	var tab_names := CARAVAN_TABS.duplicate()
-	if Profile.is_unlocked("starting_kits"):   # the Kits shop opens with Starting Kits
-		tab_names.insert(2, "Kits")
-	elif _caravan_tab == "Kits":
-		_caravan_tab = CARAVAN_TABS[0]
 	for t in tab_names:
 		var b := Button.new()
 		b.text = t
@@ -301,7 +297,7 @@ func _show_caravan_tab(t: String) -> void:
 			_fill_members(list)
 		"Wardrobe":
 			_fill_wardrobe(list)
-		"Kits":
+		"Dice":
 			_fill_kits(list)
 		_:
 			_fill_milestones(list)
@@ -446,10 +442,12 @@ func _outfit_row(id: String, svg: String) -> Control:
 	return row
 
 
-## The Kits tab sells single dice and starting kits. A bought die can turn
-## up in the Dawn Offerings; a bought kit can be offered before a run.
+## The Dice tab sells single dice; starting kits join it once Starting Kits
+## is unlocked. A bought die can turn up in the Dawn Offerings; a bought kit
+## can be offered before a run.
 func _fill_kits(list: VBoxContainer) -> void:
-	list.add_child(_note("Buy single dice and starting kits with Essence. A bought die can turn up in the Dawn Offerings; a bought kit can be offered when you choose your kit before a run."))
+	var kits := Profile.is_unlocked("starting_kits")
+	list.add_child(_note("Buy dice with Essence. A bought die can turn up in the Dawn Offerings." + (" A bought kit can be offered when you choose your kit before a run." if kits else "")))
 	list.add_child(_note("Single Dice", 22))
 	for id in Defs.SHOP_DICE:
 		var faces := []
@@ -463,7 +461,9 @@ func _fill_kits(list: VBoxContainer) -> void:
 			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		list.add_child(_shop_row(Defs.DICE[id]["name"], "SINGLE DIE", Defs.SHOP_DICE[id]["desc"] + "\n" + ", ".join(faces),
 			id in Profile.dice_bought, int(Defs.SHOP_DICE[id]["cost"]), art, func(): return Profile.buy_die(id)))
-	list.add_child(_note("Starting Kits", 22))
+	if not kits:
+		return
+	list.add_child(_note("Kits", 22))
 	for id in Defs.KITS:
 		var k: Dictionary = Defs.KITS[id]
 		if not k.has("cost"):
@@ -473,11 +473,11 @@ func _fill_kits(list: VBoxContainer) -> void:
 			dice.append(Defs.DICE[d]["name"])
 		var got: bool = id in Profile.kits
 		var art := _icon_box(k.get("icon", "brazier"), 76.0, Style.ACCENT if got else Color("#b0a69b"), true)
-		list.add_child(_shop_row(k["name"], "KIT · 3 DICE", k["desc"] + "\n" + ", ".join(dice),
+		list.add_child(_shop_row(k["name"], "KIT", k["desc"] + "\n" + ", ".join(dice),
 			got, int(k["cost"]), art, func(): return Profile.buy_kit(id)))
 
 
-## One row in the Kits tab: art, name with a small type tag, description, and
+## One row in the Dice tab: art, name with a small type tag, description, and
 ## Owned or a Buy button.
 func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, art: Control, buy: Callable) -> Control:
 	var row := _row_panel()
@@ -528,7 +528,7 @@ func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, 
 		b.pressed.connect(func():
 			if buy.call():
 				AudioDirector.play_sfx("chime")
-				_show_caravan_tab("Kits"))
+				_show_caravan_tab("Dice"))
 		h.add_child(b)
 	return row
 
