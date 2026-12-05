@@ -475,12 +475,13 @@ func _fill_kits(list: VBoxContainer) -> void:
 		var got: bool = id in Profile.kits
 		var art := _icon_box(k.get("icon", "brazier"), 76.0, Style.ACCENT if got else Color("#b0a69b"), true)
 		list.add_child(_shop_row(k["name"], "KIT", k["desc"] + "\n" + ", ".join(dice),
-			got, int(k["cost"]), art, func(): return Profile.buy_kit(id)))
+			got, int(k["cost"]), art, func(): return Profile.buy_kit(id),
+			preload("res://scripts/game/kit_screen.gd").profile_label(k["dice"], 360.0, false)))
 
 
 ## One row in the Dice tab: art, name with a small type tag, description, and
 ## Owned or a Buy button.
-func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, art: Control, buy: Callable) -> Control:
+func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, art: Control, buy: Callable, extra: Control = null) -> Control:
 	var row := _row_panel()
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
@@ -511,6 +512,8 @@ func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, 
 	desc.add_theme_font_size_override("font_size", 18)
 	desc.add_theme_color_override("font_color", Style.MUTE)
 	text.add_child(desc)
+	if extra:
+		text.add_child(extra)
 	if got:
 		var done := Label.new()
 		done.text = "Owned"
