@@ -108,6 +108,7 @@ var banked := 0.0          ## Oath of the Banked Fire: + damage this wave (read 
 var shield := 0.0          ## Reliquaries on the fire: damage left to soak up this wave
 var wards := 0             ## Ash Wards on the fire this wave, waiting to pulse
 var ward_t := 0.0          ## seconds left on the Ash Ward slow
+var _wave_banished := 0   ## spirits banished this wave (Tinderbox Die unlock)
 var sparks := 0            ## Spark levels on the fire this wave (read by Defense and Char)
 var spark_kills := 0       ## spirits banished this wave while a Spark burns
 var pine_logs := 0         ## Pine Logs on the fire this wave (Torches reach farther; read by Defense)
@@ -449,6 +450,7 @@ func begin_wave() -> void:
 		return
 	phase = Phase.FIGHT
 	_embers_this_wave = 0
+	_wave_banished = 0
 	fighting = true
 	_auto_begin = -1.0
 	_select(null)
@@ -1333,6 +1335,10 @@ func _on_banished(sp) -> void:
 	Run.spirits_banished += 1
 	if sparks > 0 and fighting:
 		spark_kills += 1
+	if fighting:
+		_wave_banished += 1
+		if _wave_banished == Defs.TINDERBOX_BANISH:
+			Profile.add_stat("big_banish_waves")
 	_add_fx("poof", sp.world, Color("#bfc8ff"))
 	AudioDirector.play_sfx("pop", -6.0)
 	if _embers_this_wave < Defs.EMBER_MAX_PER_WAVE and Run.rng.randf() < Defs.EMBER_DROP_CHANCE:
@@ -1787,26 +1793,28 @@ func _try_place(d, local: Vector2) -> bool:
 	if target == -2 and d.face == "pine":
 		pine_logs += 1
 		_fire_heal(Run.pine_heal() * (1.0 + Defs.PINE_PLUS_HEAL * (d.levels - 1)))
-		_add_fx("ring", Vector2.ZERO, Color("#c98a4a"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["pine"], 130.0)
 	elif target == -2 and d.face == "mend":
 		_fire_heal(Defs.MEND_HEAL)
-		_add_fx("ring", Vector2.ZERO, Color("#ff7a5c"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["mend"], 130.0)
 	elif target == -2 and d.face == "reliquary":
 		shield += Defs.RELIQUARY[mini(d.levels, 3) - 1]
 		board.shield = shield
-		_add_fx("ring", Vector2.ZERO, Color("#e8c66a"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["reliquary"], 130.0)
 	elif target == -2 and d.face == "spark":
 		sparks += d.levels
-		_add_fx("ring", Vector2.ZERO, Color("#ffe066"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["spark"], 130.0)
+		for i in 8:   # a quick crackle round the ring
+			_add_fx("spark", Vector2(0, -90).rotated(TAU * i / 8.0), Color("#fff3c0"))
 		d.placed = true   # so it can't reroll itself
 		_spark_reroll()
 	elif target == -2 and d.face == "ward":
 		wards += d.levels
-		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["ward"], 130.0)
 	elif target == -2:
 		char_unit.kindle_up()
 		_fire_heal(Run.kindle_heal() * (Defs.GAMBLER_KINDLE if d.rerolled and Run.has_oath("gambler") else 1.0))
-		_add_fx("ring", Vector2.ZERO, Color("#fff0b0"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["kindle"], 130.0)
 	elif target == -3:
 		_build_wall(d.levels)
 	elif target == -4:

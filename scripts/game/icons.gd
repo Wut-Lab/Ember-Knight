@@ -476,15 +476,15 @@ static func _mend(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	ci.draw_rect(Rect2(p - Vector2(l, w * 0.5), Vector2(l * 2.0, w)), dark)
 
 
-## Spark face: a four-point star with two small flecks.
+## Spark face: a firecracker crackle, streaks bursting out of a hot core.
 static func _spark(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 8:
-		var r := s * (0.36 if i % 2 == 0 else 0.09)
-		pts.append(c + Vector2(0, -r).rotated(PI * 0.25 * i))
-	ci.draw_colored_polygon(pts, col)
-	ci.draw_circle(c + Vector2(s * 0.27, -s * 0.24), s * 0.05, col)
-	ci.draw_circle(c + Vector2(-s * 0.25, s * 0.27), s * 0.04, col)
+	for i in 10:
+		var dir := Vector2(0, -1).rotated(TAU * i / 10.0 + 0.2)
+		var r1 := s * (0.42 if i % 2 == 0 else 0.32)
+		ci.draw_line(c + dir * s * 0.14, c + dir * r1, col.darkened(0.2), s * 0.06)
+		ci.draw_circle(c + dir * (r1 + s * 0.06), s * 0.03, col)
+	ci.draw_circle(c, s * 0.15, col)
+	ci.draw_circle(c, s * 0.07, col.lightened(0.7))
 
 
 ## Oath of the Gambler: two tumbling dice.

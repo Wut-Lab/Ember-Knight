@@ -9,6 +9,10 @@ const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "br
 ## Fire faces go on the fire instead of a tile.
 const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
 const SPARK_PER_KILL := 0.01   ## Spark: Char and firing defenses +1% attack speed per spirit banished this wave...
+const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tinderbox Die
+## Glow around Char for each face placed on him (aiming ring and landing pulse).
+const FIRE_GLOW := {"kindle": Color("#fff0b0"), "spark": Color("#fffaf0"), "pine": Color("#e0c28e"),
+	"mend": Color("#ff7a5c"), "ward": Color("#b9a8d8"), "reliquary": Color("#e8c66a")}
 const SPARK_CAP := 0.15        ## ...up to +15% per Spark (each Spark stacks)
 ## Spark rerolls one unused die, picking from the first group that has one:
 ## Ashes, then faces that neither attack nor slow, then slows (anything else attacks).
@@ -56,6 +60,9 @@ const DICE := {
 	"fire_support": {"name": "Fire Support Die", "faces": ["guide", "bellows", "brazier", "brazier", "bellows", "guide"]},
 	## Mender's Die (unlocked by healing 200 flame): Ember Mends heal big but leave Char as he is.
 	"mender": {"name": "Mender's Die", "faces": ["mend", "pine", "mend", "kindle", "torch", "ashes"]},
+	## Tinderbox Die (unlocked by banishing 15 spirits in one wave): Sparks speed
+	## up Char and the defenses as spirits fall; the Brazier sets those hits burning.
+	"tinderbox": {"name": "Tinderbox Die", "faces": ["spark", "torch", "kindle", "brazier", "mortar", "spark"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -287,7 +294,7 @@ const OATHS := {
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_DICE := ["crazy", "mender", "stalwart"]
+const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
 
 ## Starting kits (unlock "starting_kits", from surviving night 1): before a
 ## run, pick one of KIT_CHOICES random kits, or keep the Default
@@ -350,6 +357,8 @@ const UNLOCKS := {
 		"hint": "Roll 50 Ashes."},
 	"mender": {"type": "die", "ref": "mender", "stat": "flame_healed", "goal": 200,
 		"hint": "Heal 200 flame across all runs."},
+	"tinderbox": {"type": "die", "ref": "tinderbox", "stat": "big_banish_waves", "goal": 1,
+		"hint": "Banish 15 spirits in one wave."},
 	"gambler": {"type": "oath", "ref": "gambler", "stat": "big_reroll_waves", "goal": 1,
 		"hint": "Reroll 3 or more times in one wave."},
 	"swamp": {"type": "route", "ref": "swamp", "stat": "routes_chosen", "goal": 10,

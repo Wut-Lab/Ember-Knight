@@ -1912,7 +1912,7 @@ func _draw() -> void:
 		_ring(Vector2.ZERO, sr, sr * K, Color(1.0, 0.85, 0.45, 0.45 * sa), 3.0 * view_scale)
 		_ring(Vector2.ZERO, sr * 1.08, sr * 1.08 * K, Color(1.0, 0.9, 0.6, 0.15 * sa), 6.0 * view_scale)
 	if glow_face in Defs.FIRE_FACES:
-		var gc := Color("#fff0b0")
+		var gc: Color = Defs.FIRE_GLOW.get(glow_face, Color("#fff0b0"))
 		gc.a = 0.35 + 0.4 * pulse + (0.25 if hover_tile == -2 else 0.0)
 		_ring(Vector2.ZERO, 92.0 * view_scale, 92.0 * view_scale * K, gc, 4.0 * view_scale)
 
