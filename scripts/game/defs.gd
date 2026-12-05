@@ -69,6 +69,9 @@ const DICE := {
 	## Watchman's Die (bought for 70 Essence, SHOP_DICE): hold the line. Walls and
 	## steam stall spirits, an Ash Ward for the bad moments, a Torch and a Kindle.
 	"watchman": {"name": "Watchman's Die", "faces": ["wall", "vent", "ward", "kindle", "torch", "wall"]},
+	## Soot Die (bought for 40 Essence, SHOP_DICE): built for the Ash Oaths. Ashes
+	## left showing pay out; Ash Wards catch you if that gamble goes wrong.
+	"soot": {"name": "Soot Die", "faces": ["ward", "ashes", "spark", "torch", "ashes", "ward"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -304,6 +307,7 @@ const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
 ## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
 const SHOP_DICE := {
 	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
+	"soot": {"cost": 40, "desc": "Leave the Ashes showing for the Ash Oaths; the Wards catch you if it goes wrong."},
 	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments."},
 }
 
