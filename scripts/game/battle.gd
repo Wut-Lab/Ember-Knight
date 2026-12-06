@@ -139,6 +139,9 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _glitch_told := false   # the Glitchy hint shown this battle
+var _trick_told := false   # the Trickster hint shown this battle
+var _gnaw_told := false   # the Shoo hint shown this battle
 var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
 var _brief_dim: ColorRect
 var _dim: ColorRect
@@ -727,6 +730,8 @@ func _process(delta: float) -> void:
 		_autoplay_gates(delta)
 	if Run.autoplay:
 		_autoplay_embers()
+		_autoplay_shoo()
+		_autoplay_hop()
 	board.glow_face = _drag_die.face if _drag_die else (_selected.face if _selected else "")
 	board.shift_glow = _shift_ready and _selected == null and _drag_die == null
 	if _ghost:
@@ -867,6 +872,22 @@ func _process(delta: float) -> void:
 			for d in defenses:
 				if d.world.distance_to(sp.world) <= sp.snuff_range:
 					d.snuff(sp.snuff_time)
+	# Gnawing Wisps stop at the first defense they pass close to and chew it (once each).
+	for sp in spirits:
+		if sp.gnaw_reach <= 0.0 or sp.gnawed or sp.dead or sp.down_t > 0.0:
+			continue
+		for d in defenses:
+			if d.gnawer == null and d.world.distance_to(sp.world) <= sp.gnaw_reach:
+				sp.gnawed = true
+				sp.gnaw_t = sp.gnaw_time
+				sp.gnaw_def = d
+				d.gnawer = sp
+				AudioDirector.play_sfx("snuff", -9.0)
+				if not _gnaw_told:
+					_gnaw_told = true
+					_hint.text = "A Gnawing Wisp is chewing your %s!  Tap it to Shoo the Wisp (−%d flame)." % [
+						Defs.FACE_INFO[d.kind]["name"], roundi(Defs.GNAW_SHOO_COST)]
+				break
 	# Frederick's fog launches his Phantom Wisps toward the fire.
 	for sp in spirits:
 		if sp.kind == "phantom_wisp":
@@ -1258,6 +1279,17 @@ func _draw_carl(ci: CanvasItem) -> void:
 
 
 func _spawn(kind: String, lane := -1, hearty := false):
+	if kind == "glitchy_wisp" and board.lane_count < 2:   # nowhere to hop: a plain Wisp
+		kind = "wisp"
+	if kind == "trickster_wisp":   # only lanes with a gate; none built, it comes as a plain Wisp
+		var gated := []
+		for L in board.links:
+			if L["gate"] and L["from"] < board.lane_count and not gated.has(L["from"]):
+				gated.append(L["from"])
+		if gated.is_empty():
+			kind = "wisp"
+		elif not gated.has(lane):
+			lane = gated[Run.rng.randi() % gated.size()]
 	var sp := Spirit.new()
 	_entities.add_child(sp)
 	if lane < 0:
@@ -1290,6 +1322,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	sp.reached_fire.connect(_on_reached_fire)
 	sp.scare_fn = _hella_scare
 	sp.zapped.connect(_on_zapped)
+	sp.tricked.connect(_on_tricked)
 	sp.summoned.connect(_on_summoned)
 	if sp.zap_range > 0.0:
 		AudioDirector.play_sfx("charge_hum", -5.0)
@@ -1414,6 +1447,17 @@ func _pick_ember(e) -> void:
 	_flame_bar.flash()
 	_update_hud()
 	e.queue_free()
+
+
+## The bot Shoos about half the Gnawing Wisps, a beat after they start chewing.
+func _autoplay_shoo() -> void:
+	for d in defenses:
+		if d.gnawed():
+			var sp = d.gnawer
+			if not sp.has_meta("ap_shoo"):
+				sp.set_meta("ap_shoo", randf() < 0.5)
+			if sp.get_meta("ap_shoo") and sp.gnaw_t < sp.gnaw_time - 0.8:
+				_try_shoo(d.tile)
 
 
 func _autoplay_embers() -> void:
@@ -2214,6 +2258,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		local = board.get_global_transform_with_canvas().affine_inverse() * event.position
 		if _try_pick_ember(local):   # embers first: they don't wait
 			get_viewport().set_input_as_handled()
+		elif _try_hop(local):
+			get_viewport().set_input_as_handled()
+		elif _try_shoo(board.tile_at(local)):
+			get_viewport().set_input_as_handled()
 		elif _selected and phase == Phase.PREP:
 			if _try_place(_selected, local):
 				get_viewport().set_input_as_handled()
@@ -2222,6 +2270,96 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _shift_ready and phase == Phase.PREP:
 			if _try_shift(board.tile_at(local)):
 				get_viewport().set_input_as_handled()
+
+
+## In a wave: tap a Glitchy Wisp to hop it one lane clockwise.
+func _try_hop(local: Vector2) -> bool:
+	if phase != Phase.FIGHT:
+		return false
+	for sp in spirits:
+		if sp.shimmer_time > 0.0 and not sp.dead and sp.body_pos().distance_to(local) <= Defs.GLITCH_TAP_R * board.view_scale:
+			if sp.hop_cd <= 0.0:
+				_hop(sp)
+			return true
+	return false
+
+
+func _hop(sp) -> void:
+	var lane: int = sp.path_idx
+	if lane >= board.lane_count:   # on a fork's route: count from the lane it split off
+		for L in board.links:
+			if L["path"] == lane:
+				lane = L["from"]
+	var to := _clockwise_lane(lane)
+	_add_fx("ring", sp.world, Color("#39ff8a"), 40.0)
+	sp.hop_to(to)
+	_add_fx("ring", sp.world, Color("#f4ff3a"), 50.0)
+	if not _glitch_told:
+		_glitch_told = true
+		_hint.text = "Glitchy Wisps hit hard.  Tap one to send it to the next lane clockwise."
+
+
+## The next lane clockwise round the fire, by where each lane enters.
+func _clockwise_lane(lane: int) -> int:
+	var ang := func(i: int) -> float:
+		var p: Vector2 = board.path_point(i, 0.0)
+		return atan2(p.y, p.x)
+	var me: float = ang.call(lane)
+	var best := -1
+	var best_d := INF
+	for i in board.lane_count:
+		if i == lane:
+			continue
+		var d := fposmod(ang.call(i) - me, TAU)   # screen y points down: growing angle turns clockwise
+		if d < best_d:
+			best_d = d
+			best = i
+	return best if best >= 0 else lane
+
+
+## The bot hops each Glitchy Wisp toward its best-covered lane.
+func _autoplay_hop() -> void:
+	for sp in spirits:
+		if sp.shimmer_time > 0.0 and not sp.dead and sp.hop_cd <= 0.0 and sp.path_idx < board.lane_count:
+			var best: int = sp.path_idx
+			for i in board.lane_count:
+				if _fork_score(i) > _fork_score(best):
+					best = i
+			if best != sp.path_idx:
+				_hop(sp)
+
+
+## A Trickster Wisp flipped a gate: a flash at the fork (and a hint the first time).
+func _on_tricked(_sp, L: Dictionary) -> void:
+	_add_fx("ring", L["pts"][0], Color("#ff6fbf"), 60.0)
+	_add_fx("text", L["pts"][0], Color("#ffb3e0"), 100.0, "Flipped!")
+	if not _trick_told:
+		_trick_told = true
+		_hint.text = "A Trickster Wisp flipped your gate!  Tap the gate to flip it back."
+
+
+## In a wave: tap a defense a Gnawing Wisp is chewing to Shoo it off (costs flame).
+func _try_shoo(tile: int) -> bool:
+	if tile < 0 or phase != Phase.FIGHT:
+		return false
+	var df = board.tile_defense[tile]
+	if df == null or not df.gnawed():
+		return false
+	if Run.flame <= Defs.GNAW_SHOO_COST:
+		_hint.text = "Char's flame is too low to Shoo it."
+		AudioDirector.play_sfx("tap", -10.0)
+		return true
+	Run.flame -= Defs.GNAW_SHOO_COST
+	var sp = df.gnawer
+	df.gnawer = null
+	sp.shoo(Defs.GNAW_KNOCK)
+	df._pop = 0.6
+	_add_fx("ring", df.world, Color("#ff7a2a"), 50.0)
+	_add_fx("text", df.world, Color("#ffb27a"), 100.0, "Shoo! −%d" % roundi(Defs.GNAW_SHOO_COST))
+	AudioDirector.play_sfx("tap", -4.0)
+	_flame_bar.flash()
+	_update_hud()
+	return true
 
 
 ## Prep: cobble a gate on a bare fork, or flip one for free. In a wave: flip

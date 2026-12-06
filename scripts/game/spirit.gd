@@ -8,6 +8,7 @@ signal banished(spirit)
 signal downed(sp)   ## Mud Wisp went down and will get back up
 signal reached_fire(spirit)
 signal zapped(spirit)
+signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -42,6 +43,21 @@ var _toll := 0.0           ## time since the last toll (drives the swing and sou
 var tolled := false        ## set on the frame it tolls; the battle applies the haste
 var haste := 0.0           ## speed bonus from a Bellringer's toll
 var haste_t := 0.0
+var gnaw_reach := 0.0      ## >0 (Gnawing Wisp): stops to chew a defense this close to it (once)
+var gnaw_time := 0.0
+var gnaw_t := 0.0          ## time left chewing (set by the battle)
+var gnawed := false        ## has had its chew
+var gnaw_def = null        ## the defense it's chewing
+var shimmer_at: Array = []  ## Glitchy Wisp: shares of its trail where it stops to shimmer
+var shimmer_time := 0.0
+var _shim_i := 0
+var _shim_t := 0.0         ## time left shimmering (still)
+var hop_cd := 0.0          ## Glitchy Wisp: time until it can be hopped again
+var _hop_fx := 9.0         ## time since its last lane hop
+var trick_pause := 0.0     ## >0 (Trickster Wisp): stops this long at each gate, then flips it
+var _trick_t := 0.0        ## time left fiddling with the gate
+var _trick_link = null     ## the gate it's at
+var _tricked: Array = []   ## gates it has flipped
 var zap_range := 0.0       ## >0: stops this close to the fire and zaps it
 var zap_every := 2.0
 var _zap_t := 0.0
@@ -140,7 +156,7 @@ func setup_portrait(b, k: String) -> void:
 	size_k = d["size"]
 	base_color = d["color"]
 	for f in ["dais_at", "studied", "burn_range", "hover_at", "shield_every", "halt_at", "dim_range", "dash_every",
-			"ring_every", "zap_range", "orbit_r", "dim_bob", "dash_time", "dash_mult", "hover_time", "shield_time", "block_chance"]:
+			"ring_every", "zap_range", "gnaw_reach", "trick_pause", "shimmer_time", "orbit_r", "dim_bob", "dash_time", "dash_mult", "hover_time", "shield_time", "block_chance"]:
 		if d.has(f):
 			set(f, d[f])
 	_crown_fx = 9.0
@@ -159,6 +175,11 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	size_k = d["size"]
 	base_color = d["color"]
 	zap_range = d.get("zap_range", 0.0)
+	gnaw_reach = d.get("gnaw_reach", 0.0)
+	trick_pause = d.get("trick_pause", 0.0)
+	shimmer_at = d.get("shimmer_at", [])
+	shimmer_time = d.get("shimmer_time", 0.0)
+	gnaw_time = d.get("gnaw_time", 0.0)
 	zap_every = d.get("zap_every", 2.0)
 	boss = d.get("boss", false)
 	dim_range = d.get("dim_range", 0.0)
@@ -234,6 +255,33 @@ func scared_to(lane: int) -> void:
 
 
 ## Start partway down a trail (Rays rise from Helio's spot).
+## Glitchy Wisp tapped: hop to lane `to`, keeping its distance to the fire.
+func hop_to(to: int) -> void:
+	var left: float = board.path_lengths[path_idx] - dist
+	path_idx = to
+	dist = maxf(0.0, board.path_lengths[to] - left)
+	world = board.path_point(path_idx, dist)
+	position = board.proj(world)
+	hop_cd = Defs.GLITCH_TAP_CD
+	_hop_fx = 0.0
+	AudioDirector.play_sfx("glitch", -4.0)
+
+
+## Where its body is drawn (board-local), for tapping it.
+func body_pos() -> Vector2:
+	return position + Vector2(0, -15.0 * size_k * board.view_scale * 1.9)
+
+
+## Shooed off its defense: the chew ends and it's knocked back down the trail.
+func shoo(back: float) -> void:
+	gnaw_t = 0.0
+	gnaw_def = null
+	dist = maxf(0.0, dist - back)
+	world = board.path_point(path_idx, dist)
+	position = board.proj(world)
+	_flash = 0.12
+
+
 func place_at(d: float) -> void:
 	dist = d
 	world = board.path_point(path_idx, dist)
@@ -395,6 +443,35 @@ func _process(delta: float) -> void:
 		if burning() or _pause_t > 0.0:
 			queue_redraw()
 			return
+	hop_cd = maxf(0.0, hop_cd - delta)
+	_hop_fx += delta
+	if _shim_t > 0.0:   # Glitchy Wisp: frozen mid-glitch
+		_shim_t -= delta
+		queue_redraw()
+		return
+	if _shim_i < shimmer_at.size() and path_idx < board.path_lengths.size() \
+			and dist >= shimmer_at[_shim_i] * board.path_lengths[path_idx]:
+		_shim_i += 1
+		_shim_t = shimmer_time
+		AudioDirector.play_sfx("glitch", -8.0)
+		queue_redraw()
+		return
+	if _trick_t > 0.0:   # at a gate, flipping it
+		_trick_t -= delta
+		if _trick_t <= 0.0:
+			_trick_link["cross"] = not _trick_link["cross"]
+			AudioDirector.play_sfx("gate_creak", -4.0)
+			tricked.emit(self, _trick_link)
+			_trick_link = null
+		queue_redraw()
+		return
+	if gnaw_t > 0.0:   # chewing a defense: stays put
+		gnaw_t -= delta
+		if gnaw_t <= 0.0 or not is_instance_valid(gnaw_def):
+			gnaw_t = 0.0
+			gnaw_def = null
+		queue_redraw()
+		return
 	var d0 := dist
 	var burst := 1.0
 	if shield_every > 0.0:
@@ -430,6 +507,17 @@ func _process(delta: float) -> void:
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
+	if trick_pause > 0.0 and path_idx < board.lane_count:   # a gate ahead: stop and flip it
+		for L in board.links:
+			if L["gate"] and L["from"] == path_idx and d0 < L["at"] and dist >= L["at"] and not _tricked.has(L):
+				_tricked.append(L)
+				_trick_link = L
+				_trick_t = trick_pause
+				dist = L["at"] - 0.1
+				world = board.path_point(path_idx, dist)
+				position = board.proj(world)
+				queue_redraw()
+				return
 	if dais_at <= 0.0 and studied <= 0.0:   # the Ember King and Horace keep to their own roads
 		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
 	if dist >= board.path_lengths[path_idx]:
@@ -663,6 +751,15 @@ func _draw() -> void:
 			var o := Vector2(-back.y, back.x).normalized() * s * (k - 1) * 0.5
 			var a0 := Vector2(0, -s * 1.9 + bob) + back * 1.1 + o
 			draw_line(a0, a0 + back * (0.8 + 0.3 * k), Color(1.0, 0.85, 0.45, 0.45 * minf(haste_t, 1.0) * alpha), 1.6 * board.view_scale, true)
+	if gnaw_t > 0.0 and is_instance_valid(gnaw_def):   # an ember tether to what it's chewing
+		var to: Vector2 = gnaw_def.position - position
+		var from := Vector2(0, -s * 1.9 + bob)
+		var n := 8
+		for i in n:
+			if i % 2 == 0:
+				var a := from.lerp(to, float(i) / n)
+				var b := from.lerp(to, float(i + 1) / n)
+				draw_line(a, b, Color(1.0, 0.48, 0.16, (0.55 + 0.35 * absf(sin(_t * 14.0))) * alpha), 3.0 * board.view_scale, true)
 	if bell:
 		_draw_bell(Vector2(0, -s * 1.9 + bob), s, alpha)
 	# On death the ball swells and fades out.
@@ -674,9 +771,20 @@ func _draw() -> void:
 	# Faded glow: a soft radial falloff around the ball.
 	var mist := kind == "mist_wisp"
 	var charged := kind == "charged_wisp"
-	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell else 2.8) * pulse
-	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell else col)
-	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(glow_col, (0.4 if mist else 0.95 if mud else 0.8 if bell else 0.7 if charged else 0.55) * alpha))
+	var gnaw := gnaw_reach > 0.0
+	var trick := trick_pause > 0.0
+	var glitch := shimmer_time > 0.0
+	if glitch:   # mid-shimmer (or just hopped): steppy sideways jitter
+		var g := _glitch_k()
+		if g > 0.0:
+			var step := floorf(_t * 18.0)
+			draw_set_transform(Vector2((fposmod(sin(step * 12.9898) * 43758.5, 1.0) - 0.5) * s * 0.5 * g, -s * 1.9 + bob), 0.0, Vector2.ONE * grow)
+	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell or gnaw or trick else 2.8) * pulse
+	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell or gnaw or trick or glitch else col)
+	if glitch:
+		_draw_pixel_aura(s, glow_col, alpha)
+	else:
+		draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(glow_col, (0.4 if mist else 0.95 if mud else 0.8 if bell else 0.7 if charged else 0.55) * alpha))
 	if mist:
 		# Haze: soft puffs drifting slowly around the ball.
 		for i in 5:
@@ -684,8 +792,14 @@ func _draw() -> void:
 			var off := Vector2(cos(a), sin(a) * 0.6) * s * (0.9 + 0.25 * sin(_t * 1.3 + i))
 			var pr := s * (0.9 + 0.2 * sin(_t * 2.0 + i * 1.7))
 			draw_texture_rect(_glow_tex(), Rect2(off.x - pr, off.y - pr, pr * 2.0, pr * 2.0), false, Color(col, 0.45 * alpha))
+	if glitch and _glitch_k() > 0.0:   # RGB-split ghosts either side
+		var o := s * 0.22 * _glitch_k()
+		draw_circle(Vector2(-o, 0), s, Color(1.0, 0.1, 0.8, 0.45 * alpha))
+		draw_circle(Vector2(o, 0), s, Color(0.1, 0.9, 1.0, 0.45 * alpha))
 	# The ball of light, brighter at its heart (fainter and see-through for mist).
 	draw_circle(Vector2.ZERO, s, Color(col, (0.7 if mist else 0.95) * alpha))
+	if glitch:   # white-hot heart
+		draw_circle(Vector2(0, s * 0.3), s * 0.36, Color(1, 1, 1, 0.75 * alpha))
 	draw_circle(Vector2(-s * 0.05, -s * 0.05), s * 0.78, Color(1, 1, 1, 0.25 * alpha))
 	draw_circle(Vector2(-s * 0.42, -s * 0.48), s * 0.2, Color(1, 1, 1, 0.7 * alpha))
 	if mud:
@@ -707,6 +821,12 @@ func _draw() -> void:
 			p.y = maxf(p.y, cut)
 			pts.append(c + p)
 		draw_colored_polygon(pts, ink)
+	if gnaw:
+		_draw_teeth(s, look, alpha)
+	if trick_pause > 0.0:
+		_draw_jester_hat(s, alpha)
+	if glitch:
+		_draw_pixel_flakes(s, alpha)
 	if kind == "sun_ray":   # furious brows
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * s * 0.62, -s * 0.36) + look, Vector2(side * s * 0.08, -s * 0.08) + look, ink, maxf(2.0, s * 0.16))
@@ -719,6 +839,99 @@ func _draw() -> void:
 		var y: float = -s * 3.4 + bob
 		draw_rect(Rect2(-w / 2, y, w, 4), Color(0, 0, 0, 0.6 * alpha))
 		draw_rect(Rect2(-w / 2, y, w * clampf(hp / max_hp, 0, 1), 4), Color(1.0, 0.7, 0.3, alpha))
+
+
+## Glitchy Wisp: how hard it's glitching (1 while shimmering, fading after a hop).
+func _glitch_k() -> float:
+	if _shim_t > 0.0:
+		return 1.0
+	return clampf(1.0 - _hop_fx / 0.5, 0.0, 1.0)
+
+
+## A faint aura of square pixels on a grid, fading out from the ball and
+## flickering cell by cell.
+func _draw_pixel_aura(s: float, gc: Color, alpha: float) -> void:
+	var cell := s * 0.32
+	var r := s * 2.4
+	var n := int(r / cell)
+	var tick := floorf(_t * 8.0)
+	for gx in range(-n, n + 1):
+		for gy in range(-n, n + 1):
+			var c := Vector2(gx, gy) * cell
+			var d := c.length() / r
+			var h := fposmod(sin(gx * 12.99 + gy * 78.23 + tick * 3.1) * 43758.5, 1.0)
+			if d > 1.0 or d < 0.35 or h < 0.5:   # sparse: about half the cells lit at a time
+				continue
+			var a := (1.0 - d) * (1.0 - d) * (0.5 + 0.5 * h)
+			draw_rect(Rect2(c - Vector2.ONE * cell * 0.42, Vector2.ONE * cell * 0.84), Color(gc if h > 0.62 else Color(1, 1, 0.4), a * 0.55 * alpha))
+
+
+## A few square pixels breaking off and drifting up and away, in neon yellow,
+## green and white.
+func _draw_pixel_flakes(s: float, alpha: float) -> void:
+	var cols := [Color("#f4ff3a"), Color("#39ff8a"), Color.WHITE]
+	for i in 8:
+		var life := 1.6
+		var f := fposmod(_t / life + i / 8.0, 1.0)
+		var ang := i * 2.4 + floorf(_t / life + i / 6.0) * 1.7
+		var p := Vector2(cos(ang), sin(ang) * 0.7 - 0.6) * s * (1.0 + 1.6 * f)
+		var sz := s * 0.26 * (1.0 - f * 0.5)
+		p = (p / (s * 0.25)).floor() * s * 0.25   # snap to a coarse grid
+		draw_rect(Rect2(p - Vector2.ONE * sz * 0.5, Vector2.ONE * sz), Color(cols[i % 3], (1.0 - f) * 0.9 * alpha))
+
+
+## Trickster Wisp: a floppy three-pointed jester's hat (purple, lime, gold
+## prongs over a striped band) with a little bell on each tip. The prongs bob;
+## they jingle hard while it's flipping a gate.
+func _draw_jester_hat(s: float, alpha: float) -> void:
+	var jig := 3.0 if _trick_t > 0.0 else 1.0
+	var cols := [Color("#8b4dff"), Color("#7be04a"), Color("#ffc93a")]
+	var y0 := -s * 0.72
+	# Prongs: left, middle, right. Each is a curved fat triangle ending in a bell.
+	var specs := [[-0.78, -0.12, Vector2(-1.45, -1.55)], [-0.32, 0.32, Vector2(0.0, -2.05)], [0.12, 0.78, Vector2(1.45, -1.55)]]
+	for i in 3:
+		var sp: Array = specs[i]
+		var sway := sin(_t * 3.2 * jig + i * 1.9) * 0.12 * jig
+		var tip: Vector2 = (sp[2] + Vector2(sway, absf(sway) * 0.5)) * s
+		var a := Vector2(sp[0] * s, y0)
+		var b := Vector2(sp[1] * s, y0)
+		var mid := (a + b) * 0.5
+		var pts := PackedVector2Array()
+		for k in 9:   # left edge up to the tip, bowed outward
+			var f := k / 8.0
+			pts.append(a.lerp(tip, f) + (a - mid).normalized() * sin(f * PI) * s * 0.12)
+		for k in range(7, -1, -1):
+			var f := k / 8.0
+			pts.append(b.lerp(tip, f) + (b - mid).normalized() * sin(f * PI) * s * 0.12)
+		draw_colored_polygon(pts, Color(cols[i], alpha))
+		draw_circle(tip, s * 0.17, Color(1.0, 0.86, 0.3, alpha))
+		draw_circle(tip + Vector2(-s * 0.05, -s * 0.05), s * 0.06, Color(1, 1, 1, 0.8 * alpha))
+	# Striped band across the brow.
+	var band := PackedVector2Array([Vector2(-0.86 * s, y0 - s * 0.04), Vector2(0.86 * s, y0 - s * 0.04), Vector2(0.8 * s, y0 + s * 0.2), Vector2(-0.8 * s, y0 + s * 0.2)])
+	draw_colored_polygon(band, Color("#2b1d4a", alpha))
+	for k in 6:
+		var x := lerpf(-0.74, 0.74, k / 5.0) * s
+		draw_circle(Vector2(x, y0 + s * 0.08), s * 0.07, Color(cols[k % 3], alpha))
+
+
+## Gnawing Wisp: a jagged mouth of ember-orange teeth under its eyes. It
+## chomps (opens and shuts fast) while chewing a defense.
+func _draw_teeth(s: float, look: Vector2, alpha: float) -> void:
+	var open := 0.0
+	if gnaw_t > 0.0:
+		open = absf(sin(_t * 14.0))
+	var c := Vector2(0, s * 0.48) + look
+	var w := s * 0.62
+	var gap := s * (0.06 + 0.22 * open)
+	draw_rect(Rect2(c.x - w / 2, c.y - gap / 2, w, gap), Color(0.06, 0.02, 0.02, alpha))
+	var n := 4
+	for row in [-1.0, 1.0]:
+		for i in n:
+			var x0 := c.x - w / 2 + w * i / n
+			var x1 := x0 + w / n
+			var base: float = c.y + row * gap / 2
+			var tip: Vector2 = Vector2((x0 + x1) / 2, base - row * s * 0.17)
+			draw_colored_polygon(PackedVector2Array([Vector2(x0, base), Vector2(x1, base), tip]), Color(1.0, 0.55, 0.2, alpha))
 
 
 ## Carl, the Dark Wisp: a big black ball with a faint lavender glow, white and

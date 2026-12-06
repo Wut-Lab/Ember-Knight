@@ -965,6 +965,43 @@ def sfx_dash():
     return out / np.abs(out).max() * np.sin(np.pi * t / dur) ** 0.8
 
 
+def sfx_gate_creak():
+    """A small wooden gate swinging: a rough, wavering hinge creak, then the latch clacks."""
+    dur = 0.62
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    # Hinge: a scratchy stick-slip squeal, pitch wandering up then down.
+    f = 520 + 260 * np.sin(np.pi * t / 0.42) + 40 * smooth_noise(n, 12)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    stick = (np.sin(ph) > 0.2).astype(float) * np.sin(ph * 3)   # rough, buzzy partials
+    grain = 0.5 + 0.5 * np.abs(smooth_noise(n, 70))              # the creak catches and slips
+    env = np.minimum(1, t / 0.03) * np.clip((0.46 - t) / 0.08, 0, 1)
+    creak = fft_filter(stick * grain * env, lo=300, hi=3500) * 0.7
+    out = np.zeros(n)
+    _place(out, creak, 0)
+    # Latch: a dull wooden knock and a little click.
+    m = int(0.12 * SR)
+    _place(out, 0.9 * _tone(240, 140, 0.12, 0.03), 0.47)
+    _place(out, 0.5 * _noise(m, 1500, 6000) * _env(m, 0.0005, 0.006) * 6, 0.47)
+    return out
+
+
+def sfx_glitch():
+    """A digital hiccup: stuttering square-wave chirps at jumping pitches, bit-crushed."""
+    out = np.zeros(int(0.34 * SR))
+    t0 = 0.0
+    for k in range(7):
+        dur = rng.uniform(0.02, 0.045)
+        n = int(dur * SR)
+        t = np.arange(n) / SR
+        f = rng.choice([660, 880, 1320, 1760, 2640, 990]) * rng.uniform(0.97, 1.03)
+        sq = np.sign(np.sin(2 * np.pi * f * t)) * np.minimum(1, t / 0.001) * np.clip((dur - t) / 0.004, 0, 1)
+        _place(out, (0.55 if k % 2 else 0.35) * sq, t0)
+        t0 += dur + rng.uniform(0.0, 0.015)
+    out = np.round(out * 6) / 6   # crush
+    return fft_filter(out, lo=200, hi=7000) * 0.8
+
+
 def sfx_snuff():
     """A defense is snuffed out: a breathy puff, like blowing out a candle, and a
     tiny falling sizzle."""
@@ -1077,7 +1114,8 @@ def write_sfx(only=None):
                      ("dash", sfx_dash), ("snuff", sfx_snuff), ("ember_pickup", sfx_ember_pickup), ("vine", sfx_vine),
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
-                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break)]:
+                     ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break),
+                     ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch)]:
         if only and name not in only:
             continue
         mono = fn()
