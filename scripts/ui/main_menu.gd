@@ -270,6 +270,9 @@ func _caravan_card() -> PanelContainer:
 func _history_card() -> PanelContainer:
 	var labels := {"Enemies": "Enemies %d/%d" % _bestiary_count(Defs.BESTIARY.keys()),
 		"Bosses": "Bosses %d/%d" % _bestiary_count(_boss_ids())}
+	for t in ["Enemies", "Bosses"]:
+		if Profile.bestiary_left(t == "Bosses") == 0:
+			labels[t] += " ★"
 	return _tabbed_card("History", HISTORY_TABS, _history_tab, labels)
 
 
@@ -820,7 +823,15 @@ func _bestiary_count(ids: Array) -> Array:
 
 func _fill_bestiary(list: VBoxContainer, ids: Array) -> void:
 	var c := _bestiary_count(ids)
-	list.add_child(_note("%d of %d banished. An entry fills in once you banish one." % c))
+	var bosses: bool = Defs.SPIRITS[ids[0]].get("boss", false)
+	var first: int = Defs.FIRST_BOSS_ESSENCE if bosses else Defs.FIRST_BANISH_ESSENCE
+	var full: int = Defs.BOSSES_DONE_ESSENCE if bosses else Defs.ENEMIES_DONE_ESSENCE
+	var tiers: Array = Defs.BOSS_TIERS if bosses else Defs.BESTIARY_TIERS
+	if c[0] == c[1]:
+		list.add_child(_note("All %d banished. Complete!  (+%d Essence earned)" % [c[1], full]))
+	else:
+		list.add_child(_note("%d of %d banished. The first of each pays %d Essence; all %d pay %d more." % [c[0], c[1], first, c[1], full]))
+	list.add_child(_note("Banish %d / %d / %d of one for bronze, silver (more lore) and gold." % tiers, 15))
 	for id in ids:
 		list.add_child(_beast_row(id))
 
@@ -852,7 +863,12 @@ func _beast_row(id: String) -> Control:
 	var tag: String = ("Final boss" if leg == Defs.BOSS_POOLS.size() - 1 else "Boss of leg %d" % (leg + 1)) if boss \
 		else ("Elite  ·  " if info.get("elite", false) else "") + info["where"]
 	v.add_child(_small(tag.to_upper(), Style.MUTE, 14))
-	var lore := _small(Defs.BOSS_LORE.get(id, "") if boss else info["lore"], Style.FG, 18)
+	var tier := Profile.bestiary_tier(id)
+	var tiers: Array = Defs.BOSS_TIERS if boss else Defs.BESTIARY_TIERS
+	var lore_text: String = Defs.BOSS_LORE.get(id, "") if boss else info["lore"]
+	if tier >= 2:   # silver: a second line of lore
+		lore_text += " " + (Defs.BOSS_LORE2.get(id, "") if boss else info.get("lore2", ""))
+	var lore := _small(lore_text, Style.FG, 18)
 	lore.add_theme_font_override("font", Style.BODY_MEDIUM)
 	v.add_child(lore)
 	if boss:
@@ -864,7 +880,16 @@ func _beast_row(id: String) -> Control:
 	var stats := "Health %d  ·  Speed %d  ·  Reaching the fire: %d flame" % [d["hp"], d["speed"], d["damage"]]
 	var tally := ("Fought %d  ·  Defeated %d" % [int(Profile.fought.get(id, 0)), int(Profile.banished[id])]) if boss \
 		else "Banished %d" % int(Profile.banished[id])
+	if tier > 0:
+		tally += "  ·  " + Defs.TIER_NAMES[tier - 1]
+	if tier < tiers.size():
+		tally += "  ·  %s at %d" % [Defs.TIER_NAMES[tier], tiers[tier]] + (" (more lore)" if tier == 1 else "")
 	v.add_child(_small(stats + "\n" + tally, Style.MUTE, 15))
+	if tier > 0:   # the portrait frame takes the milestone's colour
+		var frame: StyleBoxFlat = h.get_child(0).get_theme_stylebox("panel").duplicate()
+		frame.border_color = Defs.TIER_COLORS[tier - 1]
+		frame.set_border_width_all(3)
+		h.get_child(0).add_theme_stylebox_override("panel", frame)
 	return row
 
 

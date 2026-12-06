@@ -713,28 +713,60 @@ const HISTORY_RUNS := 10
 const BESTIARY := {
 	"wisp": {"name": "Wisp", "where": "Every camp",
 		"does": "Drifts down a trail and gnaws at the fire.",
-		"lore": "Cold and curious, they come for any light left burning."},
+		"lore": "Cold and curious, they come for any light left burning.",
+		"lore2": "Some say each one was a candle someone forgot to blow out."},
 	"mist_wisp": {"name": "Mist Wisp", "where": "Every camp",
 		"does": "Quick. While it is near, its chill slows Char's attacks.",
-		"lore": "Where it passes, breath fogs and fingers stiffen."},
+		"lore": "Where it passes, breath fogs and fingers stiffen.",
+		"lore2": "Old drovers wrap their lanterns in wool when the mist comes in."},
 	"mud_wisp": {"name": "Mud Wisp", "where": "Swamp Turnpike",
 		"does": "Slow. May drag itself back out of the mud once, slower still. Pays Essence.",
-		"lore": "The swamp keeps what it takes, and gives it back worse."},
+		"lore": "The swamp keeps what it takes, and gives it back worse.",
+		"lore2": "Ferrymen won't cross the Turnpike after dark. They've seen what climbs out."},
 	"bellringer": {"name": "Bellringer", "where": "Sunken Chapel",
 		"does": "Tolls every few seconds, hastening the spirits around it. Pays Essence.",
-		"lore": "Once it called the faithful to prayer. Now it calls the dark."},
+		"lore": "Once it called the faithful to prayer. Now it calls the dark.",
+		"lore2": "Its bell has no clapper. Nobody knows what it strikes."},
 	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
 		"does": "Tough. Zaps the fire from range until it is banished.",
-		"lore": "It hums like a storm that hasn't decided where to land."},
+		"lore": "It hums like a storm that hasn't decided where to land.",
+		"lore2": "It only comes late in the night, when the fire is tired."},
 	"sun_ray": {"name": "Midnight Sun Ray", "where": "Called up by Helio",
 		"does": "Tiny and very fast.",
-		"lore": "A splinter of a sun that should not rise."},
+		"lore": "A splinter of a sun that should not rise.",
+		"lore2": "They burn out by dawn, and Helio never mourns them."},
 	"crown_guard": {"name": "Crown Guard", "where": "Walks with Cinderhal",
 		"does": "Circles the Ember King, and marches on the fire when his Coronation starts.",
-		"lore": "Sworn to a king of cinders, they never leave his side."},
+		"lore": "Sworn to a king of cinders, they never leave his side.",
+		"lore2": "Each guard was a courtier who swore an oath too binding to break."},
 	"phantom_wisp": {"name": "Phantom Wisp", "where": "Raised by Frederick",
 		"does": "Races through the Phantom's fog.",
-		"lore": "Half there, half memory, all hunger."},
+		"lore": "Half there, half memory, all hunger.",
+		"lore2": "Frederick's wisps remember being people. They just can't remember who."},
+}
+## Bestiary milestones: banish this many of one spirit for bronze, silver and
+## gold (the entry's frame takes the colour; silver reveals a second line of lore).
+const BESTIARY_TIERS := [10, 100, 500]
+const BOSS_TIERS := [2, 5, 10]
+const TIER_NAMES := ["Bronze", "Silver", "Gold"]
+const TIER_COLORS := [Color("#c07a43"), Color("#c9d1dc"), Color("#ffcf4a")]
+## Bestiary rewards: Essence for the first banish of each entry, and for
+## filling a whole tab.
+const FIRST_BANISH_ESSENCE := 5
+const FIRST_BOSS_ESSENCE := 20
+const ENEMIES_DONE_ESSENCE := 50
+const BOSSES_DONE_ESSENCE := 100
+## Bosses' second line of lore (revealed at silver).
+const BOSS_LORE2 := {
+	"dark_wisp": "He isn't cruel. He simply doesn't understand why anyone would want the light.",
+	"helio": "Every summer solstice, the shadows on the old road point the wrong way.",
+	"sierra": "Her dives are always aimed at the brightest thing she can see.",
+	"phantom": "Frederick was a lamplighter. He still walks his old route.",
+	"lantern_thief": "His coat clinks when he runs. Dozens of stolen flames, all still lit.",
+	"boris": "The buckler was a church door once. He didn't ask.",
+	"ember_king": "His crown is made of the embers of every camp he snuffed out.",
+	"horace": "He keeps a ledger of every blow he's taken, in a hand nobody can read.",
+	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
 const BOSS_LORE := {

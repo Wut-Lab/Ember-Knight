@@ -115,9 +115,49 @@ func see_boss(id: String) -> void:
 # ------------------------------------------------------------ history
 ## Recorded from the very first run; the History page itself unlocks (quietly)
 ## once a run is finished. Dev Corner runs leave it alone.
-func note_banished(kind: String) -> void:
-	if not Run.dev_mode:
-		banished[kind] = int(banished.get(kind, 0)) + 1   # saved with the next _save()
+## Counts a banish; the first of each bestiary entry pays Essence, and so does
+## filling a whole tab. Returns the Essence paid (0 nearly always).
+func note_banished(kind: String) -> int:
+	if Run.dev_mode:
+		return 0
+	var first := int(banished.get(kind, 0)) == 0
+	banished[kind] = int(banished.get(kind, 0)) + 1   # saved with the next _save()
+	var boss: bool = Defs.SPIRITS.get(kind, {}).get("boss", false)
+	if not first or not (boss or Defs.BESTIARY.has(kind)):
+		return 0
+	var pay: int = Defs.FIRST_BOSS_ESSENCE if boss else Defs.FIRST_BANISH_ESSENCE
+	var tab := "bosses_done" if boss else "enemies_done"
+	if stat(tab) == 0 and bestiary_left(boss) == 0:
+		stats[tab] = 1
+		pay += Defs.BOSSES_DONE_ESSENCE if boss else Defs.ENEMIES_DONE_ESSENCE
+	add_essence(pay)
+	return pay
+
+
+static func boss_ids() -> Array:
+	var out := []
+	for pool in Defs.BOSS_POOLS:
+		out.append_array(pool)
+	return out
+
+
+## Bestiary entries (enemies or bosses) not yet banished.
+func bestiary_left(bosses: bool) -> int:
+	var n := 0
+	for id in (boss_ids() if bosses else Defs.BESTIARY.keys()):
+		if int(banished.get(id, 0)) == 0:
+			n += 1
+	return n
+
+
+## 0 = none, 1 = bronze, 2 = silver, 3 = gold.
+func bestiary_tier(id: String) -> int:
+	var tiers: Array = Defs.BOSS_TIERS if Defs.SPIRITS.get(id, {}).get("boss", false) else Defs.BESTIARY_TIERS
+	var t := 0
+	for goal in tiers:
+		if int(banished.get(id, 0)) >= goal:
+			t += 1
+	return t
 
 
 func note_fought(id: String) -> void:
@@ -134,7 +174,11 @@ func best(name: String, v: int) -> void:
 
 ## A run just ended: keep it (newest first, Defs.HISTORY_RUNS at most) and
 ## add it to the lifetime totals.
+var prev_best_nights := 0   ## the furthest night before the run just recorded (end screen)
+
+
 func record_run(won: bool) -> void:
+	prev_best_nights = stat("best_nights")
 	if Run.dev_mode:
 		return
 	var stop := Run.current_stop()

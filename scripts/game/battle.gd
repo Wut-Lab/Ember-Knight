@@ -1362,7 +1362,9 @@ func _on_banished(sp) -> void:
 			best.ignite(sp.smoulder_dps, Defs.DEFENSES["brazier"][0]["burn_t"])
 			_add_fx("spark", best.world, Color("#ff7a3a"))
 	Run.spirits_banished += 1
-	Profile.note_banished(sp.kind)
+	var firsts := Profile.note_banished(sp.kind)
+	if firsts > 0:   # a new bestiary entry
+		_add_fx("text", sp.world + Vector2(0, -34), Color("#9fd0ff"), 100.0, "New! +%d" % firsts)
 	if sparks > 0 and fighting:
 		spark_kills += 1
 	if fighting:
