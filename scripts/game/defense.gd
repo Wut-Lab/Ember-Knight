@@ -93,7 +93,7 @@ func stats() -> Dictionary:
 		st["rate"] *= 1.0 + (bw["haste"] - 1.0) * (1.0 + Run.dedication("bellows") + mw(bw["_lv"]))   # Dedication: more haste
 	var br := group_best("brazier", "burn_dps")
 	if not br.is_empty():
-		st["burn"] = Vector2(br["burn_dps"] * (1.0 + Run.dedication("brazier") + mw(br["_lv"])), br["burn_t"])   # Dedication: hotter burn
+		st["burn"] = Vector2(br["burn_dps"] * (1.0 + Run.dedication("brazier") + mw(br["_lv"])), br["burn_t"] * (Defs.DEEP_BURN if Run.has_oath("deep_burns") else 1.0))   # Dedication: hotter burn
 	var g := guide_bonus()
 	if not g.is_empty():
 		st["range"] *= g["boost"]

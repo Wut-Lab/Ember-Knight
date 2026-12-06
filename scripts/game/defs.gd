@@ -367,6 +367,13 @@ const OATHS := {
 		"short": "Anything at level 3 is 15% stronger: defenses, Char, and the fire's heals.",
 		"desc": "Char takes pride in finished work.\n\nEvery level-3 defense gets +15% to its main stat (damage, slow, reach, haste, burn or Wall HP). While Char is at Kindle level 3, he deals +15% damage and every heal on the fire is 15% bigger.",
 	},
+	"deep_burns": {
+		"name": "Oath of Deep Burns",
+		"rarity": "common",
+		"icon": "brazier",
+		"short": "Brazier burns last 50% longer.",
+		"desc": "The embers sink in and keep burning.\n\nSpirits set smouldering by a Brazier burn 50% longer (4.5s instead of 3s).",
+	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
@@ -575,6 +582,7 @@ const ASH_BUCKET_HEAL := 1.0     ## Oath of Ash Buckets: flame per unused Ashes
 const BANKED_PER_ASH := 0.06     ## Oath of the Banked Fire: + damage per unused Ashes
 const BANKED_CAP := 0.30
 const NIGHT_WATCH := 0.15   ## Oath of the Night Watch: + damage in wave 3
+const DEEP_BURN := 1.5     ## Oath of Deep Burns: Brazier burn duration ×
 const FIRST_LIGHT := 0.15   ## Oath of First Light: + damage in wave 1
 const MASTERWORK := 0.15    ## Oath of Masterwork: level-3 defenses, Char at Kindle 3, and fire heals then
 const SIMPLICITY_DAWN := 3.0     ## Oath of Simplicity: + dawn heal per leg number
