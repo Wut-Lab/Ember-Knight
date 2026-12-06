@@ -37,6 +37,10 @@ var recap: Dictionary = {}     ## tonight's numbers for the dawn recap (set by B
 var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for the dawn screen)
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
+var kit := ""                  ## Defs.KITS id picked at the start ("" = Default)
+var essence_earned := 0        ## Essence earned this run (History)
+var best_wave := 0             ## most spirits banished in one wave this run (History)
+var fell_to := ""              ## the last spirit kind to hurt the fire (History: what put it out)
 var rng := RandomNumberGenerator.new()
 ## Dev Corner: a test setup waiting for the run screen ({night, wave, boss, dice, oaths}).
 var dev_setup := {}
@@ -93,6 +97,10 @@ func new_run() -> void:
 			riders.assign(arg.trim_prefix("--riders=").split(",", false))
 			riders_picked = true
 	spare_parts = 0
+	kit = ""
+	essence_earned = 0
+	best_wave = 0
+	fell_to = ""
 	forged = []
 	gates = Defs.GATES_FREE
 	shrine_seen = false
@@ -112,6 +120,7 @@ func new_run() -> void:
 func apply_kit(id: String) -> void:
 	if not Defs.KITS.has(id):
 		return
+	kit = id
 	pool.assign(Defs.KITS[id]["dice"])
 	loadout = pool.slice(0, Defs.LOADOUT_SIZE)
 	apply_loadout()
@@ -328,7 +337,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -408,6 +417,9 @@ func load_run() -> bool:
 	spare_parts = int(d.get("spare_parts", 0))
 	forged = Array(d.get("forged", []))
 	dawn_rerolls = Array(d.get("dawn_rerolls", []))
+	kit = str(d.get("kit", ""))
+	essence_earned = int(d.get("essence_earned", 0))
+	best_wave = int(d.get("best_wave", 0))
 	apply_loadout()   # again, now riders and the Smith's forge are known
 	riders_picked = true
 	shrine_seen = bool(d.get("shrine_seen", false))

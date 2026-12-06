@@ -222,6 +222,7 @@ func _abandon() -> void:
 
 func _end(won: bool) -> void:
 	Run.clear_save()
+	Profile.record_run(won)
 	var e := EndScreen.new()
 	e.won = won
 	e.play_again.connect(func():

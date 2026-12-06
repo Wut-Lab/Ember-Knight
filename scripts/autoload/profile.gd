@@ -20,6 +20,9 @@ var dice_bought: Array = []   ## Defs.SHOP_DICE ids bought in the Caravan's Dice
 var kits: Array = []        ## Defs.KITS ids bought in the Caravan's Dice tab
 var outfit := "ember"       ## the one Char wears
 var bosses_seen: Array = [] ## bosses whose briefing has been shown
+var runs: Array = []        ## History: the last Defs.HISTORY_RUNS finished runs, newest first
+var banished := {}          ## History: spirit kind -> times banished (the bestiary)
+var fought := {}            ## History: boss id -> times met in battle
 
 
 func _ready() -> void:
@@ -30,6 +33,7 @@ func add_essence(n: int) -> void:
 	if n <= 0 or Run.dev_mode:   # Dev Corner runs earn nothing
 		return
 	essence += n
+	Run.essence_earned += n
 	_save()
 	essence_changed.emit(essence, n)
 
@@ -108,6 +112,50 @@ func see_boss(id: String) -> void:
 	_save()
 
 
+# ------------------------------------------------------------ history
+## Recorded from the very first run; the History page itself unlocks (quietly)
+## once a run is finished. Dev Corner runs leave it alone.
+func note_banished(kind: String) -> void:
+	if not Run.dev_mode:
+		banished[kind] = int(banished.get(kind, 0)) + 1   # saved with the next _save()
+
+
+func note_fought(id: String) -> void:
+	if not Run.dev_mode:
+		fought[id] = int(fought.get(id, 0)) + 1
+		_save()
+
+
+## Raises a "best" stat to v if v beats it.
+func best(name: String, v: int) -> void:
+	if not Run.dev_mode and v > stat(name):
+		stats[name] = v
+
+
+## A run just ended: keep it (newest first, Defs.HISTORY_RUNS at most) and
+## add it to the lifetime totals.
+func record_run(won: bool) -> void:
+	if Run.dev_mode:
+		return
+	var stop := Run.current_stop()
+	runs.push_front({"date": Time.get_date_string_from_system(), "won": won,
+		"nights": Run.nights_survived, "stop": stop, "fell_to": "" if won else Run.fell_to,
+		"kit": Run.kit, "dice": Run.pool.duplicate(), "oaths": Run.oaths.duplicate(),
+		"riders": Run.riders.duplicate(), "essence": Run.essence_earned,
+		"banished": Run.spirits_banished, "best_wave": Run.best_wave})
+	runs.resize(mini(runs.size(), Defs.HISTORY_RUNS))
+	best("best_nights", Run.nights_survived)
+	best("best_wave", Run.best_wave)
+	best("best_run_banished", Run.spirits_banished)
+	stats["spirits_total"] = stat("spirits_total") + Run.spirits_banished
+	stats["essence_total"] = stat("essence_total") + Run.essence_earned
+	if won:
+		stats["kit_wins_" + (Run.kit if Run.kit != "" else "default")] = stat("kit_wins_" + (Run.kit if Run.kit != "" else "default")) + 1
+	add_stat("runs_played")   # saves
+	if won:
+		add_stat("runs_won")   # unlocks History
+
+
 func seen_boss(id: String) -> bool:
 	return id in bosses_seen or id in _dev_seen
 
@@ -154,7 +202,8 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"essence": essence, "unlocks": unlocks, "stats": stats,
-			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits, "dice_bought": dice_bought}))
+			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits, "dice_bought": dice_bought,
+			"runs": runs, "banished": banished, "fought": fought}))
 
 
 func _load() -> void:
@@ -173,6 +222,11 @@ func _load() -> void:
 		bosses_seen = Array(d.get("bosses_seen", []))
 		kits = Array(d.get("kits", []))
 		dice_bought = Array(d.get("dice_bought", []))
+		runs = Array(d.get("runs", []))
+		banished = Dictionary(d.get("banished", {}))
+		fought = Dictionary(d.get("fought", {}))
+		if stat("night_%d_won" % Defs.NIGHTS) > 0 and not "history" in unlocks:   # finished a run before History existed
+			unlocks.append("history")
 		if not Defs.OUTFITS.has(outfit):
 			outfit = "ember"
 		# The Scout became Carl, the Caravan Cat.

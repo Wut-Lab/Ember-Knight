@@ -487,6 +487,8 @@ const UNLOCKS := {
 		"hint": "Survive a night with 2 Crazy Dice in your loadout."},
 	"wayfarers_set": {"type": "misc", "ref": "wayfarers_set", "stat": "wayfarer_nights", "goal": 1,
 		"hint": "Survive a night at the Swamp Turnpike and one at the Sunken Chapel.", "hidden": true},
+	"history": {"type": "misc", "ref": "history", "stat": "runs_won", "goal": 1,
+		"hint": "Finish a run.", "hidden": true},
 	"heavy_support": {"type": "misc", "ref": "heavy_support", "stat": "night_3_won", "goal": 1,
 		"hint": "Survive night 3."},
 	"warden_helm": {"type": "outfit", "ref": "helm", "stat": "night_4_won", "goal": 1,
@@ -699,6 +701,52 @@ const MISC_UNLOCKS := {
 		"desc": "A starting kit: Crazy Die, Ember Die, Ashen Torch Die."},
 	"wayfarers_set": {"name": "Wayfarer's Set", "icon": "votive",
 		"desc": "A starting kit: Bog Die, Votive Die, Ember Die."},
+	"history": {"name": "History", "icon": "hearth",
+		"desc": "A History page on the main menu: your last runs, your bests and a bestiary."},
+}
+
+## History (main menu, unlocked by finishing a run): how many runs are kept
+## one by one (older ones only live on in the lifetime totals).
+const HISTORY_RUNS := 10
+## The Enemies tab of the bestiary, in order: what each spirit does and a line
+## of lore. An entry fills in once that spirit has been banished.
+const BESTIARY := {
+	"wisp": {"name": "Wisp", "where": "Every camp",
+		"does": "Drifts down a trail and gnaws at the fire.",
+		"lore": "Cold and curious, they come for any light left burning."},
+	"mist_wisp": {"name": "Mist Wisp", "where": "Every camp",
+		"does": "Quick. While it is near, its chill slows Char's attacks.",
+		"lore": "Where it passes, breath fogs and fingers stiffen."},
+	"mud_wisp": {"name": "Mud Wisp", "where": "Swamp Turnpike",
+		"does": "Slow. May drag itself back out of the mud once, slower still. Pays Essence.",
+		"lore": "The swamp keeps what it takes, and gives it back worse."},
+	"bellringer": {"name": "Bellringer", "where": "Sunken Chapel",
+		"does": "Tolls every few seconds, hastening the spirits around it. Pays Essence.",
+		"lore": "Once it called the faithful to prayer. Now it calls the dark."},
+	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
+		"does": "Tough. Zaps the fire from range until it is banished.",
+		"lore": "It hums like a storm that hasn't decided where to land."},
+	"sun_ray": {"name": "Midnight Sun Ray", "where": "Called up by Helio",
+		"does": "Tiny and very fast.",
+		"lore": "A splinter of a sun that should not rise."},
+	"crown_guard": {"name": "Crown Guard", "where": "Walks with Cinderhal",
+		"does": "Circles the Ember King, and marches on the fire when his Coronation starts.",
+		"lore": "Sworn to a king of cinders, they never leave his side."},
+	"phantom_wisp": {"name": "Phantom Wisp", "where": "Raised by Frederick",
+		"does": "Races through the Phantom's fog.",
+		"lore": "Half there, half memory, all hunger."},
+}
+## The Bosses tab: a line of lore each (what they do comes from their "brief").
+const BOSS_LORE := {
+	"dark_wisp": "Where Carl drifts, even fire forgets how to shine.",
+	"helio": "A sun that rises at midnight, and burns all the same.",
+	"sierra": "She catches the last light of day and keeps it for herself.",
+	"phantom": "He never reaches the fire. He doesn't need to.",
+	"lantern_thief": "Every lamp on the old road is missing. He knows where they went.",
+	"boris": "Behind the buckler, something big and very patient.",
+	"ember_king": "Cinderhal was a fire once, too. He wants his crown back.",
+	"horace": "He learns from every wound. Never hit him the same way twice.",
+	"robert": "His altars still remember his name. Break them, and he bleeds.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]

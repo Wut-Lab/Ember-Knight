@@ -890,6 +890,7 @@ func _process(delta: float) -> void:
 	_glare.color = Color(1.0, 0.85, 0.45, 0.22 * _glare_k)
 	if sear > 0.0 and phase != Phase.DONE:
 		Run.flame = maxf(0.0, Run.flame - sear * delta)
+		Run.fell_to = "helio"
 		if Run.recap.has("low"):
 			Run.recap["low"] = minf(Run.recap["low"], Run.flame)
 		_sear_tick -= delta
@@ -1303,6 +1304,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 			_show_title(bd["name"])
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
 		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
+		Profile.note_fought(sp.kind)
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
@@ -1360,10 +1362,12 @@ func _on_banished(sp) -> void:
 			best.ignite(sp.smoulder_dps, Defs.DEFENSES["brazier"][0]["burn_t"])
 			_add_fx("spark", best.world, Color("#ff7a3a"))
 	Run.spirits_banished += 1
+	Profile.note_banished(sp.kind)
 	if sparks > 0 and fighting:
 		spark_kills += 1
 	if fighting:
 		_wave_banished += 1
+		Run.best_wave = maxi(Run.best_wave, _wave_banished)
 		if _wave_banished == Defs.TINDERBOX_BANISH:
 			Profile.add_stat("big_banish_waves")
 	_add_fx("poof", sp.world, Color("#bfc8ff"))
@@ -1444,6 +1448,7 @@ func _on_zapped(sp) -> void:
 func _hurt_fire(sp, sfx := "hurt") -> void:
 	if phase == Phase.DONE:
 		return
+	Run.fell_to = sp.kind
 	var dmg: float = sp.damage
 	if shield > 0.0:   # the Reliquary takes it first
 		var soak := minf(shield, dmg)
