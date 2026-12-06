@@ -41,6 +41,11 @@ var _toll := 0.0           ## time since the last toll (drives the swing and sou
 var tolled := false        ## set on the frame it tolls; the battle applies the haste
 var haste := 0.0           ## speed bonus from a Bellringer's toll
 var haste_t := 0.0
+var gnaw_reach := 0.0      ## >0 (Gnawing Wisp): stops to chew a defense this close to it (once)
+var gnaw_time := 0.0
+var gnaw_t := 0.0          ## time left chewing (set by the battle)
+var gnawed := false        ## has had its chew
+var gnaw_def = null        ## the defense it's chewing
 var zap_range := 0.0       ## >0: stops this close to the fire and zaps it
 var zap_every := 2.0
 var _zap_t := 0.0
@@ -156,6 +161,8 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	size_k = d["size"]
 	base_color = d["color"]
 	zap_range = d.get("zap_range", 0.0)
+	gnaw_reach = d.get("gnaw_reach", 0.0)
+	gnaw_time = d.get("gnaw_time", 0.0)
 	zap_every = d.get("zap_every", 2.0)
 	boss = d.get("boss", false)
 	dim_range = d.get("dim_range", 0.0)
@@ -230,6 +237,16 @@ func scared_to(lane: int) -> void:
 
 
 ## Start partway down a trail (Rays rise from Helio's spot).
+## Shooed off its defense: the chew ends and it's knocked back down the trail.
+func shoo(back: float) -> void:
+	gnaw_t = 0.0
+	gnaw_def = null
+	dist = maxf(0.0, dist - back)
+	world = board.path_point(path_idx, dist)
+	position = board.proj(world)
+	_flash = 0.12
+
+
 func place_at(d: float) -> void:
 	dist = d
 	world = board.path_point(path_idx, dist)
@@ -387,6 +404,13 @@ func _process(delta: float) -> void:
 		if burning() or _pause_t > 0.0:
 			queue_redraw()
 			return
+	if gnaw_t > 0.0:   # chewing a defense: stays put
+		gnaw_t -= delta
+		if gnaw_t <= 0.0 or not is_instance_valid(gnaw_def):
+			gnaw_t = 0.0
+			gnaw_def = null
+		queue_redraw()
+		return
 	var d0 := dist
 	var burst := 1.0
 	if shield_every > 0.0:
@@ -666,8 +690,9 @@ func _draw() -> void:
 	# Faded glow: a soft radial falloff around the ball.
 	var mist := kind == "mist_wisp"
 	var charged := kind == "charged_wisp"
-	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell else 2.8) * pulse
-	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell else col)
+	var gnaw := gnaw_reach > 0.0
+	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell or gnaw else 2.8) * pulse
+	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell or gnaw else col)
 	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(glow_col, (0.4 if mist else 0.95 if mud else 0.8 if bell else 0.7 if charged else 0.55) * alpha))
 	if mist:
 		# Haze: soft puffs drifting slowly around the ball.
@@ -699,6 +724,8 @@ func _draw() -> void:
 			p.y = maxf(p.y, cut)
 			pts.append(c + p)
 		draw_colored_polygon(pts, ink)
+	if gnaw:
+		_draw_teeth(s, look, alpha)
 	if kind == "sun_ray":   # furious brows
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * s * 0.62, -s * 0.36) + look, Vector2(side * s * 0.08, -s * 0.08) + look, ink, maxf(2.0, s * 0.16))
@@ -711,6 +738,26 @@ func _draw() -> void:
 		var y: float = -s * 3.4 + bob
 		draw_rect(Rect2(-w / 2, y, w, 4), Color(0, 0, 0, 0.6 * alpha))
 		draw_rect(Rect2(-w / 2, y, w * clampf(hp / max_hp, 0, 1), 4), Color(1.0, 0.7, 0.3, alpha))
+
+
+## Gnawing Wisp: a jagged mouth of ember-orange teeth under its eyes. It
+## chomps (opens and shuts fast) while chewing a defense.
+func _draw_teeth(s: float, look: Vector2, alpha: float) -> void:
+	var open := 0.0
+	if gnaw_t > 0.0:
+		open = absf(sin(_t * 14.0))
+	var c := Vector2(0, s * 0.48) + look
+	var w := s * 0.62
+	var gap := s * (0.06 + 0.22 * open)
+	draw_rect(Rect2(c.x - w / 2, c.y - gap / 2, w, gap), Color(0.06, 0.02, 0.02, alpha))
+	var n := 4
+	for row in [-1.0, 1.0]:
+		for i in n:
+			var x0 := c.x - w / 2 + w * i / n
+			var x1 := x0 + w / n
+			var base := c.y + row * gap / 2
+			var tip := Vector2((x0 + x1) / 2, base - row * s * 0.17)
+			draw_colored_polygon(PackedVector2Array([Vector2(x0, base), Vector2(x1, base), tip]), Color(1.0, 0.55, 0.2, alpha))
 
 
 ## Carl, the Dark Wisp: a big black ball with a faint lavender glow, white and

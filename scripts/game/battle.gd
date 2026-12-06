@@ -136,6 +136,7 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _gnaw_told := false   # the Shoo hint shown this battle
 var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
 var _brief_dim: ColorRect
 var _dim: ColorRect
@@ -710,6 +711,7 @@ func _process(delta: float) -> void:
 		_autoplay_gates(delta)
 	if Run.autoplay:
 		_autoplay_embers()
+		_autoplay_shoo()
 	board.glow_face = _drag_die.face if _drag_die else (_selected.face if _selected else "")
 	board.shift_glow = _shift_ready and _selected == null and _drag_die == null
 	if _ghost:
@@ -828,6 +830,22 @@ func _process(delta: float) -> void:
 			for d in defenses:
 				if d.world.distance_to(sp.world) <= sp.snuff_range:
 					d.snuff(sp.snuff_time)
+	# Gnawing Wisps stop at the first defense they pass close to and chew it (once each).
+	for sp in spirits:
+		if sp.gnaw_reach <= 0.0 or sp.gnawed or sp.dead or sp.down_t > 0.0:
+			continue
+		for d in defenses:
+			if d.gnawer == null and d.world.distance_to(sp.world) <= sp.gnaw_reach:
+				sp.gnawed = true
+				sp.gnaw_t = sp.gnaw_time
+				sp.gnaw_def = d
+				d.gnawer = sp
+				AudioDirector.play_sfx("snuff", -9.0)
+				if not _gnaw_told:
+					_gnaw_told = true
+					_hint.text = "A Gnawing Wisp is chewing your %s!  Tap it to Shoo the Wisp (−%d flame)." % [
+						Defs.FACE_INFO[d.kind]["name"], roundi(Defs.GNAW_SHOO_COST)]
+				break
 	# Frederick's fog launches his Phantom Wisps toward the fire.
 	for sp in spirits:
 		if sp.kind == "phantom_wisp":
@@ -1363,6 +1381,17 @@ func _pick_ember(e) -> void:
 	_flame_bar.flash()
 	_update_hud()
 	e.queue_free()
+
+
+## The bot Shoos about half the Gnawing Wisps, a beat after they start chewing.
+func _autoplay_shoo() -> void:
+	for d in defenses:
+		if d.gnawed():
+			var sp = d.gnawer
+			if not sp.has_meta("ap_shoo"):
+				sp.set_meta("ap_shoo", randf() < 0.5)
+			if sp.get_meta("ap_shoo") and sp.gnaw_t < sp.gnaw_time - 0.8:
+				_try_shoo(d.tile)
 
 
 func _autoplay_embers() -> void:
@@ -2048,6 +2077,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		local = board.get_global_transform_with_canvas().affine_inverse() * event.position
 		if _try_pick_ember(local):   # embers first: they don't wait
 			get_viewport().set_input_as_handled()
+		elif _try_shoo(board.tile_at(local)):
+			get_viewport().set_input_as_handled()
 		elif _selected and phase == Phase.PREP:
 			if _try_place(_selected, local):
 				get_viewport().set_input_as_handled()
@@ -2056,6 +2087,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _shift_ready and phase == Phase.PREP:
 			if _try_shift(board.tile_at(local)):
 				get_viewport().set_input_as_handled()
+
+
+## In a wave: tap a defense a Gnawing Wisp is chewing to Shoo it off (costs flame).
+func _try_shoo(tile: int) -> bool:
+	if tile < 0 or phase != Phase.FIGHT:
+		return false
+	var df = board.tile_defense[tile]
+	if df == null or not df.gnawed():
+		return false
+	if Run.flame <= Defs.GNAW_SHOO_COST:
+		_hint.text = "Char's flame is too low to Shoo it."
+		AudioDirector.play_sfx("tap", -10.0)
+		return true
+	Run.flame -= Defs.GNAW_SHOO_COST
+	var sp = df.gnawer
+	df.gnawer = null
+	sp.shoo(Defs.GNAW_KNOCK)
+	df._pop = 0.6
+	_add_fx("ring", df.world, Color("#ff7a2a"), 50.0)
+	_add_fx("text", df.world, Color("#ffb27a"), 100.0, "Shoo! −%d" % roundi(Defs.GNAW_SHOO_COST))
+	AudioDirector.play_sfx("tap", -4.0)
+	_flame_bar.flash()
+	_update_hud()
+	return true
 
 
 ## Prep: cobble a gate on a bare fork, or flip one for free. In a wave: flip

@@ -810,6 +810,13 @@ const SPIRITS := {
 	## hastened by haste for haste_time. Banish it first.
 	"bellringer": {"hp": 28.0, "speed": 40.0, "damage": 8.0, "size": 1.05, "color": Color("#f0e2b6"),
 		"glow": Color("#c99a3a"), "ring_every": 3.5, "ring_range": 120.0, "haste": 0.35, "haste_time": 2.5},
+	## From night 2 on, anywhere: a charcoal Wisp with a mouth of ember-orange teeth.
+	## The first time it passes a defense within gnaw_reach of the trail it stops and
+	## chews it for gnaw_time: the defense can't fire. Once per life. Tap the chewed
+	## defense to Shoo it (GNAW_SHOO_COST flame): the defense relights at once and the
+	## Wisp is knocked GNAW_KNOCK back down the trail.
+	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#4a3f4f"),
+		"glow": Color("#ff7a2a"), "gnaw_reach": 40.0, "gnaw_time": 3.0},
 	## Elite, wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
 	## zaps it every zap_every seconds until banished. zap_range is from the fire's
 	## centre, kept under Char's shortest reach so he can always hit it.
@@ -1121,6 +1128,11 @@ const SWAMP_ESSENCE := 2
 const CHAPEL_BELL_CHANCE := 0.15   ## share of plain Wisps that come as Bellringers
 const CHAPEL_BELL_MAX := 2          ## at most this many in one wave
 const SWAMP_MUD_CHANCE := 0.35   ## share of plain Wisps that come as Mud Wisps
+const GNAW_CHANCE := 0.12        ## share of plain Wisps that come as Gnawing Wisps (night 2 on)
+const GNAW_MAX := 2              ## at most this many in one wave
+const GNAW_FROM_NIGHT := 1       ## first night (0-based) they can come
+const GNAW_SHOO_COST := 3.0      ## flame to Shoo a Gnawing Wisp off a defense
+const GNAW_KNOCK := 40.0         ## how far a Shoo knocks it back down the trail
 const MUD_ESSENCE := 1           ## Essence for each Mud Wisp banished
 const SWAMP_POOLS_MIN := 1
 const SWAMP_POOLS_MAX := 3
@@ -1321,6 +1333,13 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 			if bells < CHAPEL_BELL_MAX and out[i] == "wisp" and rng.randf() < CHAPEL_BELL_CHANCE:
 				out[i] = "bellringer"
 				bells += 1
+	if night >= GNAW_FROM_NIGHT and not (boss and boss_id == "dark_wisp"):
+		# Gnawing Wisps take a plain Wisp's place now and then (never in Carl's wave).
+		var gnaws := 0
+		for i in out.size():
+			if gnaws < GNAW_MAX and out[i] == "wisp" and rng.randf() < GNAW_CHANCE:
+				out[i] = "gnawing_wisp"
+				gnaws += 1
 	if boss:
 		out.insert(count / 3, boss_id)
 		return out

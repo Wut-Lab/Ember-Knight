@@ -18,6 +18,7 @@ var tile := -1
 var world := Vector2.ZERO
 var _dimmed := 0.0   ## 0..1, eased: how dimmed by a Dark Wisp this looks
 var _snuffed := 0.0  ## seconds left snuffed out by the Lantern Thief (can't fire)
+var gnawer = null    ## the Gnawing Wisp chewing on it (can't fire meanwhile)
 var battle            ## the Battle node (targets, projectiles, passives)
 var board
 
@@ -136,12 +137,22 @@ func _process(delta: float) -> void:
 	_snuffed = maxf(0.0, _snuffed - delta)
 	if was > 0.0 and _snuffed == 0.0:
 		_pop = 0.6   # relit
-	var dimmed: float = 1.0 if _snuffed > 0.0 or kind in Defs.LIGHT_DEFENSES and battle.dim_at(world) > 0.0 else 0.0
+	var chewed := gnawed()
+	if not chewed:
+		gnawer = null
+	# Being chewed: a nervous shake.
+	position = board.proj(world) + (Vector2(sin(_t * 47.0), cos(_t * 39.0)) * 1.6 * board.view_scale if chewed else Vector2.ZERO)
+	var dimmed: float = 1.0 if chewed or _snuffed > 0.0 or kind in Defs.LIGHT_DEFENSES and battle.dim_at(world) > 0.0 else 0.0
 	_dimmed = move_toward(_dimmed, dimmed, delta * 3.0)
 	modulate = Color.WHITE.lerp(Color(0.42, 0.38, 0.58), _dimmed)
 	queue_redraw()
-	if battle.fighting and _snuffed <= 0.0:
+	if battle.fighting and _snuffed <= 0.0 and not chewed:
 		_act(delta, stats())
+
+
+## A Gnawing Wisp is chewing it right now (it can't fire).
+func gnawed() -> bool:
+	return gnawer != null and is_instance_valid(gnawer) and not gnawer.dead and gnawer.gnaw_t > 0.0
 
 
 ## The Lantern Thief dashes past: no firing for t seconds.
@@ -196,6 +207,12 @@ func _draw() -> void:
 	for i in level:
 		var x: float = (i - (level - 1) / 2.0) * 10.0 * board.view_scale
 		draw_circle(Vector2(x, 12.0 * board.view_scale), 3.2 * board.view_scale, Color("#ffb238"))
+	if gnawed():   # chew bar: how long until it's free (tap to Shoo)
+		var w := 34.0 * board.view_scale
+		var y := 20.0 * board.view_scale
+		var k: float = clampf(gnawer.gnaw_t / gnawer.gnaw_time, 0.0, 1.0)
+		draw_rect(Rect2(-w / 2, y, w, 5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(-w / 2, y, w * k, 5), Color("#ff7a2a"))
 
 
 ## Per-kind look. Until a kind has art, it shows as a plain marker post.
