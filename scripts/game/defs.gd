@@ -817,6 +817,11 @@ const SPIRITS := {
 	## Wisp is knocked GNAW_KNOCK back down the trail.
 	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#7a6880"),
 		"glow": Color("#ff7a2a"), "gnaw_reach": 100.0, "gnaw_time": 3.0},
+	## From leg 2 on, anywhere with a gate: a pink Wisp in a jester's hat. It only
+	## walks lanes that have a gate; at each gate it reaches it stops for
+	## trick_pause and flips the gate, then goes the new way. Tap the gate to flip it back.
+	"trickster_wisp": {"hp": 12.0, "speed": 50.0, "damage": 6.0, "size": 0.9, "color": Color("#ff6fbf"),
+		"glow": Color("#4fe3d2"), "trick_pause": 0.4},
 	## Elite, wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
 	## zaps it every zap_every seconds until banished. zap_range is from the fire's
 	## centre, kept under Char's shortest reach so he can always hit it.
@@ -1133,6 +1138,9 @@ const GNAW_MAX := 2              ## at most this many in one wave
 const GNAW_FROM_NIGHT := 1       ## first night (0-based) they can come
 const GNAW_SHOO_COST := 3.0      ## flame to Shoo a Gnawing Wisp off a defense
 const GNAW_KNOCK := 40.0         ## how far a Shoo knocks it back down the trail
+const TRICK_CHANCE := 0.10       ## share of plain Wisps that come as Trickster Wisps (leg 2 on)
+const TRICK_MAX := 2             ## at most this many in one wave
+const TRICK_FROM_NIGHT := 4      ## first night (0-based): leg 2
 const MUD_ESSENCE := 1           ## Essence for each Mud Wisp banished
 const SWAMP_POOLS_MIN := 1
 const SWAMP_POOLS_MAX := 3
@@ -1340,6 +1348,13 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 			if gnaws < GNAW_MAX and out[i] == "wisp" and rng.randf() < GNAW_CHANCE:
 				out[i] = "gnawing_wisp"
 				gnaws += 1
+	if night >= TRICK_FROM_NIGHT and has_forks(stop):
+		# Trickster Wisps: only where there are forks to gate (no gate built: they come as Wisps).
+		var tricks := 0
+		for i in out.size():
+			if tricks < TRICK_MAX and out[i] == "wisp" and rng.randf() < TRICK_CHANCE:
+				out[i] = "trickster_wisp"
+				tricks += 1
 	if boss:
 		out.insert(count / 3, boss_id)
 		return out

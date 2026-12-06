@@ -136,6 +136,7 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _trick_told := false   # the Trickster hint shown this battle
 var _gnaw_told := false   # the Shoo hint shown this battle
 var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
 var _brief_dim: ColorRect
@@ -1236,6 +1237,15 @@ func _draw_carl(ci: CanvasItem) -> void:
 
 
 func _spawn(kind: String, lane := -1, hearty := false):
+	if kind == "trickster_wisp":   # only lanes with a gate; none built, it comes as a plain Wisp
+		var gated := []
+		for L in board.links:
+			if L["gate"] and L["from"] < board.lane_count and not gated.has(L["from"]):
+				gated.append(L["from"])
+		if gated.is_empty():
+			kind = "wisp"
+		elif not gated.has(lane):
+			lane = gated[Run.rng.randi() % gated.size()]
 	var sp := Spirit.new()
 	_entities.add_child(sp)
 	if lane < 0:
@@ -1268,6 +1278,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	sp.reached_fire.connect(_on_reached_fire)
 	sp.scare_fn = _hella_scare
 	sp.zapped.connect(_on_zapped)
+	sp.tricked.connect(_on_tricked)
 	sp.summoned.connect(_on_summoned)
 	if sp.zap_range > 0.0:
 		AudioDirector.play_sfx("charge_hum", -5.0)
@@ -2087,6 +2098,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _shift_ready and phase == Phase.PREP:
 			if _try_shift(board.tile_at(local)):
 				get_viewport().set_input_as_handled()
+
+
+## A Trickster Wisp flipped a gate: a flash at the fork (and a hint the first time).
+func _on_tricked(_sp, L: Dictionary) -> void:
+	_add_fx("ring", L["pts"][0], Color("#ff6fbf"), 60.0)
+	_add_fx("text", L["pts"][0], Color("#ffb3e0"), 100.0, "Flipped!")
+	if not _trick_told:
+		_trick_told = true
+		_hint.text = "A Trickster Wisp flipped your gate!  Tap the gate to flip it back."
 
 
 ## In a wave: tap a defense a Gnawing Wisp is chewing to Shoo it off (costs flame).

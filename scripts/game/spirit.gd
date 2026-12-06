@@ -8,6 +8,7 @@ signal banished(spirit)
 signal downed(sp)   ## Mud Wisp went down and will get back up
 signal reached_fire(spirit)
 signal zapped(spirit)
+signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -46,6 +47,10 @@ var gnaw_time := 0.0
 var gnaw_t := 0.0          ## time left chewing (set by the battle)
 var gnawed := false        ## has had its chew
 var gnaw_def = null        ## the defense it's chewing
+var trick_pause := 0.0     ## >0 (Trickster Wisp): stops this long at each gate, then flips it
+var _trick_t := 0.0        ## time left fiddling with the gate
+var _trick_link = null     ## the gate it's at
+var _tricked: Array = []   ## gates it has flipped
 var zap_range := 0.0       ## >0: stops this close to the fire and zaps it
 var zap_every := 2.0
 var _zap_t := 0.0
@@ -162,6 +167,7 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	base_color = d["color"]
 	zap_range = d.get("zap_range", 0.0)
 	gnaw_reach = d.get("gnaw_reach", 0.0)
+	trick_pause = d.get("trick_pause", 0.0)
 	gnaw_time = d.get("gnaw_time", 0.0)
 	zap_every = d.get("zap_every", 2.0)
 	boss = d.get("boss", false)
@@ -404,6 +410,15 @@ func _process(delta: float) -> void:
 		if burning() or _pause_t > 0.0:
 			queue_redraw()
 			return
+	if _trick_t > 0.0:   # at a gate, flipping it
+		_trick_t -= delta
+		if _trick_t <= 0.0:
+			_trick_link["cross"] = not _trick_link["cross"]
+			AudioDirector.play_sfx("gate_creak", -4.0)
+			tricked.emit(self, _trick_link)
+			_trick_link = null
+		queue_redraw()
+		return
 	if gnaw_t > 0.0:   # chewing a defense: stays put
 		gnaw_t -= delta
 		if gnaw_t <= 0.0 or not is_instance_valid(gnaw_def):
@@ -446,6 +461,17 @@ func _process(delta: float) -> void:
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
+	if trick_pause > 0.0 and path_idx < board.lane_count:   # a gate ahead: stop and flip it
+		for L in board.links:
+			if L["gate"] and L["from"] == path_idx and d0 < L["at"] and dist >= L["at"] and not _tricked.has(L):
+				_tricked.append(L)
+				_trick_link = L
+				_trick_t = trick_pause
+				dist = L["at"] - 0.1
+				world = board.path_point(path_idx, dist)
+				position = board.proj(world)
+				queue_redraw()
+				return
 	if dais_at <= 0.0 and studied <= 0.0:   # the Ember King and Horace keep to their own roads
 		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
 	if dist >= board.path_lengths[path_idx]:
@@ -700,8 +726,9 @@ func _draw() -> void:
 	var mist := kind == "mist_wisp"
 	var charged := kind == "charged_wisp"
 	var gnaw := gnaw_reach > 0.0
-	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell or gnaw else 2.8) * pulse
-	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell or gnaw else col)
+	var trick := trick_pause > 0.0
+	var gr: float = s * (3.4 if mist else 3.3 if mud else 3.0 if bell or gnaw or trick else 2.8) * pulse
+	var glow_col: Color = Color("#ff9a3c") if charged else (Defs.SPIRITS[kind]["glow"] if mud or bell or gnaw or trick else col)
 	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(glow_col, (0.4 if mist else 0.95 if mud else 0.8 if bell else 0.7 if charged else 0.55) * alpha))
 	if mist:
 		# Haze: soft puffs drifting slowly around the ball.
@@ -735,6 +762,8 @@ func _draw() -> void:
 		draw_colored_polygon(pts, ink)
 	if gnaw:
 		_draw_teeth(s, look, alpha)
+	if trick_pause > 0.0:
+		_draw_jester_hat(s, alpha)
 	if kind == "sun_ray":   # furious brows
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * s * 0.62, -s * 0.36) + look, Vector2(side * s * 0.08, -s * 0.08) + look, ink, maxf(2.0, s * 0.16))
@@ -747,6 +776,40 @@ func _draw() -> void:
 		var y: float = -s * 3.4 + bob
 		draw_rect(Rect2(-w / 2, y, w, 4), Color(0, 0, 0, 0.6 * alpha))
 		draw_rect(Rect2(-w / 2, y, w * clampf(hp / max_hp, 0, 1), 4), Color(1.0, 0.7, 0.3, alpha))
+
+
+## Trickster Wisp: a floppy three-pointed jester's hat (purple, lime, gold
+## prongs over a striped band) with a little bell on each tip. The prongs bob;
+## they jingle hard while it's flipping a gate.
+func _draw_jester_hat(s: float, alpha: float) -> void:
+	var jig := 3.0 if _trick_t > 0.0 else 1.0
+	var cols := [Color("#8b4dff"), Color("#7be04a"), Color("#ffc93a")]
+	var y0 := -s * 0.72
+	# Prongs: left, middle, right. Each is a curved fat triangle ending in a bell.
+	var specs := [[-0.78, -0.12, Vector2(-1.45, -1.55)], [-0.32, 0.32, Vector2(0.0, -2.05)], [0.12, 0.78, Vector2(1.45, -1.55)]]
+	for i in 3:
+		var sp: Array = specs[i]
+		var sway := sin(_t * 3.2 * jig + i * 1.9) * 0.12 * jig
+		var tip: Vector2 = (sp[2] + Vector2(sway, absf(sway) * 0.5)) * s
+		var a := Vector2(sp[0] * s, y0)
+		var b := Vector2(sp[1] * s, y0)
+		var mid := (a + b) * 0.5
+		var pts := PackedVector2Array()
+		for k in 9:   # left edge up to the tip, bowed outward
+			var f := k / 8.0
+			pts.append(a.lerp(tip, f) + (a - mid).normalized() * sin(f * PI) * s * 0.12)
+		for k in range(7, -1, -1):
+			var f := k / 8.0
+			pts.append(b.lerp(tip, f) + (b - mid).normalized() * sin(f * PI) * s * 0.12)
+		draw_colored_polygon(pts, Color(cols[i], alpha))
+		draw_circle(tip, s * 0.17, Color(1.0, 0.86, 0.3, alpha))
+		draw_circle(tip + Vector2(-s * 0.05, -s * 0.05), s * 0.06, Color(1, 1, 1, 0.8 * alpha))
+	# Striped band across the brow.
+	var band := PackedVector2Array([Vector2(-0.86 * s, y0 - s * 0.04), Vector2(0.86 * s, y0 - s * 0.04), Vector2(0.8 * s, y0 + s * 0.2), Vector2(-0.8 * s, y0 + s * 0.2)])
+	draw_colored_polygon(band, Color("#2b1d4a", alpha))
+	for k in 6:
+		var x := lerpf(-0.74, 0.74, k / 5.0) * s
+		draw_circle(Vector2(x, y0 + s * 0.08), s * 0.07, Color(cols[k % 3], alpha))
 
 
 ## Gnawing Wisp: a jagged mouth of ember-orange teeth under its eyes. It
