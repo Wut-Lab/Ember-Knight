@@ -90,6 +90,8 @@ func stats() -> Dictionary:
 			if is_instance_valid(d) and d.kind == "bellows":
 				n += 1
 		s["rate"] *= 1.0 + Defs.FORGE_CHAR_RATE * mini(n, Defs.FORGE_MAX_BELLOWS)
+	if Run.has_oath("masterwork") and kindle >= 3:
+		s["damage"] *= 1.0 + Defs.MASTERWORK
 	if Run.has_oath("urgency"):
 		s["rate"] *= Defs.URGENCY_RATE
 		s["damage"] *= Defs.URGENCY_DAMAGE

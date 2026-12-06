@@ -70,7 +70,7 @@ func stats() -> Dictionary:
 			if is_instance_valid(o) and o.kind == "vent":
 				vents += o.level
 		st["min"] *= 1.0 - minf(Defs.DECIMATION_CAP, Defs.DECIMATION_PER_VENT * vents)
-	var ded := Run.dedication(kind)   # Oath of Dedication
+	var ded := Run.dedication(kind) + mw(level)   # Oath of Dedication, Masterwork
 	if ded > 0.0:
 		if st.has("damage") and kind != "vent":
 			st["damage"] *= 1.0 + ded
@@ -90,10 +90,10 @@ func stats() -> Dictionary:
 		st["rate"] *= Defs.STOKE_RATE
 	var bw := group_best("bellows", "haste")
 	if not bw.is_empty() and st.has("rate"):
-		st["rate"] *= 1.0 + (bw["haste"] - 1.0) * (1.0 + Run.dedication("bellows"))   # Dedication: more haste
+		st["rate"] *= 1.0 + (bw["haste"] - 1.0) * (1.0 + Run.dedication("bellows") + mw(bw["_lv"]))   # Dedication: more haste
 	var br := group_best("brazier", "burn_dps")
 	if not br.is_empty():
-		st["burn"] = Vector2(br["burn_dps"] * (1.0 + Run.dedication("brazier")), br["burn_t"])   # Dedication: hotter burn
+		st["burn"] = Vector2(br["burn_dps"] * (1.0 + Run.dedication("brazier") + mw(br["_lv"])), br["burn_t"])   # Dedication: hotter burn
 	var g := guide_bonus()
 	if not g.is_empty():
 		st["range"] *= g["boost"]
@@ -108,7 +108,7 @@ func stats() -> Dictionary:
 ## boost each other.
 func guide_bonus() -> Dictionary:
 	var g := group_best("guide", "boost")
-	var ded := Run.dedication("guide")   # Oath of Dedication: more reach
+	var ded := Run.dedication("guide") + (mw(g["_lv"]) if not g.is_empty() else 0.0)   # Dedication, Masterwork: more reach
 	if not g.is_empty() and ded > 0.0:
 		g = g.duplicate()
 		g["boost"] = 1.0 + (g["boost"] - 1.0) * (1.0 + ded)
@@ -126,8 +126,14 @@ func group_best(src: String, key: String) -> Dictionary:
 			continue
 		var g: Dictionary = Defs.DEFENSES[src][o.level - 1]
 		if best.is_empty() or g[key] > best[key]:
-			best = g
+			best = g.duplicate()
+			best["_lv"] = o.level
 	return best
+
+
+## Oath of Masterwork: +15% to a level-3 defense's main stat.
+static func mw(lv: int) -> float:
+	return Defs.MASTERWORK if lv >= 3 and Run.has_oath("masterwork") else 0.0
 
 
 func _process(delta: float) -> void:

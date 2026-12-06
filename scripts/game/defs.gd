@@ -353,6 +353,20 @@ const OATHS := {
 		"short": "Bellows and Guide Lights puff a ring of smoke every 3s: small damage and a mild slow.",
 		"desc": "The supports send up smoke.\n\nEvery 3s, each Bellows and Guide Light puffs a ring of smoke: 2 / 3 / 4 damage (by level) to spirits close by, and 20% slower for 1.5s.",
 	},
+	"first_light": {
+		"name": "Oath of First Light",
+		"rarity": "common",
+		"icon": "kindle",
+		"short": "In wave 1 of each night, Char and every defense deal +15% damage.",
+		"desc": "Char meets the dark at full strength.\n\nIn wave 1 of each night, Char and every defense deal +15% damage. Stacks with the Night Watch and the Banked Fire.",
+	},
+	"masterwork": {
+		"name": "Oath of Masterwork",
+		"rarity": "rare",
+		"icon": "giant_slayer",
+		"short": "Anything at level 3 is 15% stronger: defenses, Char, and the fire's heals.",
+		"desc": "Char takes pride in finished work.\n\nEvery level-3 defense gets +15% to its main stat (damage, slow, reach, haste, burn or Wall HP). While Char is at Kindle level 3, he deals +15% damage and every heal on the fire is 15% bigger.",
+	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
@@ -561,6 +575,8 @@ const ASH_BUCKET_HEAL := 1.0     ## Oath of Ash Buckets: flame per unused Ashes
 const BANKED_PER_ASH := 0.06     ## Oath of the Banked Fire: + damage per unused Ashes
 const BANKED_CAP := 0.30
 const NIGHT_WATCH := 0.15   ## Oath of the Night Watch: + damage in wave 3
+const FIRST_LIGHT := 0.15   ## Oath of First Light: + damage in wave 1
+const MASTERWORK := 0.15    ## Oath of Masterwork: level-3 defenses, Char at Kindle 3, and fire heals then
 const SIMPLICITY_DAWN := 3.0     ## Oath of Simplicity: + dawn heal per leg number
 const SIMPLICITY_RATE := 1.05    ## ... and Char's fire rate
 ## Ember Wall, levels 1..3: hp, and burn damage per second to spirits held at it.

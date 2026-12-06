@@ -465,6 +465,9 @@ func begin_wave() -> void:
 			if not d.placed and d.face == "ashes":
 				_ash_clouds += 1
 	_warm_ashes()
+	if Run.has_oath("first_light") and not ambush and wave == 0:
+		banked += Defs.FIRST_LIGHT
+		_add_fx("text", Vector2(0, -155), Color("#ffe9a8"), 100.0, "First Light +%d%%" % roundi(Defs.FIRST_LIGHT * 100.0))
 	if Run.has_oath("night_watch") and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
 		banked += Defs.NIGHT_WATCH
 		_add_fx("text", Vector2(0, -155), Color("#c9d4ff"), 100.0, "Night Watch +%d%%" % roundi(Defs.NIGHT_WATCH * 100.0))
@@ -1804,6 +1807,8 @@ func _target_at(local: Vector2, face: String) -> int:
 ## Heals from dice on the fire fall off within a wave, so stacking healers
 ## can't outpace a whole wave of damage.
 func _fire_heal(amount: float) -> void:
+	if Run.has_oath("masterwork") and char_unit and char_unit.kindle >= 3:
+		amount *= 1.0 + Defs.MASTERWORK
 	Run.heal(amount * maxf(Defs.FIRE_HEAL_FLOOR, 1.0 - Defs.FIRE_HEAL_FALLOFF * _fire_heals))
 	_fire_heals += 1
 
