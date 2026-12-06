@@ -138,6 +138,7 @@ const OATHS := {
 		"desc": "Char is bound to the campfire.\n\nEach Kindle die put on the fire heals 4 more flame (12 instead of 8), but dawn heals 10 less (10 instead of 20).\n\nPays off when you put plenty of Kindle dice on the fire.",
 	},
 	"bright_beacon": {
+		"needs": ["guide"],
 		"rarity": "common",
 		"name": "Oath of the Bright Beacon",
 		"icon": "beacon",
@@ -146,6 +147,7 @@ const OATHS := {
 		"face_mods": {"guide": {"group_damage": 1.0}},
 	},
 	"roaring_forge": {
+		"needs": ["bellows"],
 		"rarity": "common",
 		"name": "Oath of the Roaring Forge",
 		"icon": "forge",
@@ -153,6 +155,7 @@ const OATHS := {
 		"desc": "The bellows fan the campfire too.\n\nFor each Bellows on the board, Char attacks 6% faster (up to 4 Bellows, +24%), on top of the faster attacks on its patch.",
 	},
 	"smouldering_wake": {
+		"needs": ["brazier"],
 		"rarity": "uncommon",
 		"name": "Oath of the Ember Wake",
 		"icon": "wake",
@@ -160,6 +163,7 @@ const OATHS := {
 		"desc": "Embers find new fuel.\n\nWhen a smouldering spirit is banished, its burn jumps to the nearest spirit close by, fresh and at full strength. A burn jumps at most 3 times.",
 	},
 	"healing_ash": {
+		"needs": ["ashes"],
 		"rarity": "common",
 		"name": "Oath of the Healing Ash",
 		"icon": "ash_heal",
@@ -175,6 +179,7 @@ const OATHS := {
 		"desc": "The fire grows stronger the longer it burns.\n\nKindle and Pine Logs put on the fire heal +1 flame for every two nights passed (at least +1, at most +4).",
 	},
 	"ash_buckets": {
+		"needs": ["ashes"],
 		"rarity": "common",
 		"name": "Oath of Ash Buckets",
 		"icon": "ash_heal",
@@ -182,6 +187,7 @@ const OATHS := {
 		"desc": "Sweep the ashes back into the fire.\n\nWhen a wave starts, each Ashes die still showing heals 1 flame.",
 	},
 	"banked_fire": {
+		"needs": ["ashes"],
 		"rarity": "rare",
 		"name": "Oath of the Banked Fire",
 		"icon": "hearth",
@@ -203,6 +209,7 @@ const OATHS := {
 		"desc": "The coals the spirits leave burn warmer.\n\nEach Ember Drop you tap heals 7 flame instead of 5.",
 	},
 	"sturdy_stones": {
+		"needs": ["wall"],
 		"rarity": "common",
 		"name": "Oath of Sturdy Stones",
 		"icon": "wall",
@@ -255,6 +262,7 @@ const OATHS := {
 		"desc": "What Char burns away feeds his flame.\n\nEach spirit Char banishes himself has a 33% chance to heal 5 flame.",
 	},
 	"crossfire": {
+		"needs": ["mortar"],
 		"rarity": "uncommon",
 		"name": "Oath of Crossfire",
 		"icon": "mortar",
@@ -262,6 +270,7 @@ const OATHS := {
 		"desc": "Lob them in, then pick them off.\n\nCinder Mortars deal +1 damage. Spirits hit by a Mortar are scorched for 2s, and Torches deal 30% more damage to scorched spirits.",
 	},
 	"gathered_flame": {
+		"needs": ["torchbearer"],
 		"rarity": "rare",
 		"name": "Oath of the Gathered Flame",
 		"icon": "flare",
@@ -269,6 +278,7 @@ const OATHS := {
 		"desc": "Every flame you carry feeds the others.\n\nEach Torch deals +1 damage for every Torchbearer Die in your bag (up to +3 with 3 copies).",
 	},
 	"decimation": {
+		"needs": ["mortar"],
 		"name": "Oath of Decimation",
 		"rarity": "uncommon",
 		"icon": "mortar",
@@ -304,6 +314,7 @@ const OATHS := {
 		"desc": "Char keeps the last watch of the night, when the dark presses closest.\n\nIn wave 3 of each night, Char and every defense deal +15% damage. Stacks with the Banked Fire.",
 	},
 	"dry_kindling": {
+		"needs": ["spark"],
 		"name": "Oath of Dry Kindling",
 		"rarity": "uncommon",
 		"icon": "dry_kindling",
@@ -311,6 +322,7 @@ const OATHS := {
 		"desc": "Sparks catch on the logs.\n\nEach Pine Log put on Char this wave raises every Spark's cap by 3%, up to +9% (three logs), so a Spark can reach +24%.",
 	},
 	"warmth": {
+		"needs": ["mend"],
 		"name": "Oath of Warmth",
 		"rarity": "common",
 		"icon": "mend",
@@ -319,6 +331,7 @@ const OATHS := {
 		"desc": "The mended fire keeps a little warmth through the day.\n\nAt the start of each night, the fire heals 3 for each die you own with an Ember Mend face. Unlocked with the Mender's Die.",
 	},
 	"ashen_rampart": {
+		"needs": ["ward"],
 		"name": "Oath of the Ashen Rampart",
 		"rarity": "rare",
 		"icon": "wall",
@@ -326,6 +339,7 @@ const OATHS := {
 		"desc": "When the fire falters, the walls rise.\n\nWhen an Ash Ward pulses, every Ember Wall is mended to full, and a level-1 Ember Wall rises across each trail that has none, about 200 from the fire. Unlocked by buying the Watchman's Die.",
 	},
 	"ash_clouds": {
+		"needs": ["ashes"],
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
 		"icon": "ash_cloud",
@@ -333,6 +347,7 @@ const OATHS := {
 		"desc": "Char scatters the dead ash into a choking cloud.\n\nFor each Ashes face left unused on your dice when a wave begins, one of the first spirits to enter moves 50% slower for the rest of the wave. Bosses are unaffected.",
 	},
 	"scalding_steam": {
+		"needs": ["vent"],
 		"name": "Oath of Scalding Steam",
 		"rarity": "common",
 		"icon": "vent",
@@ -347,6 +362,7 @@ const OATHS := {
 		"desc": "The bigger they are, the harder Char swings.\n\nChar and every defense deal +20% damage to elite spirits, like the Charged Wisp.",
 	},
 	"smoke_signals": {
+		"needs": ["bellows", "guide"],
 		"name": "Oath of Smoke Signals",
 		"rarity": "common",
 		"icon": "bellows",
@@ -368,6 +384,7 @@ const OATHS := {
 		"desc": "Char takes pride in finished work.\n\nEvery level-3 defense gets +15% to its main stat (damage, slow, reach, haste, burn or Wall HP). While Char is at Kindle level 3, he deals +15% damage and every heal on the fire is 15% bigger.",
 	},
 	"deep_burns": {
+		"needs": ["brazier"],
 		"name": "Oath of Deep Burns",
 		"rarity": "common",
 		"icon": "brazier",
@@ -582,6 +599,7 @@ const ASH_BUCKET_HEAL := 1.0     ## Oath of Ash Buckets: flame per unused Ashes
 const BANKED_PER_ASH := 0.06     ## Oath of the Banked Fire: + damage per unused Ashes
 const BANKED_CAP := 0.30
 const NIGHT_WATCH := 0.15   ## Oath of the Night Watch: + damage in wave 3
+const OATH_UNFIT_WEIGHT := 0.5   ## offer weight of an Oath whose faces you don't own
 const DEEP_BURN := 1.5     ## Oath of Deep Burns: Brazier burn duration ×
 const FIRST_LIGHT := 0.15   ## Oath of First Light: + damage in wave 1
 const MASTERWORK := 0.15    ## Oath of Masterwork: level-3 defenses, Char at Kindle 3, and fire heals then
@@ -776,6 +794,7 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 	for id in OATHS:
 		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
+	var have := owned_faces()
 	var out := []
 	while out.size() < DAWN_OATHS and not left.is_empty():
 		var tier := oath_rarity_roll(rng, night_idx)
@@ -783,13 +802,41 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 		for k in range(RARITY_ORDER.find(tier), -1, -1):
 			var of_tier := left.filter(func(id): return OATHS[id].get("rarity", "common") == RARITY_ORDER[k])
 			if not of_tier.is_empty():
-				pick = of_tier[rng.randi() % of_tier.size()]
+				pick = _weighted_oath(rng, of_tier, have)
 				break
 		if pick == "":
 			pick = left[rng.randi() % left.size()]
 		left.erase(pick)
 		out.append(pick)
 	return out
+
+## Faces (base kinds) and die kinds on the dice owned this run.
+static func owned_faces() -> Dictionary:
+	var have := {}
+	for k in Run.pool:
+		have[k] = true
+		for f in DICE[k]["faces"]:
+			have[base_face(f)] = true
+	return have
+
+## An Oath whose "needs" (faces or die kinds, any one will do) the player
+## doesn't own is OATH_UNFIT_WEIGHT as likely to be offered.
+static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Dictionary) -> String:
+	var ws := []
+	var tot := 0.0
+	for id in ids:
+		var w := 1.0
+		var needs: Array = OATHS[id].get("needs", [])
+		if not needs.is_empty() and not needs.any(func(n): return have.has(n)):
+			w = OATH_UNFIT_WEIGHT
+		ws.append(w)
+		tot += w
+	var r := rng.randf() * tot
+	for i in ids.size():
+		r -= ws[i]
+		if r <= 0.0:
+			return ids[i]
+	return ids[-1]
 
 ## Up to `count` unsworn Oaths of Uncommon rarity or better, weighted by rarity
 ## (Lights in the Trees' cache).
