@@ -8,6 +8,11 @@ extends RefCounted
 const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes"]
 ## Fire faces go on the fire instead of a tile.
 const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
+const SMOKE_EVERY := 3.0    ## Oath of Smoke Signals: Bellows/Guide Light pulse interval (s)
+const SMOKE_R := 60.0        ## ...pulse radius
+const SMOKE_DMG := [2.0, 3.0, 4.0]   ## ...damage by level
+const SMOKE_SLOW := 0.2      ## ...slow (doesn't stack: strongest slow wins)
+const SMOKE_SLOW_TIME := 1.5
 const SCALD_MULT := 1.25   ## Oath of Scalding Steam: damage taken inside a Steam Vent
 const SLAYER_MULT := 1.2   ## Oath of the Giant-Slayer: damage to elites
 const SPARK_PER_KILL := 0.01   ## Spark: Char and firing defenses +1% attack speed per spirit banished this wave...
@@ -340,6 +345,13 @@ const OATHS := {
 		"icon": "giant_slayer",
 		"short": "Char and defenses deal +20% damage to elites.",
 		"desc": "The bigger they are, the harder Char swings.\n\nChar and every defense deal +20% damage to elite spirits, like the Charged Wisp.",
+	},
+	"smoke_signals": {
+		"name": "Oath of Smoke Signals",
+		"rarity": "common",
+		"icon": "bellows",
+		"short": "Bellows and Guide Lights puff a ring of smoke every 3s: small damage and a mild slow.",
+		"desc": "The supports send up smoke.\n\nEvery 3s, each Bellows and Guide Light puffs a ring of smoke: 2 / 3 / 4 damage (by level) to spirits close by, and 20% slower for 1.5s.",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).

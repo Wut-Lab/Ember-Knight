@@ -14,6 +14,7 @@ const Defs := preload("res://scripts/game/defs.gd")
 
 var kind := ""
 var level := 1
+var smoke_cd := 0.0   ## Oath of Smoke Signals: time to the next puff
 var tile := -1
 var world := Vector2.ZERO
 var _dimmed := 0.0   ## 0..1, eased: how dimmed by a Dark Wisp this looks

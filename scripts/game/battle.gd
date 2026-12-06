@@ -809,6 +809,20 @@ func _process(delta: float) -> void:
 				if o != b and not o.dead and not o.boss and o.world.distance_to(b.world) <= bd["ring_range"]:
 					o.haste = bd["haste"]
 					o.haste_t = bd["haste_time"]
+	# Oath of Smoke Signals: Bellows and Guide Lights puff a damaging, slowing ring.
+	if Run.has_oath("smoke_signals") and fighting:
+		for d in defenses:
+			if d.kind != "bellows" and d.kind != "guide" or d._snuffed > 0.0:
+				continue
+			d.smoke_cd -= delta
+			if d.smoke_cd > 0.0:
+				continue
+			d.smoke_cd = Defs.SMOKE_EVERY
+			ring_fx(d.world, Defs.SMOKE_R, Color(0.75, 0.75, 0.75, 0.35))
+			for sp in spirits:
+				if not sp.dead and d.world.distance_to(sp.world) <= Defs.SMOKE_R:
+					sp.hit(Defs.SMOKE_DMG[clampi(d.level, 1, 3) - 1], false, "smoke")
+					sp.smoke_t = Defs.SMOKE_SLOW_TIME
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
 	for sp in spirits:
 		var slow := 0.0
@@ -835,6 +849,9 @@ func _process(delta: float) -> void:
 						and d.world.distance_to(o.world) <= d.stats()["range"]:
 					slow = maxf(slow, d.stats()["lure"])
 					break
+		if sp.smoke_t > 0.0:   # Smoke Signals
+			sp.smoke_t -= delta
+			slow = maxf(slow, Defs.SMOKE_SLOW)
 		if sp.vine_t > 0.0:   # wrapped by the Forest Friend's dryad
 			sp.vine_t -= delta
 			slow = maxf(slow, Defs.DRYAD_SLOW)
