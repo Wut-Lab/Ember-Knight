@@ -810,14 +810,14 @@ const SPIRITS := {
 	## hastened by haste for haste_time. Banish it first.
 	"bellringer": {"hp": 28.0, "speed": 40.0, "damage": 8.0, "size": 1.05, "color": Color("#f0e2b6"),
 		"glow": Color("#c99a3a"), "ring_every": 3.5, "ring_range": 120.0, "haste": 0.35, "haste_time": 2.5},
-	## From night 2 on, anywhere: a charcoal Wisp with a mouth of ember-orange teeth.
+	## From leg 2 on, anywhere: a charcoal Wisp with a mouth of ember-orange teeth.
 	## The first time it passes a defense within gnaw_reach of the trail it stops and
 	## chews it for gnaw_time: the defense can't fire. Once per life. Tap the chewed
 	## defense to Shoo it (GNAW_SHOO_COST flame): the defense relights at once and the
 	## Wisp is knocked GNAW_KNOCK back down the trail.
 	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#7a6880"),
 		"glow": Color("#ff7a2a"), "gnaw_reach": 100.0, "gnaw_time": 3.0},
-	## From leg 2 on, anywhere with a gate: a pink Wisp in a jester's hat. It only
+	## From night 2 on, anywhere with a gate: a pink Wisp in a jester's hat. It only
 	## walks lanes that have a gate; at each gate it reaches it stops for
 	## trick_pause and flips the gate, then goes the new way. Tap the gate to flip it back.
 	"trickster_wisp": {"hp": 12.0, "speed": 50.0, "damage": 6.0, "size": 0.9, "color": Color("#ff6fbf"),
@@ -1133,14 +1133,14 @@ const SWAMP_ESSENCE := 2
 const CHAPEL_BELL_CHANCE := 0.15   ## share of plain Wisps that come as Bellringers
 const CHAPEL_BELL_MAX := 2          ## at most this many in one wave
 const SWAMP_MUD_CHANCE := 0.35   ## share of plain Wisps that come as Mud Wisps
-const GNAW_CHANCE := 0.12        ## share of plain Wisps that come as Gnawing Wisps (night 2 on)
+const GNAW_CHANCE := 0.12        ## share of plain Wisps that come as Gnawing Wisps (leg 2 on)
 const GNAW_MAX := 2              ## at most this many in one wave
-const GNAW_FROM_NIGHT := 1       ## first night (0-based) they can come
+const GNAW_FROM_NIGHT := 4       ## first night (0-based): leg 2
 const GNAW_SHOO_COST := 3.0      ## flame to Shoo a Gnawing Wisp off a defense
 const GNAW_KNOCK := 40.0         ## how far a Shoo knocks it back down the trail
-const TRICK_CHANCE := 0.10       ## share of plain Wisps that come as Trickster Wisps (leg 2 on)
+const TRICK_CHANCE := 0.10       ## share of plain Wisps that come as Trickster Wisps (night 2 on)
 const TRICK_MAX := 2             ## at most this many in one wave
-const TRICK_FROM_NIGHT := 4      ## first night (0-based): leg 2
+const TRICK_FROM_NIGHT := 1      ## first night (0-based): leg 1, night 2
 const MUD_ESSENCE := 1           ## Essence for each Mud Wisp banished
 const SWAMP_POOLS_MIN := 1
 const SWAMP_POOLS_MAX := 3
