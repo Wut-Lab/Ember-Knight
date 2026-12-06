@@ -727,6 +727,18 @@ const BESTIARY := {
 		"does": "Tolls every few seconds, hastening the spirits around it. Pays Essence.",
 		"lore": "Once it called the faithful to prayer. Now it calls the dark.",
 		"lore2": "Its bell has no clapper. Nobody knows what it strikes."},
+	"trickster_wisp": {"name": "Trickster Wisp", "where": "From night 2, on lanes with a gate",
+		"does": "Weak. Stops at each gate it reaches and flips it. Tap the gate to flip it back.",
+		"lore": "It laughs at locks, and louder at the people who build them.",
+		"lore2": "Carters swear the bells on its hat ring a beat before the latch lifts."},
+	"gnawing_wisp": {"name": "Gnawing Wisp", "where": "From leg 2",
+		"does": "Chews the first defense it passes close to; it can't fire meanwhile. Tap the defense to Shoo it (3 flame).",
+		"lore": "It can't reach the fire, so it eats what guards it.",
+		"lore2": "Smiths find its tooth marks in iron by morning, still warm."},
+	"glitchy_wisp": {"name": "Glitchy Wisp", "where": "Leg 3",
+		"does": "Slow, but hits the fire hard. Stops to shimmer twice. Tap it to send it one lane clockwise.",
+		"lore": "It flickers like something that was never meant to be here.",
+		"lore2": "Look too long and the night itself seems to skip a beat."},
 	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
 		"does": "Tough. Zaps the fire from range until it is banished.",
 		"lore": "It hums like a storm that hasn't decided where to land.",
@@ -1123,6 +1135,12 @@ const SPIRITS := {
 	## Wisp is knocked GNAW_KNOCK back down the trail.
 	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#7a6880"),
 		"glow": Color("#ff7a2a"), "gnaw_reach": 100.0, "gnaw_time": 3.0},
+	## Leg 3, maps with 2+ lanes, not boss waves: a neon yellow-green Wisp with a white
+	## heart, shedding square pixels in a faint pixel-grid aura. Slow, but hits the fire
+	## hard. It stops to shimmer (glitch) for shimmer_time at each share of its trail in
+	## shimmer_at. Tap it to hop it one lane clockwise (keeps its distance to the fire).
+	"glitchy_wisp": {"hp": 24.0, "speed": 32.0, "damage": 20.0, "size": 1.0, "color": Color("#d8ff3a"),
+		"glow": Color("#39ff8a"), "shimmer_at": [0.35, 0.65], "shimmer_time": 0.8},
 	## From night 2 on, anywhere with a gate: a pink Wisp in a jester's hat. It only
 	## walks lanes that have a gate; at each gate it reaches it stops for
 	## trick_pause and flips the gate, then goes the new way. Tap the gate to flip it back.
@@ -1447,6 +1465,11 @@ const GNAW_KNOCK := 40.0         ## how far a Shoo knocks it back down the trail
 const TRICK_CHANCE := 0.10       ## share of plain Wisps that come as Trickster Wisps (night 2 on)
 const TRICK_MAX := 2             ## at most this many in one wave
 const TRICK_FROM_NIGHT := 1      ## first night (0-based): leg 1, night 2
+const GLITCH_CHANCE := 0.08      ## share of plain Wisps that come as Glitchy Wisps (leg 3, not boss waves)
+const GLITCH_MAX := 1            ## at most this many in one wave
+const GLITCH_FROM_NIGHT := 8     ## first night (0-based): leg 3
+const GLITCH_TAP_CD := 1.0       ## seconds between lane hops (no double-tap skipping)
+const GLITCH_TAP_R := 42.0       ## tap radius around its body (screen units at view scale 1)
 const MUD_ESSENCE := 1           ## Essence for each Mud Wisp banished
 const SWAMP_POOLS_MIN := 1
 const SWAMP_POOLS_MAX := 3
@@ -1654,6 +1677,13 @@ static func wave_spirits(night: int, wave: int, stop: String, rng: RandomNumberG
 			if gnaws < GNAW_MAX and out[i] == "wisp" and rng.randf() < GNAW_CHANCE:
 				out[i] = "gnawing_wisp"
 				gnaws += 1
+	if night >= GLITCH_FROM_NIGHT and not boss:
+		# Glitchy Wisps (a one-lane map turns them back into Wisps when they spawn).
+		var glitches := 0
+		for i in out.size():
+			if glitches < GLITCH_MAX and out[i] == "wisp" and rng.randf() < GLITCH_CHANCE:
+				out[i] = "glitchy_wisp"
+				glitches += 1
 	if night >= TRICK_FROM_NIGHT and has_forks(stop):
 		# Trickster Wisps: only where there are forks to gate (no gate built: they come as Wisps).
 		var tricks := 0

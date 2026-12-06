@@ -139,6 +139,7 @@ var _roll_btn: Button
 var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
+var _glitch_told := false   # the Glitchy hint shown this battle
 var _trick_told := false   # the Trickster hint shown this battle
 var _gnaw_told := false   # the Shoo hint shown this battle
 var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
@@ -730,6 +731,7 @@ func _process(delta: float) -> void:
 	if Run.autoplay:
 		_autoplay_embers()
 		_autoplay_shoo()
+		_autoplay_hop()
 	board.glow_face = _drag_die.face if _drag_die else (_selected.face if _selected else "")
 	board.shift_glow = _shift_ready and _selected == null and _drag_die == null
 	if _ghost:
@@ -1277,6 +1279,8 @@ func _draw_carl(ci: CanvasItem) -> void:
 
 
 func _spawn(kind: String, lane := -1, hearty := false):
+	if kind == "glitchy_wisp" and board.lane_count < 2:   # nowhere to hop: a plain Wisp
+		kind = "wisp"
 	if kind == "trickster_wisp":   # only lanes with a gate; none built, it comes as a plain Wisp
 		var gated := []
 		for L in board.links:
@@ -2254,6 +2258,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		local = board.get_global_transform_with_canvas().affine_inverse() * event.position
 		if _try_pick_ember(local):   # embers first: they don't wait
 			get_viewport().set_input_as_handled()
+		elif _try_hop(local):
+			get_viewport().set_input_as_handled()
 		elif _try_shoo(board.tile_at(local)):
 			get_viewport().set_input_as_handled()
 		elif _selected and phase == Phase.PREP:
@@ -2264,6 +2270,63 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _shift_ready and phase == Phase.PREP:
 			if _try_shift(board.tile_at(local)):
 				get_viewport().set_input_as_handled()
+
+
+## In a wave: tap a Glitchy Wisp to hop it one lane clockwise.
+func _try_hop(local: Vector2) -> bool:
+	if phase != Phase.FIGHT:
+		return false
+	for sp in spirits:
+		if sp.shimmer_time > 0.0 and not sp.dead and sp.body_pos().distance_to(local) <= Defs.GLITCH_TAP_R * board.view_scale:
+			if sp.hop_cd <= 0.0:
+				_hop(sp)
+			return true
+	return false
+
+
+func _hop(sp) -> void:
+	var lane: int = sp.path_idx
+	if lane >= board.lane_count:   # on a fork's route: count from the lane it split off
+		for L in board.links:
+			if L["path"] == lane:
+				lane = L["from"]
+	var to := _clockwise_lane(lane)
+	_add_fx("ring", sp.world, Color("#39ff8a"), 40.0)
+	sp.hop_to(to)
+	_add_fx("ring", sp.world, Color("#f4ff3a"), 50.0)
+	if not _glitch_told:
+		_glitch_told = true
+		_hint.text = "Glitchy Wisps hit hard.  Tap one to send it to the next lane clockwise."
+
+
+## The next lane clockwise round the fire, by where each lane enters.
+func _clockwise_lane(lane: int) -> int:
+	var ang := func(i: int) -> float:
+		var p: Vector2 = board.path_point(i, 0.0)
+		return atan2(p.y, p.x)
+	var me: float = ang.call(lane)
+	var best := -1
+	var best_d := INF
+	for i in board.lane_count:
+		if i == lane:
+			continue
+		var d := fposmod(ang.call(i) - me, TAU)   # screen y points down: growing angle turns clockwise
+		if d < best_d:
+			best_d = d
+			best = i
+	return best if best >= 0 else lane
+
+
+## The bot hops each Glitchy Wisp toward its best-covered lane.
+func _autoplay_hop() -> void:
+	for sp in spirits:
+		if sp.shimmer_time > 0.0 and not sp.dead and sp.hop_cd <= 0.0 and sp.path_idx < board.lane_count:
+			var best: int = sp.path_idx
+			for i in board.lane_count:
+				if _fork_score(i) > _fork_score(best):
+					best = i
+			if best != sp.path_idx:
+				_hop(sp)
 
 
 ## A Trickster Wisp flipped a gate: a flash at the fork (and a hint the first time).

@@ -51,7 +51,7 @@ var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_next := 0
 
 const SFX_NAMES := ["dice_roll", "place", "bolt", "flare", "pop", "hurt", "tap", "chime", "wave", "button", "charge_hum", "zap",
-	"wind", "dark_arrive", "thief_arrive", "helio_arrive", "phantom_arrive", "phantom_bolt", "phantom_summon", "sierra_arrive", "sierra_hover", "sierra_dive", "boris_arrive", "shield_up", "clang", "dash", "snuff", "ember_pickup", "vine", "hound", "lamp", "bell_toll", "king_arrive", "coronation", "crown_break", "horace_arrive", "horace_leap", "final_heart", "final_roar", "robert_arrive", "altar_break", "gate_creak"]
+	"wind", "dark_arrive", "thief_arrive", "helio_arrive", "phantom_arrive", "phantom_bolt", "phantom_summon", "sierra_arrive", "sierra_hover", "sierra_dive", "boris_arrive", "shield_up", "clang", "dash", "snuff", "ember_pickup", "vine", "hound", "lamp", "bell_toll", "king_arrive", "coronation", "crown_break", "horace_arrive", "horace_leap", "final_heart", "final_roar", "robert_arrive", "altar_break", "gate_creak", "glitch"]
 const SFX_VOICES := 12
 
 
