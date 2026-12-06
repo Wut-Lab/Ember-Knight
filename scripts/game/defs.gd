@@ -815,8 +815,8 @@ const SPIRITS := {
 	## chews it for gnaw_time: the defense can't fire. Once per life. Tap the chewed
 	## defense to Shoo it (GNAW_SHOO_COST flame): the defense relights at once and the
 	## Wisp is knocked GNAW_KNOCK back down the trail.
-	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#4a3f4f"),
-		"glow": Color("#ff7a2a"), "gnaw_reach": 40.0, "gnaw_time": 3.0},
+	"gnawing_wisp": {"hp": 20.0, "speed": 44.0, "damage": 6.0, "size": 1.0, "color": Color("#7a6880"),
+		"glow": Color("#ff7a2a"), "gnaw_reach": 100.0, "gnaw_time": 3.0},
 	## Elite, wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
 	## zaps it every zap_every seconds until banished. zap_range is from the fire's
 	## centre, kept under Char's shortest reach so he can always hit it.

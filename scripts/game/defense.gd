@@ -208,8 +208,8 @@ func _draw() -> void:
 		var x: float = (i - (level - 1) / 2.0) * 10.0 * board.view_scale
 		draw_circle(Vector2(x, 12.0 * board.view_scale), 3.2 * board.view_scale, Color("#ffb238"))
 	if gnawed():   # chew bar: how long until it's free (tap to Shoo)
-		var w := 34.0 * board.view_scale
-		var y := 20.0 * board.view_scale
+		var w: float = 34.0 * board.view_scale
+		var y: float = 20.0 * board.view_scale
 		var k: float = clampf(gnawer.gnaw_t / gnawer.gnaw_time, 0.0, 1.0)
 		draw_rect(Rect2(-w / 2, y, w, 5), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-w / 2, y, w * k, 5), Color("#ff7a2a"))

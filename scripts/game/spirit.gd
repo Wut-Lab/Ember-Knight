@@ -679,6 +679,15 @@ func _draw() -> void:
 			var o := Vector2(-back.y, back.x).normalized() * s * (k - 1) * 0.5
 			var a0 := Vector2(0, -s * 1.9 + bob) + back * 1.1 + o
 			draw_line(a0, a0 + back * (0.8 + 0.3 * k), Color(1.0, 0.85, 0.45, 0.45 * minf(haste_t, 1.0) * alpha), 1.6 * board.view_scale, true)
+	if gnaw_t > 0.0 and is_instance_valid(gnaw_def):   # an ember tether to what it's chewing
+		var to: Vector2 = gnaw_def.position - position
+		var from := Vector2(0, -s * 1.9 + bob)
+		var n := 8
+		for i in n:
+			if i % 2 == 0:
+				var a := from.lerp(to, float(i) / n)
+				var b := from.lerp(to, float(i + 1) / n)
+				draw_line(a, b, Color(1.0, 0.48, 0.16, (0.55 + 0.35 * absf(sin(_t * 14.0))) * alpha), 3.0 * board.view_scale, true)
 	if bell:
 		_draw_bell(Vector2(0, -s * 1.9 + bob), s, alpha)
 	# On death the ball swells and fades out.
@@ -755,8 +764,8 @@ func _draw_teeth(s: float, look: Vector2, alpha: float) -> void:
 		for i in n:
 			var x0 := c.x - w / 2 + w * i / n
 			var x1 := x0 + w / n
-			var base := c.y + row * gap / 2
-			var tip := Vector2((x0 + x1) / 2, base - row * s * 0.17)
+			var base: float = c.y + row * gap / 2
+			var tip: Vector2 = Vector2((x0 + x1) / 2, base - row * s * 0.17)
 			draw_colored_polygon(PackedVector2Array([Vector2(x0, base), Vector2(x1, base), tip]), Color(1.0, 0.55, 0.2, alpha))
 
 
