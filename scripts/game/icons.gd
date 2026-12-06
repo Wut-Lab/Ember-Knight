@@ -37,6 +37,12 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_hourglass(ci, c, s, col)
 		"mend":
 			_mend(ci, c, s, col)
+		"spark":
+			_spark(ci, c, s, col)
+		"dry_kindling":
+			_dry_kindling(ci, c, s, col)
+		"giant_slayer":
+			_giant_slayer(ci, c, s, col)
 		"gambler":
 			_gambler(ci, c, s, col)
 		"night_watch":
@@ -472,6 +478,41 @@ static func _mend(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	var dark := col.darkened(0.55)
 	ci.draw_rect(Rect2(p - Vector2(w * 0.5, l), Vector2(w, l * 2.0)), dark)
 	ci.draw_rect(Rect2(p - Vector2(l, w * 0.5), Vector2(l * 2.0, w)), dark)
+
+
+## Oath of Dry Kindling: a log lying low with a spark crackling off it.
+static func _dry_kindling(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	var lc := c + Vector2(-s * 0.04, s * 0.2)
+	var dir := Vector2(1, 0).rotated(-0.25)
+	var n := dir.orthogonal() * s * 0.1
+	var a := lc - dir * s * 0.3
+	var b := lc + dir * s * 0.3
+	ci.draw_colored_polygon(PackedVector2Array([a + n, b + n, b - n, a - n]), col.darkened(0.25))
+	ci.draw_circle(b, s * 0.1, col)
+	ci.draw_circle(b, s * 0.05, col.darkened(0.45))
+	_spark(ci, c + Vector2(s * 0.12, -s * 0.18), s * 0.6, col)
+
+
+## Oath of the Giant-Slayer: a sword driven down through a crackling star.
+static func _giant_slayer(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	_spark(ci, c + Vector2(0, s * 0.12), s * 0.75, col.darkened(0.3))
+	var tip := c + Vector2(0, s * 0.42)
+	var guard := c + Vector2(0, -s * 0.12)
+	ci.draw_colored_polygon(PackedVector2Array([tip, guard + Vector2(s * 0.07, 0), guard + Vector2(-s * 0.07, 0)]), col.lightened(0.4))
+	ci.draw_line(guard + Vector2(-s * 0.2, 0), guard + Vector2(s * 0.2, 0), col, s * 0.07, true)
+	ci.draw_line(guard, guard + Vector2(0, -s * 0.22), col.darkened(0.2), s * 0.07, true)
+	ci.draw_circle(guard + Vector2(0, -s * 0.26), s * 0.05, col)
+
+
+## Spark face: a firecracker crackle, streaks bursting out of a hot core.
+static func _spark(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	for i in 10:
+		var dir := Vector2(0, -1).rotated(TAU * i / 10.0 + 0.2)
+		var r1 := s * (0.42 if i % 2 == 0 else 0.32)
+		ci.draw_line(c + dir * s * 0.14, c + dir * r1, col.darkened(0.2), s * 0.06)
+		ci.draw_circle(c + dir * (r1 + s * 0.06), s * 0.03, col)
+	ci.draw_circle(c, s * 0.15, col)
+	ci.draw_circle(c, s * 0.07, col.lightened(0.7))
 
 
 ## Oath of the Gambler: two tumbling dice.

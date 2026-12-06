@@ -108,6 +108,9 @@ var banked := 0.0          ## Oath of the Banked Fire: + damage this wave (read 
 var shield := 0.0          ## Reliquaries on the fire: damage left to soak up this wave
 var wards := 0             ## Ash Wards on the fire this wave, waiting to pulse
 var ward_t := 0.0          ## seconds left on the Ash Ward slow
+var _wave_banished := 0   ## spirits banished this wave (Tinderbox Die unlock)
+var sparks := 0            ## Spark levels on the fire this wave (read by Defense and Char)
+var spark_kills := 0       ## spirits banished this wave while a Spark burns
 var pine_logs := 0         ## Pine Logs on the fire this wave (Torches reach farther; read by Defense)
 var heavy := false         ## lull reward Heavy Support Fire: Char lobs mortar shots (read by CharUnit)
 var stoked := false        ## lull reward Stoke: defenses fire faster (read by Defense)
@@ -155,6 +158,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Style.make_theme()
 
+	if not ambush:
+		_warmth.call_deferred()
 	if not ambush:   # tonight's numbers for the dawn recap
 		Run.recap = {"flame": Run.flame, "banished": Run.spirits_banished,
 			"essence": Profile.essence, "hits": 0, "low": Run.flame}
@@ -449,6 +454,7 @@ func begin_wave() -> void:
 		return
 	phase = Phase.FIGHT
 	_embers_this_wave = 0
+	_wave_banished = 0
 	fighting = true
 	_auto_begin = -1.0
 	_select(null)
@@ -461,6 +467,9 @@ func begin_wave() -> void:
 			if not d.placed and d.face == "ashes":
 				_ash_clouds += 1
 	_warm_ashes()
+	if Run.has_oath("first_light") and not ambush and wave == 0:
+		banked += Defs.FIRST_LIGHT
+		_add_fx("text", Vector2(0, -155), Color("#ffe9a8"), 100.0, "First Light +%d%%" % roundi(Defs.FIRST_LIGHT * 100.0))
 	if Run.has_oath("night_watch") and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
 		banked += Defs.NIGHT_WATCH
 		_add_fx("text", Vector2(0, -155), Color("#c9d4ff"), 100.0, "Night Watch +%d%%" % roundi(Defs.NIGHT_WATCH * 100.0))
@@ -499,6 +508,8 @@ func _wave_cleared() -> void:
 	fighting = false
 	_store_altars()
 	pine_logs = 0
+	sparks = 0
+	spark_kills = 0
 	wards = 0
 	shield = 0.0
 	board.shield = 0.0
@@ -518,13 +529,19 @@ func _wave_cleared() -> void:
 		Run.nights_survived += 1
 		Profile.add_stat("nights_won")
 		Profile.add_stat("night_%d_won" % (Run.night + 1))
+		if Run.loadout.count("crazy") >= 2:
+			Profile.add_stat("crazy_pair_nights")   # unlocks the Gambler's Set kit
 		char_unit.set_mood("happy")
 		var gained := Defs.essence_for_night(Run.flame, Run.night)
 		if Run.current_stop() == "swamp":
 			gained *= Defs.SWAMP_ESSENCE
+			Profile.add_stat("swamp_nights_won")
 		elif Run.current_stop() == "chapel":
 			gained *= Defs.CHAPEL_ESSENCE
 			Profile.add_stat("chapel_nights_won")   # for Paolo the Priest, later
+		# Wayfarer's Set (hidden): a night survived at the swamp and one at the chapel, any runs.
+		if Profile.stat("swamp_nights_won") > 0 and Profile.stat("chapel_nights_won") > 0 and not Profile.is_unlocked("wayfarers_set"):
+			Profile.add_stat("wayfarer_nights")
 		Profile.add_essence(gained)
 		_show_banner("Dawn breaks!  +%d Essence" % gained)
 		AudioDirector.play_sfx("chime", -2.0)
@@ -742,6 +759,8 @@ func _process(delta: float) -> void:
 		ward_t = Defs.WARD_TIME + Defs.WARD_EXTRA * (wards - 1)
 		wards = 0
 		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 900.0)
+		if Run.has_oath("ashen_rampart"):
+			_rampart()
 		if Run.autoplay:
 			print("  ash ward pulse (%.1fs)" % ward_t)
 	if ward_t > 0.0:
@@ -796,13 +815,30 @@ func _process(delta: float) -> void:
 				if o != b and not o.dead and not o.boss and o.world.distance_to(b.world) <= bd["ring_range"]:
 					o.haste = bd["haste"]
 					o.haste_t = bd["haste_time"]
+	# Oath of Smoke Signals: Bellows and Guide Lights puff a damaging, slowing ring.
+	if Run.has_oath("smoke_signals") and fighting:
+		for d in defenses:
+			if d.kind != "bellows" and d.kind != "guide" or d._snuffed > 0.0:
+				continue
+			d.smoke_cd -= delta
+			if d.smoke_cd > 0.0:
+				continue
+			d.smoke_cd = Defs.SMOKE_EVERY
+			ring_fx(d.world, Defs.SMOKE_R, Color(0.75, 0.75, 0.75, 0.35))
+			for sp in spirits:
+				if not sp.dead and d.world.distance_to(sp.world) <= Defs.SMOKE_R:
+					sp.hit(Defs.SMOKE_DMG[clampi(d.level, 1, 3) - 1], false, "smoke")
+					sp.smoke_t = Defs.SMOKE_SLOW_TIME
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
 	for sp in spirits:
 		var slow := 0.0
+		sp.steamed = false
 		for d in defenses:
 			var st: Dictionary = d.stats()
 			if st.get("slow", 0.0) > 0.0 and d.world.distance_to(sp.world) <= st["range"]:
 				slow = maxf(slow, st["slow"])
+				if d.kind == "vent":
+					sp.steamed = true
 		for m in board.mires:   # wading a Mire patch
 			var ms: Dictionary = Defs.MIRE[m["level"] - 1]
 			if m["world"].distance_to(sp.world) <= ms["r"]:
@@ -819,6 +855,9 @@ func _process(delta: float) -> void:
 						and d.world.distance_to(o.world) <= d.stats()["range"]:
 					slow = maxf(slow, d.stats()["lure"])
 					break
+		if sp.smoke_t > 0.0:   # Smoke Signals
+			sp.smoke_t -= delta
+			slow = maxf(slow, Defs.SMOKE_SLOW)
 		if sp.vine_t > 0.0:   # wrapped by the Forest Friend's dryad
 			sp.vine_t -= delta
 			slow = maxf(slow, Defs.DRYAD_SLOW)
@@ -870,6 +909,7 @@ func _process(delta: float) -> void:
 	_glare.color = Color(1.0, 0.85, 0.45, 0.22 * _glare_k)
 	if sear > 0.0 and phase != Phase.DONE:
 		Run.flame = maxf(0.0, Run.flame - sear * delta)
+		Run.fell_to = "helio"
 		if Run.recap.has("low"):
 			Run.recap["low"] = minf(Run.recap["low"], Run.flame)
 		_sear_tick -= delta
@@ -1293,6 +1333,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 			_show_title(bd["name"])
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
 		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
+		Profile.note_fought(sp.kind)
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
 	spirits.append(sp)
@@ -1350,6 +1391,16 @@ func _on_banished(sp) -> void:
 			best.ignite(sp.smoulder_dps, Defs.DEFENSES["brazier"][0]["burn_t"])
 			_add_fx("spark", best.world, Color("#ff7a3a"))
 	Run.spirits_banished += 1
+	var firsts := Profile.note_banished(sp.kind)
+	if firsts > 0:   # a new bestiary entry
+		_add_fx("text", sp.world + Vector2(0, -34), Color("#9fd0ff"), 100.0, "New! +%d" % firsts)
+	if sparks > 0 and fighting:
+		spark_kills += 1
+	if fighting:
+		_wave_banished += 1
+		Run.best_wave = maxi(Run.best_wave, _wave_banished)
+		if _wave_banished == Defs.TINDERBOX_BANISH:
+			Profile.add_stat("big_banish_waves")
 	_add_fx("poof", sp.world, Color("#bfc8ff"))
 	AudioDirector.play_sfx("pop", -6.0)
 	if _embers_this_wave < Defs.EMBER_MAX_PER_WAVE and Run.rng.randf() < Defs.EMBER_DROP_CHANCE:
@@ -1439,6 +1490,7 @@ func _on_zapped(sp) -> void:
 func _hurt_fire(sp, sfx := "hurt") -> void:
 	if phase == Phase.DONE:
 		return
+	Run.fell_to = sp.kind
 	var dmg: float = sp.damage
 	if shield > 0.0:   # the Reliquary takes it first
 		var soak := minf(shield, dmg)
@@ -1749,6 +1801,14 @@ func _build_wall(levels: int) -> void:
 		w.level_up()
 	board.walls.append(w)
 	_add_fx("ring", _wall_at, Color("#d9743a"), 50.0)
+	if board.walls.size() >= 3:
+		_stalwart_feat()
+
+
+## Unlocks the Stalwart Die: 3 Ember Walls in one night, or a level-3 Steam Vent.
+func _stalwart_feat() -> void:
+	if not Profile.is_unlocked("stalwart"):
+		Profile.add_stat("stalwart_feats")
 
 
 ## Mire: a spot on a trail (like a Wall), or an existing patch to level up.
@@ -1794,6 +1854,8 @@ func _target_at(local: Vector2, face: String) -> int:
 ## Heals from dice on the fire fall off within a wave, so stacking healers
 ## can't outpace a whole wave of damage.
 func _fire_heal(amount: float) -> void:
+	if Run.has_oath("masterwork") and char_unit and char_unit.kindle >= 3:
+		amount *= 1.0 + Defs.MASTERWORK
 	Run.heal(amount * maxf(Defs.FIRE_HEAL_FLOOR, 1.0 - Defs.FIRE_HEAL_FALLOFF * _fire_heals))
 	_fire_heals += 1
 
@@ -1807,21 +1869,28 @@ func _try_place(d, local: Vector2) -> bool:
 	if target == -2 and d.face == "pine":
 		pine_logs += 1
 		_fire_heal(Run.pine_heal() * (1.0 + Defs.PINE_PLUS_HEAL * (d.levels - 1)))
-		_add_fx("ring", Vector2.ZERO, Color("#c98a4a"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["pine"], 130.0)
 	elif target == -2 and d.face == "mend":
 		_fire_heal(Defs.MEND_HEAL)
-		_add_fx("ring", Vector2.ZERO, Color("#ff7a5c"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["mend"], 130.0)
 	elif target == -2 and d.face == "reliquary":
 		shield += Defs.RELIQUARY[mini(d.levels, 3) - 1]
 		board.shield = shield
-		_add_fx("ring", Vector2.ZERO, Color("#e8c66a"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["reliquary"], 130.0)
+	elif target == -2 and d.face == "spark":
+		sparks += d.levels
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["spark"], 130.0)
+		for i in 8:   # a quick crackle round the ring
+			_add_fx("spark", Vector2(0, -90).rotated(TAU * i / 8.0), Color("#fff3c0"))
+		d.placed = true   # so it can't reroll itself
+		_spark_reroll()
 	elif target == -2 and d.face == "ward":
 		wards += d.levels
-		_add_fx("ring", Vector2.ZERO, Color("#b9a8d8"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["ward"], 130.0)
 	elif target == -2:
 		char_unit.kindle_up()
 		_fire_heal(Run.kindle_heal() * (Defs.GAMBLER_KINDLE if d.rerolled and Run.has_oath("gambler") else 1.0))
-		_add_fx("ring", Vector2.ZERO, Color("#fff0b0"), 130.0)
+		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["kindle"], 130.0)
 	elif target == -3:
 		_build_wall(d.levels)
 	elif target == -4:
@@ -1845,12 +1914,103 @@ func _try_place(d, local: Vector2) -> bool:
 	return true
 
 
+## Oath of the Ashen Rampart: on a Ward pulse, mend every Ember Wall and raise
+## a level-1 wall across each trail that has none, RAMPART_AT from the fire.
+func _rampart() -> void:
+	for w in board.walls:
+		if is_instance_valid(w) and not w.broken:
+			w.hp = w.max_hp
+			_add_fx("ring", w.world, Color("#d9743a"), 50.0)
+	for i in board.paths.size():
+		var pts: PackedVector2Array = board.paths[i]
+		var walled := false
+		for w in board.walls:
+			if not is_instance_valid(w) or w.broken:
+				continue
+			for k in range(1, pts.size()):
+				if Geometry2D.get_closest_point_to_segment(w.world, pts[k - 1], pts[k]).distance_to(w.world) < 12.0:
+					walled = true
+					break
+			if walled:
+				break
+		if walled:
+			continue
+		var d: float = board.path_lengths[i] - Defs.RAMPART_AT
+		var at: Vector2 = board.path_point(i, d)
+		var clear := true
+		for w in board.walls:
+			if is_instance_valid(w) and not w.broken and w.world.distance_to(at) < Defs.WALL_GAP:
+				clear = false
+		if not clear:
+			continue
+		_wall_hit = null
+		_wall_at = at
+		_wall_tan = board.path_point(i, d + 4.0) - at
+		_build_wall(1)
+
+
+## Oath of Warmth: the fire heals for each owned die with an Ember Mend face.
+func _warmth() -> void:
+	if not Run.has_oath("warmth"):
+		return
+	var n := 0
+	for id in Run.pool:
+		if "mend" in Defs.DICE[id]["faces"]:
+			n += 1
+	if n > 0:
+		Run.heal(Defs.WARMTH_HEAL * n)
+		_add_fx("text", Vector2(0, -155), Color("#ff7a5c"), 100.0, "Warmth +%d" % roundi(Defs.WARMTH_HEAL * n))
+		_update_hud()
+
+
+## Spark: each Spark adds +1% attack speed per spirit banished this wave, up to +15%.
+func spark_haste() -> float:
+	var cap := Defs.SPARK_CAP
+	if Run.has_oath("dry_kindling"):   # each Pine Log on Char lets the Sparks climb higher
+		cap += minf(Defs.DRY_KINDLING * pine_logs, Defs.DRY_KINDLING_MAX)
+	return sparks * minf(Defs.SPARK_PER_KILL * spark_kills, cap)
+
+
+## Spark: reroll one unused, unheld die, from the lowest group that has one
+## (Ashes, then non-attacking, then slows, then attacks). Not a reroll for
+## the Gambler: no Wisp, and a Kindle it lands on heals in full.
+func _spark_reroll() -> void:
+	var free := []
+	for o in _dice:
+		if not o.placed and not o.held and not o.is_rolling():
+			free.append(o)
+	if free.is_empty():
+		return
+	var pick := []
+	for grp in Defs.SPARK_ORDER:
+		for o in free:
+			if o.face in grp:
+				pick.append(o)
+		if not pick.is_empty():
+			break
+	if pick.is_empty():
+		pick = free
+	var d = pick[Run.rng.randi() % pick.size()]
+	var side: int = Run.rng.randi() % d.faces.size()
+	d.roll(side, 0.45)
+	d.rerolled = false
+	if d.faces[side] == "ashes":
+		Profile.add_stat("ashes_rolled")
+		if Run.has_rider("tinker"):
+			Run.spare_parts += 1
+			member_react("tinker")
+			_parts_pulse = 1.0
+	AudioDirector.play_sfx("dice_roll", -3.0)
+
+
 func _build_defense(face: String, tile: int, levels := 1) -> void:
 	var existing = board.tile_defense[tile]
 	if existing:
 		for i in levels:
 			existing.level_up()
 		_add_fx("ring", existing.world, Color("#ffb238"), 60.0)
+		if existing.kind == "vent" and existing.level >= Defs.MAX_LEVEL:
+			_stalwart_feat()
 		return
 	var df := Defense.new()
 	_entities.add_child(df)
@@ -1859,6 +2019,8 @@ func _build_defense(face: String, tile: int, levels := 1) -> void:
 		df.level_up()
 	board.tile_defense[tile] = df
 	defenses.append(df)
+	if face == "vent" and df.level >= Defs.MAX_LEVEL:   # Vent++
+		_stalwart_feat()
 	_add_fx("ring", df.world, Color("#ffb238"), 60.0)
 
 
@@ -1956,6 +2118,10 @@ func _autoplay_step(delta: float) -> void:
 				blanks = blanks or d.face == "ashes"
 		if blanks:
 			reroll()
+			return
+	for d in _dice:   # Sparks first, so their reroll has dice to work on
+		if not d.placed and d.face == "spark":
+			_try_place(d, board.proj(Vector2.ZERO))
 			return
 	for d in _dice:
 		if d.placed or d.face == "ashes":

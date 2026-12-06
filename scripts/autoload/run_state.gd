@@ -31,11 +31,16 @@ var perks: Dictionary = {}       ## lull permanent rewards: id (or "hone_<kind>"
 var night_flames: Array = []   ## flame left at the end of each night cleared
 var riders: Array = []         ## Defs.CARAVAN ids riding along this run
 var mine_bonus := 0.0          ## Heart of the Mine: max flame gained from overflow this run
+var dawn_rerolls: Array = []  ## Plentiful Dawn: row kinds ("die"/"oath") with a free reroll at the next dawn
 var rites_used := false        ## Paolo, the Priest: Last Rites spent this run
 var recap: Dictionary = {}     ## tonight's numbers for the dawn recap (set by Battle)
 var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for the dawn screen)
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
+var kit := ""                  ## Defs.KITS id picked at the start ("" = Default)
+var essence_earned := 0        ## Essence earned this run (History)
+var best_wave := 0             ## most spirits banished in one wave this run (History)
+var fell_to := ""              ## the last spirit kind to hurt the fire (History: what put it out)
 var rng := RandomNumberGenerator.new()
 ## Dev Corner: a test setup waiting for the run screen ({night, wave, boss, dice, oaths}).
 var dev_setup := {}
@@ -62,6 +67,7 @@ func new_run() -> void:
 	Defs.dev_boss_at = Vector2i(-1, -1)
 	night = 0
 	rites_used = false
+	dawn_rerolls = []
 	mine_bonus = 0.0
 	max_flame = Defs.MAX_FLAME
 	flame = max_flame
@@ -91,6 +97,10 @@ func new_run() -> void:
 			riders.assign(arg.trim_prefix("--riders=").split(",", false))
 			riders_picked = true
 	spare_parts = 0
+	kit = ""
+	essence_earned = 0
+	best_wave = 0
+	fell_to = ""
 	forged = []
 	gates = Defs.GATES_FREE
 	shrine_seen = false
@@ -106,6 +116,35 @@ func new_run() -> void:
 
 
 ## Builds tonight's dice from the loadout.
+## Starting kits: swap the starter dice for a kit's ("" keeps the Default).
+func apply_kit(id: String) -> void:
+	if not Defs.KITS.has(id):
+		return
+	kit = id
+	pool.assign(Defs.KITS[id]["dice"])
+	loadout = pool.slice(0, Defs.LOADOUT_SIZE)
+	apply_loadout()
+
+
+## Up to Defs.KIT_CHOICES kits to offer at the start of a run (empty until
+## Starting Kits is unlocked).
+func kit_offer() -> Array:
+	if not Profile.is_unlocked("starting_kits"):
+		return []
+	var ids := []
+	for id in Defs.KITS:
+		var k: Dictionary = Defs.KITS[id]
+		if k.has("cost"):   # bought in the Caravan's Dice tab
+			if id in Profile.kits:
+				ids.append(id)
+		elif k.get("unlock", "") == "" or Profile.is_unlocked(k["unlock"]):
+			ids.append(id)
+	for i in range(ids.size() - 1, 0, -1):   # shuffle with the run's rng
+		var j := rng.randi_range(0, i)
+		var t = ids[i]; ids[i] = ids[j]; ids[j] = t
+	return ids.slice(0, Defs.KIT_CHOICES)
+
+
 func apply_loadout() -> void:
 	dice.clear()
 	for id in loadout:
@@ -221,6 +260,11 @@ func take_perk(o: Dictionary) -> void:
 
 
 ## Flame healed by one Kindle die (Hearth-Bound adds to it).
+## Flame for skipping a dawn offering.
+func skip_flame() -> float:
+	return Defs.PLENTY_SKIP_FLAME if has_oath("plentiful_dawn") else Defs.SKIP_FLAME
+
+
 func kindle_heal() -> float:
 	return (Defs.KINDLE_HEAL + (Defs.HEARTH_KINDLE_BONUS if has_oath("hearth_bound") else 0.0) + healthy_bonus()) * (1.0 + dedication("kindle"))
 
@@ -293,7 +337,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -372,6 +416,10 @@ func load_run() -> bool:
 	riders = Array(d.get("riders", []))
 	spare_parts = int(d.get("spare_parts", 0))
 	forged = Array(d.get("forged", []))
+	dawn_rerolls = Array(d.get("dawn_rerolls", []))
+	kit = str(d.get("kit", ""))
+	essence_earned = int(d.get("essence_earned", 0))
+	best_wave = int(d.get("best_wave", 0))
 	apply_loadout()   # again, now riders and the Smith's forge are known
 	riders_picked = true
 	shrine_seen = bool(d.get("shrine_seen", false))

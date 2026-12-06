@@ -81,6 +81,8 @@ func _ready() -> void:
 		leg.add_theme_font_override("font", _bold())
 		root.add_child(leg)
 	_root = root
+	_free_rerolls = Run.dawn_rerolls.duplicate()   # earned by skips last dawn
+	Run.dawn_rerolls.clear()
 	if Run.current_stop() == "swamp":
 		var sw := Label.new()
 		sw.text = "Something stirs in the bog:  one die from the swamp is on offer."
@@ -143,6 +145,7 @@ var _rows := []        ## [{kind, cards: [Button], done}]
 var _left := 0         ## rows still to choose in
 var _reroll: Button
 var _rerolled := false
+var _free_rerolls: Array = []   ## Plentiful Dawn: rows with a free reroll this dawn
 
 
 ## One row of offerings (2 cards) plus a Skip card worth SKIP_FLAME flame.
@@ -177,6 +180,20 @@ func _row(title: String, kind: String, ids: Array) -> void:
 	line.add_child(pad)
 	var r := {"kind": kind, "cards": [], "ids": ids, "done": false, "box": row}
 	_fill(r)
+	if kind in _free_rerolls:   # Oath of the Plentiful Dawn
+		var b := Button.new()
+		b.text = "Free\nReroll"
+		b.custom_minimum_size = Vector2(110, 118)
+		b.pressed.connect(func():
+			if r["done"]:
+				return
+			r["ids"] = Defs.dawn_dice(Run.rng, Run.pool) if kind == "die" else Defs.dawn_oaths(Run.rng, Run.oaths, Run.night)
+			_fill(r)
+			b.queue_free()
+			AudioDirector.play_sfx("chime", -4.0)
+			r["cards"][0].grab_focus.call_deferred())
+		row.add_child(b)
+		r["free_btn"] = b
 	_rows.append(r)
 	_left += 1
 
@@ -200,7 +217,7 @@ func _fill(r: Dictionary) -> void:
 		_solid(card)
 		r["box"].add_child(card)
 		r["cards"].append(card)
-	var skip := ChoiceCard.make("Skip", "+%d flame" % roundi(Defs.SKIP_FLAME), 170.0)
+	var skip := ChoiceCard.make("Skip", "+%d flame" % roundi(Run.skip_flame()), 170.0)
 	skip.custom_minimum_size.y = 118
 	skip.pressed.connect(_choose.bind(r, skip, ""))
 	_solid(skip)
@@ -259,11 +276,15 @@ func _choose(r: Dictionary, card: Button, id: String) -> void:
 	_left -= 1
 	if id == "":
 		Profile.add_stat("dawn_skips")
-		Run.heal(Defs.SKIP_FLAME)
+		Run.heal(Run.skip_flame())
+		if Run.has_oath("plentiful_dawn") and Run.rng.randf() < Defs.PLENTY_REROLL_CHANCE and not r["kind"] in Run.dawn_rerolls:
+			Run.dawn_rerolls.append(r["kind"])   # a free reroll of this row next dawn
 	elif r["kind"] == "die":
 		Run.pool.append(id)
 	else:
 		Run.oaths.append(id)
+	if r.has("free_btn") and is_instance_valid(r["free_btn"]):
+		r["free_btn"].queue_free()
 	for c in r["cards"]:   # the taken card stays lit; the rest fade
 		c.disabled = true
 		c.modulate = Color(1, 1, 1, 1.0 if c == card else 0.35)

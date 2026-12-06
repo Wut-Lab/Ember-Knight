@@ -4,6 +4,7 @@ extends Control
 ## Play starts a run; Options holds the volume sliders; Caravan has three
 ## tabs: Members (hire with Essence), Wardrobe (Char's outfits) and Milestones (what
 ## can be unlocked: silhouette until earned, a hint and progress beside it);
+## History (once a run is finished): Run History, Enemies and Bosses.
 ## Credits lists who made the game. Every card has
 ## a Back button, and Esc / gamepad B also goes back.
 
@@ -13,11 +14,15 @@ const VolumeSliders := preload("res://scripts/ui/volume_sliders.gd")
 const Defs := preload("res://scripts/game/defs.gd")
 const Icons := preload("res://scripts/game/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
+const DieView := preload("res://scripts/game/die_view.gd")
+const Spirit := preload("res://scripts/game/spirit.gd")
+const Board := preload("res://scripts/game/board.gd")
 
 signal play_requested
 
 const ITEMS := ["Play", "Caravan", "Options", "Credits"]
-const CARAVAN_TABS := ["Members", "Wardrobe", "Milestones"]
+const CARAVAN_TABS := ["Members", "Wardrobe", "Dice", "Milestones"]
+const HISTORY_TABS := ["Run History", "Enemies", "Bosses"]
 const BUTTON_SIZE := Vector2(320, 60)
 
 ## Title of the card + one line under "Under Construction".
@@ -41,6 +46,8 @@ var _busy := false
 var _caravan_tab := "Members"
 var _tab_buttons := {}
 var _tab_scroll: ScrollContainer
+var _history_tab := "Run History"
+var _portrait_board: Node2D   ## a Board never added to the tree: the bestiary portraits draw against it
 
 
 func _ready() -> void:
@@ -51,6 +58,8 @@ func _ready() -> void:
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 16)
 	_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	if Profile.is_unlocked("history"):   # appears quietly once a run is finished
+		_items.insert(_items.find("Caravan") + 1, "History")
 	if Run.has_save():
 		_items.push_front("Continue")
 		_last_pick = "Continue"
@@ -119,6 +128,8 @@ func _on_pick(item: String) -> void:
 		_open_card(_credits_card())
 	elif item == "Caravan":
 		_open_card(_caravan_card())
+	elif item == "History":
+		_open_card(_history_card())
 	elif item == "Options":
 		_open_card(_options_card())
 	else:
@@ -251,7 +262,22 @@ func _credits_card() -> PanelContainer:
 ## Back on top and bottom; a tab row (Members, Wardrobe, Milestones); then a
 ## scrolling list for the chosen tab.
 func _caravan_card() -> PanelContainer:
-	var parts := _base_card("Caravan")
+	return _tabbed_card("Caravan", CARAVAN_TABS, _caravan_tab, {})
+
+
+## History: Run History (the last runs and lifetime bests), Enemies and Bosses
+## (the bestiary: an entry fills in once that spirit has been banished).
+func _history_card() -> PanelContainer:
+	var labels := {"Enemies": "Enemies %d/%d" % _bestiary_count(Defs.BESTIARY.keys()),
+		"Bosses": "Bosses %d/%d" % _bestiary_count(_boss_ids())}
+	for t in ["Enemies", "Bosses"]:
+		if Profile.bestiary_left(t == "Bosses") == 0:
+			labels[t] += " ★"
+	return _tabbed_card("History", HISTORY_TABS, _history_tab, labels)
+
+
+func _tabbed_card(heading: String, tab_names: Array, current: String, labels: Dictionary) -> PanelContainer:
+	var parts := _base_card(heading)
 	var card: PanelContainer = parts[0]
 	var box: VBoxContainer = parts[1]
 	card.custom_minimum_size.x = 640
@@ -260,12 +286,12 @@ func _caravan_card() -> PanelContainer:
 	tabs.add_theme_constant_override("separation", 10)
 	box.add_child(tabs)
 	_tab_buttons.clear()
-	for t in CARAVAN_TABS:
+	for t in tab_names:
 		var b := Button.new()
-		b.text = t
-		b.custom_minimum_size = Vector2(180, 48)
+		b.text = labels.get(t, t)
+		b.custom_minimum_size = Vector2(180 if tab_names.size() < 4 else 140, 48)
 		b.toggle_mode = true
-		b.button_pressed = t == _caravan_tab
+		b.button_pressed = t == current
 		b.pressed.connect(_show_caravan_tab.bind(t))
 		tabs.add_child(b)
 		_tab_buttons[t] = b
@@ -274,13 +300,16 @@ func _caravan_card() -> PanelContainer:
 	_tab_scroll.follow_focus = true
 	_tab_scroll.custom_minimum_size = Vector2(600, maxf(220.0, size.y * 0.73 - 300.0))
 	box.add_child(_tab_scroll)
-	_show_caravan_tab(_caravan_tab)
+	_show_caravan_tab(current)
 	_add_back(box)
 	return card
 
 
 func _show_caravan_tab(t: String) -> void:
-	_caravan_tab = t
+	if t in HISTORY_TABS:
+		_history_tab = t
+	else:
+		_caravan_tab = t
 	for k in _tab_buttons:
 		_tab_buttons[k].set_pressed_no_signal(k == t)
 	for c in _tab_scroll.get_children():
@@ -295,6 +324,14 @@ func _show_caravan_tab(t: String) -> void:
 			_fill_members(list)
 		"Wardrobe":
 			_fill_wardrobe(list)
+		"Dice":
+			_fill_kits(list)
+		"Run History":
+			_fill_runs(list)
+		"Enemies":
+			_fill_bestiary(list, Defs.BESTIARY.keys())
+		"Bosses":
+			_fill_bestiary(list, _boss_ids())
 		_:
 			_fill_milestones(list)
 
@@ -438,6 +475,101 @@ func _outfit_row(id: String, svg: String) -> Control:
 	return row
 
 
+## The Dice tab sells single dice; starting kits join it once Starting Kits
+## is unlocked. A bought die can turn up in the Dawn Offerings; a bought kit
+## can be offered before a run.
+func _fill_kits(list: VBoxContainer) -> void:
+	var kits := Profile.is_unlocked("starting_kits")
+	list.add_child(_note("Buy dice with Essence. A bought die can turn up in the Dawn Offerings." + (" A bought kit can be offered when you choose your kit before a run." if kits else "")))
+	list.add_child(_note("Single Dice", 22))
+	for id in Defs.SHOP_DICE:
+		var faces := []
+		for f in Defs.DICE[id]["faces"]:
+			faces.append(Defs.FACE_INFO[Defs.base_face(f)]["name"] + ("+" if f.ends_with("+") else ""))
+		var art := DrawProxy.new()
+		art.custom_minimum_size = Vector2(76, 76)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.draw_fn = func(ci: CanvasItem):
+			DieView.draw_die(ci, Vector2(38, 38), 58.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
+			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		list.add_child(_shop_row(Defs.DICE[id]["name"], "SINGLE DIE", Defs.SHOP_DICE[id]["desc"] + "\n" + ", ".join(faces)
+			+ ("\nUnlocks the %s." % Defs.OATHS[Defs.SHOP_DICE[id]["unlocks"]]["name"] if Defs.SHOP_DICE[id].has("unlocks") else ""),
+			id in Profile.dice_bought, int(Defs.SHOP_DICE[id]["cost"]), art, func(): return Profile.buy_die(id)))
+	if not kits:
+		return
+	list.add_child(_note("Kits", 22))
+	for id in Defs.KITS:
+		var k: Dictionary = Defs.KITS[id]
+		if not k.has("cost"):
+			continue
+		var dice := []
+		for d in k["dice"]:
+			dice.append(Defs.DICE[d]["name"])
+		var got: bool = id in Profile.kits
+		var art := _icon_box(k.get("icon", "brazier"), 76.0, Style.ACCENT if got else Color("#b0a69b"), true)
+		list.add_child(_shop_row(k["name"], "KIT", k["desc"] + "\n" + ", ".join(dice),
+			got, int(k["cost"]), art, func(): return Profile.buy_kit(id),
+			preload("res://scripts/game/kit_screen.gd").profile_label(k["dice"], 360.0, false)))
+
+
+## One row in the Dice tab: art, name with a small type tag, description, and
+## Owned or a Buy button.
+func _shop_row(title: String, tag: String, about: String, got: bool, cost: int, art: Control, buy: Callable, extra: Control = null) -> Control:
+	var row := _row_panel()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	row.add_child(h)
+	h.add_child(art)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.add_theme_constant_override("separation", 2)
+	h.add_child(text)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	text.add_child(top)
+	var name := Label.new()
+	name.text = title
+	name.add_theme_font_size_override("font_size", 22)
+	name.add_theme_color_override("font_color", Style.ACCENT if got else Style.FG)
+	top.add_child(name)
+	var tg := Label.new()
+	tg.text = tag
+	tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tg.add_theme_font_size_override("font_size", 14)
+	tg.add_theme_color_override("font_color", Color("#ff8a4c"))
+	top.add_child(tg)
+	var desc := Label.new()
+	desc.text = about
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 18)
+	desc.add_theme_color_override("font_color", Style.MUTE)
+	text.add_child(desc)
+	if extra:
+		text.add_child(extra)
+	if got:
+		var done := Label.new()
+		done.text = "Owned"
+		done.custom_minimum_size = Vector2(130, 0)
+		done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		done.add_theme_font_size_override("font_size", 20)
+		done.add_theme_color_override("font_color", Color("#8fd17f"))
+		h.add_child(done)
+	else:
+		var b := Button.new()
+		b.text = "Buy  %d" % cost
+		b.tooltip_text = "%d Essence" % cost
+		b.custom_minimum_size = Vector2(130, 48)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = Profile.essence < cost
+		b.pressed.connect(func():
+			if buy.call():
+				AudioDirector.play_sfx("chime")
+				_show_caravan_tab("Dice"))
+		h.add_child(b)
+	return row
+
+
 ## Char in an outfit, ~80 px wide; a dark silhouette while still locked.
 func _outfit_pic(id: String, svg: String, open := true) -> TextureRect:
 	var img := Image.new()
@@ -505,7 +637,7 @@ func _fill_milestones(list: VBoxContainer) -> void:
 func _unlock_row(id: String) -> Control:
 	var u: Dictionary = Defs.UNLOCKS[id]
 	var got := Profile.is_unlocked(id)
-	var info: Dictionary = Defs.OATHS.get(u["ref"], {}) if u["type"] == "oath" else (Defs.DICE.get(u["ref"], {}) if u["type"] == "die" else (Defs.OUTFITS.get(u["ref"], {}) if u["type"] == "outfit" else (Defs.STOPS.get(u["ref"], {}) if u["type"] == "route" else Defs.CARAVAN.get(u["ref"], {}) if u["type"] == "member" else Defs.QUICK_REWARDS.get(u["ref"], {}))))
+	var info: Dictionary = Defs.OATHS.get(u["ref"], {}) if u["type"] == "oath" else (Defs.DICE.get(u["ref"], {}) if u["type"] == "die" else (Defs.OUTFITS.get(u["ref"], {}) if u["type"] == "outfit" else (Defs.STOPS.get(u["ref"], {}) if u["type"] == "route" else Defs.CARAVAN.get(u["ref"], {}) if u["type"] == "member" else Defs.QUICK_REWARDS.get(u["ref"], Defs.MISC_UNLOCKS.get(u["ref"], {})))))
 	var row := PanelContainer.new()
 	row.focus_mode = Control.FOCUS_ALL
 	row.mouse_entered.connect(row.grab_focus)
@@ -569,3 +701,235 @@ func _unlock_row(id: String) -> Control:
 			ci.draw_string(Style.BODY_FONT, Vector2(w + 10, 17), "%d / %d" % [have, goal], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.MUTE)
 		text.add_child(bar)
 	return row
+
+
+
+# ------------------------------------------------------------ history
+func _exit_tree() -> void:
+	if _portrait_board:
+		_portrait_board.free()
+
+
+func _section(text: String) -> Label:
+	var h := Label.new()
+	h.text = text.to_upper()
+	h.add_theme_color_override("font_color", Style.MUTE)
+	h.add_theme_font_size_override("font_size", 16)
+	return h
+
+
+func _small(text: String, col := Style.MUTE, font_size := 17) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+func _names(ids: Array, table: Dictionary) -> String:
+	var out := []
+	var counts := {}
+	for id in ids:
+		counts[id] = int(counts.get(id, 0)) + 1
+	for id in counts:
+		var n: String = table.get(id, {}).get("name", str(id))
+		out.append(n if counts[id] == 1 else "%s ×%d" % [n, counts[id]])
+	return ", ".join(out) if not out.is_empty() else "none"
+
+
+func _spirit_name(kind: String) -> String:
+	return Defs.BESTIARY.get(kind, Defs.SPIRITS.get(kind, {})).get("name", kind.capitalize())
+
+
+## Lifetime totals, then the last Defs.HISTORY_RUNS runs (newest first).
+func _fill_runs(list: VBoxContainer) -> void:
+	list.add_child(_section("All runs"))
+	var tot := _row_panel()
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
+	tot.add_child(grid)
+	for pair in [["Runs played", Profile.stat("runs_played")], ["Runs finished", Profile.stat("runs_won")],
+			["Nights survived", Profile.stat("nights_won")], ["Furthest night", Profile.stat("best_nights")],
+			["Spirits banished", Profile.stat("spirits_total")], ["Most in a run", Profile.stat("best_run_banished")],
+			["Most in a wave", Profile.stat("best_wave")], ["Essence earned", Profile.stat("essence_total")]]:
+		var k := _small(pair[0])
+		k.autowrap_mode = TextServer.AUTOWRAP_OFF
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(k)
+		var v := _small(str(pair[1]), Style.FG, 19)
+		v.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(v)
+	list.add_child(tot)
+	var wins := []
+	for id in ["default"] + Defs.KITS.keys():
+		var n := Profile.stat("kit_wins_" + id)
+		if n > 0:
+			wins.append("%s %d" % ["Default" if id == "default" else Defs.KITS[id]["name"], n])
+	if not wins.is_empty():
+		list.add_child(_small("Runs finished by kit: " + "  ·  ".join(wins)))
+	list.add_child(_section("Last %d runs" % Defs.HISTORY_RUNS))
+	if Profile.runs.is_empty():
+		list.add_child(_note("No runs recorded yet."))
+	for r in Profile.runs:
+		list.add_child(_run_row(r))
+
+
+func _run_row(r: Dictionary) -> Control:
+	var row := _row_panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	row.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var won: bool = r.get("won", false)
+	var nights := int(r.get("nights", 0))
+	var where: String = Defs.STOPS.get(r.get("stop", ""), {}).get("name", "")
+	var head := _small(("Finished  ·  all %d nights" % Defs.NIGHTS) if won else "Fell on night %d  ·  %s" % [mini(nights + 1, Defs.NIGHTS), where],
+		Style.ACCENT if won else Color("#d9a48f"), 21)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(head)
+	var date := _small(str(r.get("date", "")))
+	date.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top.add_child(date)
+	if not won and r.get("fell_to", "") != "":
+		v.add_child(_small("Put out by %s" % _spirit_name(r["fell_to"]), Style.FG))
+	var kit: String = r.get("kit", "")
+	v.add_child(_small("Kit: %s   ·   Dice: %s" % [Defs.KITS[kit]["name"] if Defs.KITS.has(kit) else "Default", _names(r.get("dice", []), Defs.DICE)]))
+	v.add_child(_small("Oaths: %s" % _names(r.get("oaths", []), Defs.OATHS)))
+	if not r.get("riders", []).is_empty():
+		v.add_child(_small("Caravan: %s" % _names(r["riders"], Defs.CARAVAN)))
+	v.add_child(_small("Banished %d  ·  best wave %d  ·  +%d Essence" % [int(r.get("banished", 0)), int(r.get("best_wave", 0)), int(r.get("essence", 0))]))
+	return row
+
+
+func _boss_ids() -> Array:
+	var out := []
+	for pool in Defs.BOSS_POOLS:
+		out.append_array(pool)
+	return out
+
+
+func _bestiary_count(ids: Array) -> Array:
+	var n := 0
+	for id in ids:
+		if int(Profile.banished.get(id, 0)) > 0:
+			n += 1
+	return [n, ids.size()]
+
+
+func _fill_bestiary(list: VBoxContainer, ids: Array) -> void:
+	var c := _bestiary_count(ids)
+	var bosses: bool = Defs.SPIRITS[ids[0]].get("boss", false)
+	var first: int = Defs.FIRST_BOSS_ESSENCE if bosses else Defs.FIRST_BANISH_ESSENCE
+	var full: int = Defs.BOSSES_DONE_ESSENCE if bosses else Defs.ENEMIES_DONE_ESSENCE
+	var tiers: Array = Defs.BOSS_TIERS if bosses else Defs.BESTIARY_TIERS
+	if c[0] == c[1]:
+		list.add_child(_note("All %d banished. Complete!  (+%d Essence earned)" % [c[1], full]))
+	else:
+		list.add_child(_note("%d of %d banished. The first of each pays %d Essence; all %d pay %d more." % [c[0], c[1], first, c[1], full]))
+	list.add_child(_note("Banish %d / %d / %d of one for bronze, silver (more lore) and gold." % tiers, 15))
+	for id in ids:
+		list.add_child(_beast_row(id))
+
+
+func _beast_row(id: String) -> Control:
+	var known := int(Profile.banished.get(id, 0)) > 0
+	var boss: bool = Defs.SPIRITS[id].get("boss", false)
+	var info: Dictionary = Defs.BESTIARY.get(id, {})
+	var row := _row_panel()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	row.add_child(h)
+	h.add_child(_portrait(id, known))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 3)
+	h.add_child(v)
+	if not known:
+		v.add_child(_small("???", Style.FG, 22))
+		v.add_child(_small("Not yet banished." + ("  Met %d×." % int(Profile.fought.get(id, 0)) if boss and Profile.fought.get(id, 0) else "")))
+		return row
+	var col: Color = Defs.SPIRITS[id].get("bar_color", Defs.SPIRITS[id]["color"])
+	v.add_child(_small(Defs.SPIRITS[id]["name"] if boss else info["name"], col.lightened(0.2), 22))
+	var leg := 0
+	for i in Defs.BOSS_POOLS.size():
+		if id in Defs.BOSS_POOLS[i]:
+			leg = i
+	var tag: String = ("Final boss" if leg == Defs.BOSS_POOLS.size() - 1 else "Boss of leg %d" % (leg + 1)) if boss \
+		else ("Elite  ·  " if info.get("elite", false) else "") + info["where"]
+	v.add_child(_small(tag.to_upper(), Style.MUTE, 14))
+	var tier := Profile.bestiary_tier(id)
+	var tiers: Array = Defs.BOSS_TIERS if boss else Defs.BESTIARY_TIERS
+	var lore_text: String = Defs.BOSS_LORE.get(id, "") if boss else info["lore"]
+	if tier >= 2:   # silver: a second line of lore
+		lore_text += " " + (Defs.BOSS_LORE2.get(id, "") if boss else info.get("lore2", ""))
+	var lore := _small(lore_text, Style.FG, 18)
+	lore.add_theme_font_override("font", Style.BODY_MEDIUM)
+	v.add_child(lore)
+	if boss:
+		for line in Defs.SPIRITS[id].get("brief", []):
+			v.add_child(_small("• " + line))
+	else:
+		v.add_child(_small(info["does"]))
+	var d: Dictionary = Defs.SPIRITS[id]
+	var stats := "Health %d  ·  Speed %d  ·  Reaching the fire: %d flame" % [d["hp"], d["speed"], d["damage"]]
+	var tally := ("Fought %d  ·  Defeated %d" % [int(Profile.fought.get(id, 0)), int(Profile.banished[id])]) if boss \
+		else "Banished %d" % int(Profile.banished[id])
+	if tier > 0:
+		tally += "  ·  " + Defs.TIER_NAMES[tier - 1]
+	if tier < tiers.size():
+		tally += "  ·  %s at %d" % [Defs.TIER_NAMES[tier], tiers[tier]] + (" (more lore)" if tier == 1 else "")
+	v.add_child(_small(stats + "\n" + tally, Style.MUTE, 15))
+	if tier > 0:   # the portrait frame takes the milestone's colour
+		var frame: StyleBoxFlat = h.get_child(0).get_theme_stylebox("panel").duplicate()
+		frame.border_color = Defs.TIER_COLORS[tier - 1]
+		frame.set_border_width_all(3)
+		h.get_child(0).add_theme_stylebox_override("panel", frame)
+	return row
+
+
+var _silhouette_mat: ShaderMaterial
+
+
+func _silhouette() -> ShaderMaterial:
+	if not _silhouette_mat:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.36, 0.33, 0.44, COLOR.a); }"
+		_silhouette_mat = ShaderMaterial.new()
+		_silhouette_mat.shader = sh
+	return _silhouette_mat
+
+
+## A small framed portrait, drawn live as in battle; a dark shape until banished.
+func _portrait(id: String, known: bool) -> Control:
+	var px := 84.0
+	var pic := Panel.new()
+	pic.custom_minimum_size = Vector2(px, px)
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#110e17")
+	frame.border_color = Style.LINE
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(8)
+	pic.add_theme_stylebox_override("panel", frame)
+	if not _portrait_board:
+		_portrait_board = Board.new()
+	var holder := Node2D.new()
+	var sp := Spirit.new()
+	sp.setup_portrait(_portrait_board, id)
+	var r := 20.0
+	var k: float = r / (15.0 * sp.size_k * _portrait_board.view_scale)
+	holder.scale = Vector2(k, k)
+	holder.position = Vector2(px / 2, px / 2 + 1.7 * r)
+	holder.add_child(sp)
+	if not known:
+		sp.material = _silhouette()   # one flat colour: the shape, nothing else
+	pic.add_child(holder)
+	return pic

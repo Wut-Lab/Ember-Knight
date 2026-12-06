@@ -90,9 +90,13 @@ func stats() -> Dictionary:
 			if is_instance_valid(d) and d.kind == "bellows":
 				n += 1
 		s["rate"] *= 1.0 + Defs.FORGE_CHAR_RATE * mini(n, Defs.FORGE_MAX_BELLOWS)
+	if Run.has_oath("masterwork") and kindle >= 3:
+		s["damage"] *= 1.0 + Defs.MASTERWORK
 	if Run.has_oath("urgency"):
 		s["rate"] *= Defs.URGENCY_RATE
 		s["damage"] *= Defs.URGENCY_DAMAGE
+	if battle.sparks > 0:
+		s["rate"] *= 1.0 + battle.spark_haste()
 	if Run.flame < Run.max_flame * Defs.COMEBACK_AT:   # cornered, Char fights harder
 		s["rate"] *= Defs.COMEBACK_RATE
 	if battle.heavy:   # lull reward: Heavy Support Fire

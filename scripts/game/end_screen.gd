@@ -39,6 +39,30 @@ func _ready() -> void:
 	stats.add_theme_color_override("font_color", Style.MUTE)
 	stats.add_theme_font_size_override("font_size", 20)
 	root.add_child(stats)
+	var recap := Label.new()   # what ended it, against the best so far
+	recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	recap.add_theme_font_size_override("font_size", 20)
+	var reached := mini(Run.nights_survived + 1, Defs.NIGHTS)
+	var prev := Profile.prev_best_nights
+	if won:
+		recap.text = "Your %s finished run." % _nth(Profile.stat("runs_won")) if not Run.dev_mode else ""
+	else:
+		var by := ""
+		if Run.fell_to != "":
+			by = "Put out by %s on night %d" % [Defs.BESTIARY.get(Run.fell_to, Defs.SPIRITS.get(Run.fell_to, {})).get("name", Run.fell_to), reached]
+		else:
+			by = "Fell on night %d" % reached
+		if Run.dev_mode:
+			recap.text = by
+		elif Run.nights_survived > prev:
+			recap.text = by + "  ·  New best!"
+		elif Run.nights_survived == prev:
+			recap.text = by + "  ·  Matches your best"
+		else:
+			recap.text = by + "  ·  Your best: night %d" % mini(prev + 1, Defs.NIGHTS)
+	recap.add_theme_color_override("font_color", Color("#9fd0ff") if "New best" in recap.text else Style.MUTE)
+	if recap.text != "":
+		root.add_child(recap)
 	Style.add_something_new(root)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
@@ -56,3 +80,9 @@ func _ready() -> void:
 	menu.pressed.connect(func(): main_menu.emit())
 	root.add_child(menu)
 	again.grab_focus.call_deferred()
+
+
+static func _nth(n: int) -> String:
+	if n % 100 in [11, 12, 13]:
+		return "%dth" % n
+	return "%d%s" % [n, ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10]]

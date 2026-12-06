@@ -5,9 +5,29 @@ extends RefCounted
 # ------------------------------------------------------------ dice
 ## Every face that exists. "kindle" (star) goes on the fire to power up Char.
 ## Every other face must be a key in DEFENSES.
-const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "ashes"]
+const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes"]
 ## Fire faces go on the fire instead of a tile.
-const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary"]
+const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
+const SMOKE_EVERY := 3.0    ## Oath of Smoke Signals: Bellows/Guide Light pulse interval (s)
+const SMOKE_R := 60.0        ## ...pulse radius
+const SMOKE_DMG := [2.0, 3.0, 4.0]   ## ...damage by level
+const SMOKE_SLOW := 0.2      ## ...slow (doesn't stack: strongest slow wins)
+const SMOKE_SLOW_TIME := 1.5
+const SCALD_MULT := 1.25   ## Oath of Scalding Steam: damage taken inside a Steam Vent
+const SLAYER_MULT := 1.2   ## Oath of the Giant-Slayer: damage to elites
+const SPARK_PER_KILL := 0.01   ## Spark: Char and firing defenses +1% attack speed per spirit banished this wave...
+const TINDERBOX_BANISH := 15  ## spirits banished in one wave to unlock the Tinderbox Die
+## Glow around Char for each face placed on him (aiming ring and landing pulse).
+const FIRE_GLOW := {"kindle": Color("#fff0b0"), "spark": Color("#fffaf0"), "pine": Color("#e0c28e"),
+	"mend": Color("#ff7a5c"), "ward": Color("#b9a8d8"), "reliquary": Color("#e8c66a")}
+const RAMPART_AT := 200.0  ## Oath of the Ashen Rampart: new walls rise this far from the fire
+const WARMTH_HEAL := 3.0   ## Oath of Warmth: flame at night start per owned die with Ember Mend
+const DRY_KINDLING := 0.03      ## Oath of Dry Kindling: Spark cap +3% per Pine Log on Char...
+const DRY_KINDLING_MAX := 0.09  ## ...up to +9%
+const SPARK_CAP := 0.15        ## ...up to +15% per Spark (each Spark stacks)
+## Spark rerolls one unused die, picking from the first group that has one:
+## Ashes, then faces that neither attack nor slow, then slows (anything else attacks).
+const SPARK_ORDER := [["ashes"], ["kindle", "pine", "mend", "reliquary", "spark", "guide", "bellows", "brazier", "votive"], ["vent", "mire", "lure", "ward"]]
 ## A die is a D6: a list of 6 faces. Opposite sides are i and 5 - i.
 ## The player starts every run with STARTING_DICE copies of the starter die.
 const STARTER_DIE := ["torch", "vent", "kindle", "kindle", "vent", "torch"]
@@ -38,6 +58,9 @@ const DICE := {
 	## Mason Die: Ember Walls hold spirits where the Mortars can land on them.
 	"mason": {"name": "Mason Die", "faces": ["wall", "mortar", "wall+", "ashes", "mortar", "wall"]},
 	"ward": {"name": "Ward Die", "faces": ["ward", "vent", "kindle", "ward", "vent", "kindle"]},
+	## Stalwart Die (unlockable): Walls hold spirits in the Vents' steam while
+	## the Torch and Mortar work on them. Stalls more than it kills.
+	"stalwart": {"name": "Stalwart Die", "faces": ["wall", "vent", "torch", "mortar", "vent", "wall"]},
 	"crazy": {"name": "Crazy Die", "faces": ["torch", "mortar", "vent", "wall", "guide", "ashes"]},
 	## Wayfinder Die: Guide Lights with Torches to light and a Wall to hold the line.
 	"wayfinder": {"name": "Wayfinder Die", "faces": ["guide", "torch", "guide", "wall", "torch", "ashes"]},
@@ -48,6 +71,18 @@ const DICE := {
 	"fire_support": {"name": "Fire Support Die", "faces": ["guide", "bellows", "brazier", "brazier", "bellows", "guide"]},
 	## Mender's Die (unlocked by healing 200 flame): Ember Mends heal big but leave Char as he is.
 	"mender": {"name": "Mender's Die", "faces": ["mend", "pine", "mend", "kindle", "torch", "ashes"]},
+	## Tinderbox Die (unlocked by banishing 15 spirits in one wave): Sparks speed
+	## up Char and the defenses as spirits fall; the Brazier sets those hits burning.
+	"tinderbox": {"name": "Tinderbox Die", "faces": ["spark", "torch", "kindle", "brazier", "mortar", "spark"]},
+	## Hearth Die (bought for 50 Essence, SHOP_DICE): a step up from the Ember Die,
+	## one of everything with a Spark to speed it all up.
+	"hearth": {"name": "Hearth Die", "faces": ["spark", "torch", "kindle", "pine", "mortar", "vent"]},
+	## Watchman's Die (bought for 70 Essence, SHOP_DICE): hold the line. Walls and
+	## steam stall spirits, an Ash Ward for the bad moments, a Torch and a Kindle.
+	"watchman": {"name": "Watchman's Die", "faces": ["wall", "vent", "ward", "kindle", "torch", "wall"]},
+	## Soot Die (bought for 40 Essence, SHOP_DICE): built for the Ash Oaths. Ashes
+	## left showing pay out; Ash Wards catch you if that gamble goes wrong.
+	"soot": {"name": "Soot Die", "faces": ["ward", "ashes", "spark", "torch", "ashes", "ward"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -103,6 +138,7 @@ const OATHS := {
 		"desc": "Char is bound to the campfire.\n\nEach Kindle die put on the fire heals 4 more flame (12 instead of 8), but dawn heals 10 less (10 instead of 20).\n\nPays off when you put plenty of Kindle dice on the fire.",
 	},
 	"bright_beacon": {
+		"needs": ["guide"],
 		"rarity": "common",
 		"name": "Oath of the Bright Beacon",
 		"icon": "beacon",
@@ -111,6 +147,7 @@ const OATHS := {
 		"face_mods": {"guide": {"group_damage": 1.0}},
 	},
 	"roaring_forge": {
+		"needs": ["bellows"],
 		"rarity": "common",
 		"name": "Oath of the Roaring Forge",
 		"icon": "forge",
@@ -118,6 +155,7 @@ const OATHS := {
 		"desc": "The bellows fan the campfire too.\n\nFor each Bellows on the board, Char attacks 6% faster (up to 4 Bellows, +24%), on top of the faster attacks on its patch.",
 	},
 	"smouldering_wake": {
+		"needs": ["brazier"],
 		"rarity": "uncommon",
 		"name": "Oath of the Ember Wake",
 		"icon": "wake",
@@ -125,6 +163,7 @@ const OATHS := {
 		"desc": "Embers find new fuel.\n\nWhen a smouldering spirit is banished, its burn jumps to the nearest spirit close by, fresh and at full strength. A burn jumps at most 3 times.",
 	},
 	"healing_ash": {
+		"needs": ["ashes"],
 		"rarity": "common",
 		"name": "Oath of the Healing Ash",
 		"icon": "ash_heal",
@@ -140,6 +179,7 @@ const OATHS := {
 		"desc": "The fire grows stronger the longer it burns.\n\nKindle and Pine Logs put on the fire heal +1 flame for every two nights passed (at least +1, at most +4).",
 	},
 	"ash_buckets": {
+		"needs": ["ashes"],
 		"rarity": "common",
 		"name": "Oath of Ash Buckets",
 		"icon": "ash_heal",
@@ -147,6 +187,7 @@ const OATHS := {
 		"desc": "Sweep the ashes back into the fire.\n\nWhen a wave starts, each Ashes die still showing heals 1 flame.",
 	},
 	"banked_fire": {
+		"needs": ["ashes"],
 		"rarity": "rare",
 		"name": "Oath of the Banked Fire",
 		"icon": "hearth",
@@ -168,6 +209,7 @@ const OATHS := {
 		"desc": "The coals the spirits leave burn warmer.\n\nEach Ember Drop you tap heals 7 flame instead of 5.",
 	},
 	"sturdy_stones": {
+		"needs": ["wall"],
 		"rarity": "common",
 		"name": "Oath of Sturdy Stones",
 		"icon": "wall",
@@ -220,6 +262,7 @@ const OATHS := {
 		"desc": "What Char burns away feeds his flame.\n\nEach spirit Char banishes himself has a 33% chance to heal 5 flame.",
 	},
 	"crossfire": {
+		"needs": ["mortar"],
 		"rarity": "uncommon",
 		"name": "Oath of Crossfire",
 		"icon": "mortar",
@@ -227,6 +270,7 @@ const OATHS := {
 		"desc": "Lob them in, then pick them off.\n\nCinder Mortars deal +1 damage. Spirits hit by a Mortar are scorched for 2s, and Torches deal 30% more damage to scorched spirits.",
 	},
 	"gathered_flame": {
+		"needs": ["torchbearer"],
 		"rarity": "rare",
 		"name": "Oath of the Gathered Flame",
 		"icon": "flare",
@@ -234,6 +278,7 @@ const OATHS := {
 		"desc": "Every flame you carry feeds the others.\n\nEach Torch deals +1 damage for every Torchbearer Die in your bag (up to +3 with 3 copies).",
 	},
 	"decimation": {
+		"needs": ["mortar"],
 		"name": "Oath of Decimation",
 		"rarity": "uncommon",
 		"icon": "mortar",
@@ -268,18 +313,143 @@ const OATHS := {
 		"short": "Char and defenses deal +15% damage in wave 3.",
 		"desc": "Char keeps the last watch of the night, when the dark presses closest.\n\nIn wave 3 of each night, Char and every defense deal +15% damage. Stacks with the Banked Fire.",
 	},
+	"dry_kindling": {
+		"needs": ["spark"],
+		"name": "Oath of Dry Kindling",
+		"rarity": "uncommon",
+		"icon": "dry_kindling",
+		"short": "Each Pine Log on Char raises every Spark's cap by 3% (up to +9%).",
+		"desc": "Sparks catch on the logs.\n\nEach Pine Log put on Char this wave raises every Spark's cap by 3%, up to +9% (three logs), so a Spark can reach +24%.",
+	},
+	"warmth": {
+		"needs": ["mend"],
+		"name": "Oath of Warmth",
+		"rarity": "common",
+		"icon": "mend",
+		"unlock": "mender",
+		"short": "Each night starts with +3 flame per die you own with Ember Mend.",
+		"desc": "The mended fire keeps a little warmth through the day.\n\nAt the start of each night, the fire heals 3 for each die you own with an Ember Mend face. Unlocked with the Mender's Die.",
+	},
+	"ashen_rampart": {
+		"needs": ["ward"],
+		"name": "Oath of the Ashen Rampart",
+		"rarity": "rare",
+		"icon": "wall",
+		"short": "When an Ash Ward pulses, Ember Walls mend and new ones rise on bare trails.",
+		"desc": "When the fire falters, the walls rise.\n\nWhen an Ash Ward pulses, every Ember Wall is mended to full, and a level-1 Ember Wall rises across each trail that has none, about 200 from the fire. Unlocked by buying the Watchman's Die.",
+	},
 	"ash_clouds": {
+		"needs": ["ashes"],
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
 		"icon": "ash_cloud",
 		"short": "Unused Ashes slow the first spirits of a wave.",
 		"desc": "Char scatters the dead ash into a choking cloud.\n\nFor each Ashes face left unused on your dice when a wave begins, one of the first spirits to enter moves 50% slower for the rest of the wave. Bosses are unaffected.",
 	},
+	"scalding_steam": {
+		"needs": ["vent"],
+		"name": "Oath of Scalding Steam",
+		"rarity": "common",
+		"icon": "vent",
+		"short": "Spirits slowed by a Steam Vent take 25% more damage.",
+		"desc": "The steam scalds as well as slows.\n\nSpirits inside a Steam Vent's cloud take 25% more damage from everything.",
+	},
+	"giant_slayer": {
+		"name": "Oath of the Giant-Slayer",
+		"rarity": "uncommon",
+		"icon": "giant_slayer",
+		"short": "Char and defenses deal +20% damage to elites.",
+		"desc": "The bigger they are, the harder Char swings.\n\nChar and every defense deal +20% damage to elite spirits, like the Charged Wisp.",
+	},
+	"smoke_signals": {
+		"needs": ["bellows", "guide"],
+		"name": "Oath of Smoke Signals",
+		"rarity": "common",
+		"icon": "bellows",
+		"short": "Bellows and Guide Lights puff a ring of smoke every 3s: small damage and a mild slow.",
+		"desc": "The supports send up smoke.\n\nEvery 3s, each Bellows and Guide Light puffs a ring of smoke: 2 / 3 / 4 damage (by level) to spirits close by, and 20% slower for 1.5s.",
+	},
+	"first_light": {
+		"name": "Oath of First Light",
+		"rarity": "common",
+		"icon": "kindle",
+		"short": "In wave 1 of each night, Char and every defense deal +15% damage.",
+		"desc": "Char meets the dark at full strength.\n\nIn wave 1 of each night, Char and every defense deal +15% damage. Stacks with the Night Watch and the Banked Fire.",
+	},
+	"masterwork": {
+		"name": "Oath of Masterwork",
+		"rarity": "rare",
+		"icon": "giant_slayer",
+		"short": "Anything at level 3 is 15% stronger: defenses, Char, and the fire's heals.",
+		"desc": "Char takes pride in finished work.\n\nEvery level-3 defense gets +15% to its main stat (damage, slow, reach, haste, burn or Wall HP). While Char is at Kindle level 3, he deals +15% damage and every heal on the fire is 15% bigger.",
+	},
+	"deep_burns": {
+		"needs": ["brazier"],
+		"name": "Oath of Deep Burns",
+		"rarity": "common",
+		"icon": "brazier",
+		"short": "Brazier burns last 50% longer.",
+		"desc": "The embers sink in and keep burning.\n\nSpirits set smouldering by a Brazier burn 50% longer (4.5s instead of 3s).",
+	},
+	"plentiful_dawn": {
+		"name": "Oath of the Plentiful Dawn",
+		"rarity": "common",
+		"icon": "kindle",
+		"short": "Skips give +6 flame, and may earn a free reroll of that row next dawn.",
+		"desc": "The sunrise rewards patience.\n\nSkipping a dawn offering gives +6 flame instead of +4, and that row has a 33% chance to come with a free Reroll button at the next dawn.",
+	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler"]
+const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_DICE := ["crazy", "mender"]
+const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
+## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
+const SHOP_DICE := {
+	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
+	"soot": {"cost": 40, "desc": "Leave the Ashes showing for the Ash Oaths; the Wards catch you if it goes wrong."},
+	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments.", "unlocks": "ashen_rampart"},
+}
+
+## Starting kits (unlock "starting_kits", from surviving night 1): before a
+## run, pick one of KIT_CHOICES random kits, or keep the Default
+## (STARTING_DICE Ember Dice). A kit may hold dice the player hasn't unlocked
+## yet, as a taste of them. A kit with "unlock" (a UNLOCKS id) is only offered
+## once that's earned; one with "cost" is bought with Essence in the Caravan's
+## Dice tab (its Kits section shows once Starting Kits is unlocked). Each kit fills the
+## LOADOUT_SIZE starting slots.
+const KIT_CHOICES := 3
+const KITS := {
+	## Example kit: Mender's Die is locked until 200 flame healed.
+	"hearthkeeper": {"name": "Hearthkeeper's Kit", "dice": ["mender", "healing", "ember"],
+		"desc": "Keep the fire alive and let the night come to you."},
+	## Walls and Vents stall spirits for the Torches; low on Kindle, so little healing.
+	"stalwart": {"name": "Stalwart Kit", "dice": ["stalwart", "stalwart", "torch"],
+		"desc": "Hold the line. Walls and steam keep them where the Torches can reach."},
+	## Char-centred: as much Kindle as Default plus Pine Logs and Torch+, but few
+	## Vents and two Ashes faces.
+	"bonfire": {"name": "Bonfire Kit", "dice": ["stoking", "blazing", "ember"],
+		"desc": "Stoke the fire high. Char burns bright and the Torches burn hot."},
+	## Safe and steady: Default's Kindle, half its Torches, more Vents and Ash Wards.
+	"warding": {"name": "Warding Set", "dice": ["ember", "steam", "ward"],
+		"desc": "Slow them down and weather the night. Hard to break, slow to kill."},
+	## Tile groups: stack Torches round a Bellows so the whole group fires faster.
+	"forge": {"name": "Forge Kit", "dice": ["forge", "torch", "ember"],
+		"desc": "Build a hot spot. Torches round a Bellows burn faster together."},
+	## Unlockable (hidden): one swamp die and one chapel die. Mire holds spirits
+	## by the Votive Candles, which heal the fire as they fall.
+	"wayfarer": {"name": "Wayfarer's Set", "dice": ["bog", "votive", "ember"], "unlock": "wayfarers_set",
+		"desc": "Hold them in the mud by the candles, and mend as they fall."},
+	## Bought (60 Essence): Braziers set Torch-hit spirits smouldering.
+	"ember_kit": {"name": "Ember Kit", "dice": ["fire_support", "torch", "ember"], "cost": 60,
+		"desc": "Set them smouldering. Braziers make every Torch hit burn."},
+	## Bought (100 Essence), the expert kit: Walls hold packs where the Mortars
+	## land, but no Torches, little Kindle and lots of Ashes. Weak up close.
+	"siege": {"name": "Siege Kit", "dice": ["ashen_mortar", "mason", "ward"], "cost": 100, "icon": "mortar",
+		"desc": "For experienced keepers. Walls hold them out where the Mortars fall; little guards the fire up close."},
+	## Unlockable: the riskiest kit. Little Kindle, lots of Ashes, big Torch rolls.
+	"gambler": {"name": "Gambler's Set", "dice": ["crazy", "ember", "ashen_torch"], "unlock": "gamblers_set",
+		"desc": "Roll the bones. A little of everything, and a lot of luck."},
+}
 const DAWN_REROLL_FLAME := 5.0   ## Oath of Dawn Offerings: reroll cost
 const DAWN_REROLL_ESSENCE := 3
 
@@ -293,12 +463,16 @@ const UNLOCKS := {
 		"hint": "Skip 10 Dawn Offerings."},
 	"crazy": {"type": "die", "ref": "crazy", "stat": "nights_won", "goal": 1,
 		"hint": "Survive night 1."},
+	"stalwart": {"type": "die", "ref": "stalwart", "stat": "stalwart_feats", "goal": 1,
+		"hint": "Have 3 Ember Walls up in one night, or raise a Steam Vent to level 3."},
 	"steady_hands": {"type": "oath", "ref": "steady_hands", "stat": "night_2_won", "goal": 1,
 		"hint": "Survive night 2."},
 	"ash_clouds": {"type": "oath", "ref": "ash_clouds", "stat": "ashes_rolled", "goal": 50,
 		"hint": "Roll 50 Ashes."},
 	"mender": {"type": "die", "ref": "mender", "stat": "flame_healed", "goal": 200,
 		"hint": "Heal 200 flame across all runs."},
+	"tinderbox": {"type": "die", "ref": "tinderbox", "stat": "big_banish_waves", "goal": 1,
+		"hint": "Banish 15 spirits in one wave."},
 	"gambler": {"type": "oath", "ref": "gambler", "stat": "big_reroll_waves", "goal": 1,
 		"hint": "Reroll 3 or more times in one wave."},
 	"swamp": {"type": "route", "ref": "swamp", "stat": "routes_chosen", "goal": 10,
@@ -307,6 +481,14 @@ const UNLOCKS := {
 		"hint": "Reach night 12. Appears from night 9.", "hidden": true},
 	"paolo": {"type": "member", "ref": "priest", "stat": "chapel_nights_won", "goal": 1,
 		"hint": "Survive a night in the Sunken Chapel.", "hidden": true},
+	"starting_kits": {"type": "misc", "ref": "starting_kits", "stat": "nights_won", "goal": 1,
+		"hint": "Survive night 1."},
+	"gamblers_set": {"type": "misc", "ref": "gamblers_set", "stat": "crazy_pair_nights", "goal": 1,
+		"hint": "Survive a night with 2 Crazy Dice in your loadout."},
+	"wayfarers_set": {"type": "misc", "ref": "wayfarers_set", "stat": "wayfarer_nights", "goal": 1,
+		"hint": "Survive a night at the Swamp Turnpike and one at the Sunken Chapel.", "hidden": true},
+	"history": {"type": "misc", "ref": "history", "stat": "runs_won", "goal": 1,
+		"hint": "Finish a run.", "hidden": true},
 	"heavy_support": {"type": "misc", "ref": "heavy_support", "stat": "night_3_won", "goal": 1,
 		"hint": "Survive night 3."},
 	"warden_helm": {"type": "outfit", "ref": "helm", "stat": "night_4_won", "goal": 1,
@@ -426,6 +608,10 @@ const ASH_BUCKET_HEAL := 1.0     ## Oath of Ash Buckets: flame per unused Ashes
 const BANKED_PER_ASH := 0.06     ## Oath of the Banked Fire: + damage per unused Ashes
 const BANKED_CAP := 0.30
 const NIGHT_WATCH := 0.15   ## Oath of the Night Watch: + damage in wave 3
+const OATH_UNFIT_WEIGHT := 0.5   ## offer weight of an Oath whose faces you don't own
+const DEEP_BURN := 1.5     ## Oath of Deep Burns: Brazier burn duration ×
+const FIRST_LIGHT := 0.15   ## Oath of First Light: + damage in wave 1
+const MASTERWORK := 0.15    ## Oath of Masterwork: level-3 defenses, Char at Kindle 3, and fire heals then
 const SIMPLICITY_DAWN := 3.0     ## Oath of Simplicity: + dawn heal per leg number
 const SIMPLICITY_RATE := 1.05    ## ... and Char's fire rate
 ## Ember Wall, levels 1..3: hp, and burn damage per second to spirits held at it.
@@ -507,6 +693,93 @@ const QUICK_REWARDS := {
 	"heavy_support": {"name": "Heavy Support Fire", "icon": "mortar",
 		"desc": "Wave 3: Char lobs mortar shots. +50% damage, a blast and double range, but slower shots."},
 }
+## Misc unlocks that aren't Quick Rewards: what the Unlocks list shows for them.
+const MISC_UNLOCKS := {
+	"starting_kits": {"name": "Starting Kits", "icon": "hearth",
+		"desc": "Before a run, pick one of three starting dice sets, or keep the Default."},
+	"gamblers_set": {"name": "Gambler's Set", "icon": "gambler",
+		"desc": "A starting kit: Crazy Die, Ember Die, Ashen Torch Die."},
+	"wayfarers_set": {"name": "Wayfarer's Set", "icon": "votive",
+		"desc": "A starting kit: Bog Die, Votive Die, Ember Die."},
+	"history": {"name": "History", "icon": "hearth",
+		"desc": "A History page on the main menu: your last runs, your bests and a bestiary."},
+}
+
+## History (main menu, unlocked by finishing a run): how many runs are kept
+## one by one (older ones only live on in the lifetime totals).
+const HISTORY_RUNS := 10
+## The Enemies tab of the bestiary, in order: what each spirit does and a line
+## of lore. An entry fills in once that spirit has been banished.
+const BESTIARY := {
+	"wisp": {"name": "Wisp", "where": "Every camp",
+		"does": "Drifts down a trail and gnaws at the fire.",
+		"lore": "Cold and curious, they come for any light left burning.",
+		"lore2": "Some say each one was a candle someone forgot to blow out."},
+	"mist_wisp": {"name": "Mist Wisp", "where": "Every camp",
+		"does": "Quick. While it is near, its chill slows Char's attacks.",
+		"lore": "Where it passes, breath fogs and fingers stiffen.",
+		"lore2": "Old drovers wrap their lanterns in wool when the mist comes in."},
+	"mud_wisp": {"name": "Mud Wisp", "where": "Swamp Turnpike",
+		"does": "Slow. May drag itself back out of the mud once, slower still. Pays Essence.",
+		"lore": "The swamp keeps what it takes, and gives it back worse.",
+		"lore2": "Ferrymen won't cross the Turnpike after dark. They've seen what climbs out."},
+	"bellringer": {"name": "Bellringer", "where": "Sunken Chapel",
+		"does": "Tolls every few seconds, hastening the spirits around it. Pays Essence.",
+		"lore": "Once it called the faithful to prayer. Now it calls the dark.",
+		"lore2": "Its bell has no clapper. Nobody knows what it strikes."},
+	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
+		"does": "Tough. Zaps the fire from range until it is banished.",
+		"lore": "It hums like a storm that hasn't decided where to land.",
+		"lore2": "It only comes late in the night, when the fire is tired."},
+	"sun_ray": {"name": "Midnight Sun Ray", "where": "Called up by Helio",
+		"does": "Tiny and very fast.",
+		"lore": "A splinter of a sun that should not rise.",
+		"lore2": "They burn out by dawn, and Helio never mourns them."},
+	"crown_guard": {"name": "Crown Guard", "where": "Walks with Cinderhal",
+		"does": "Circles the Ember King, and marches on the fire when his Coronation starts.",
+		"lore": "Sworn to a king of cinders, they never leave his side.",
+		"lore2": "Each guard was a courtier who swore an oath too binding to break."},
+	"phantom_wisp": {"name": "Phantom Wisp", "where": "Raised by Frederick",
+		"does": "Races through the Phantom's fog.",
+		"lore": "Half there, half memory, all hunger.",
+		"lore2": "Frederick's wisps remember being people. They just can't remember who."},
+}
+## Bestiary milestones: banish this many of one spirit for bronze, silver and
+## gold (the entry's frame takes the colour; silver reveals a second line of lore).
+const BESTIARY_TIERS := [10, 100, 500]
+const BOSS_TIERS := [2, 5, 10]
+const TIER_NAMES := ["Bronze", "Silver", "Gold"]
+const TIER_COLORS := [Color("#c07a43"), Color("#c9d1dc"), Color("#ffcf4a")]
+## Bestiary rewards: Essence for the first banish of each entry, and for
+## filling a whole tab.
+const FIRST_BANISH_ESSENCE := 5
+const FIRST_BOSS_ESSENCE := 20
+const ENEMIES_DONE_ESSENCE := 50
+const BOSSES_DONE_ESSENCE := 100
+## Bosses' second line of lore (revealed at silver).
+const BOSS_LORE2 := {
+	"dark_wisp": "He isn't cruel. He simply doesn't understand why anyone would want the light.",
+	"helio": "Every summer solstice, the shadows on the old road point the wrong way.",
+	"sierra": "Her dives are always aimed at the brightest thing she can see.",
+	"phantom": "Frederick was a lamplighter. He still walks his old route.",
+	"lantern_thief": "His coat clinks when he runs. Dozens of stolen flames, all still lit.",
+	"boris": "The buckler was a church door once. He didn't ask.",
+	"ember_king": "His crown is made of the embers of every camp he snuffed out.",
+	"horace": "He keeps a ledger of every blow he's taken, in a hand nobody can read.",
+	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
+}
+## The Bosses tab: a line of lore each (what they do comes from their "brief").
+const BOSS_LORE := {
+	"dark_wisp": "Where Carl drifts, even fire forgets how to shine.",
+	"helio": "A sun that rises at midnight, and burns all the same.",
+	"sierra": "She catches the last light of day and keeps it for herself.",
+	"phantom": "He never reaches the fire. He doesn't need to.",
+	"lantern_thief": "Every lamp on the old road is missing. He knows where they went.",
+	"boris": "Behind the buckler, something big and very patient.",
+	"ember_king": "Cinderhal was a fire once, too. He wants his crown back.",
+	"horace": "He learns from every wound. Never hit him the same way twice.",
+	"robert": "His altars still remember his name. Break them, and he bleeds.",
+}
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
 const HEAVY_DAMAGE := 1.5
@@ -565,6 +838,8 @@ const MAX_DIE_COPIES := 3   ## a die kind leaves the offerings once owned this m
 const DAWN_DICE := 2
 const DAWN_OATHS := 2
 const SKIP_FLAME := 4.0
+const PLENTY_SKIP_FLAME := 6.0   ## Oath of the Plentiful Dawn: flame per skip
+const PLENTY_REROLL_CHANCE := 0.33   ## ...chance a skipped row gets a free reroll next dawn
 ## Oath rarity. Weights are used from the third dawn on; the first dawn offers
 ## Commons only, the second Commons and Uncommons. A Unique can still slip into
 ## those early dawns with UNIQUE_EARLY_CHANCE, for the odd god run.
@@ -581,7 +856,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 	var pool := []
 	for id in DICE:
-		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)):
+		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
 	while out.size() < DAWN_DICE and not pool.is_empty():
@@ -606,8 +881,9 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(id)):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
+	var have := owned_faces()
 	var out := []
 	while out.size() < DAWN_OATHS and not left.is_empty():
 		var tier := oath_rarity_roll(rng, night_idx)
@@ -615,7 +891,7 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 		for k in range(RARITY_ORDER.find(tier), -1, -1):
 			var of_tier := left.filter(func(id): return OATHS[id].get("rarity", "common") == RARITY_ORDER[k])
 			if not of_tier.is_empty():
-				pick = of_tier[rng.randi() % of_tier.size()]
+				pick = _weighted_oath(rng, of_tier, have)
 				break
 		if pick == "":
 			pick = left[rng.randi() % left.size()]
@@ -623,12 +899,40 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 		out.append(pick)
 	return out
 
+## Faces (base kinds) and die kinds on the dice owned this run.
+static func owned_faces() -> Dictionary:
+	var have := {}
+	for k in Run.pool:
+		have[k] = true
+		for f in DICE[k]["faces"]:
+			have[base_face(f)] = true
+	return have
+
+## An Oath whose "needs" (faces or die kinds, any one will do) the player
+## doesn't own is OATH_UNFIT_WEIGHT as likely to be offered.
+static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Dictionary) -> String:
+	var ws := []
+	var tot := 0.0
+	for id in ids:
+		var w := 1.0
+		var needs: Array = OATHS[id].get("needs", [])
+		if not needs.is_empty() and not needs.any(func(n): return have.has(n)):
+			w = OATH_UNFIT_WEIGHT
+		ws.append(w)
+		tot += w
+	var r := rng.randf() * tot
+	for i in ids.size():
+		r -= ws[i]
+		if r <= 0.0:
+			return ids[i]
+	return ids[-1]
+
 ## Up to `count` unsworn Oaths of Uncommon rarity or better, weighted by rarity
 ## (Lights in the Trees' cache).
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(id)):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():
@@ -704,6 +1008,8 @@ const FACE_INFO := {
 		"desc": "Place on the fire: heals 10 flame. Char's level doesn't change."},
 	"ward": {"name": "Ash Ward", "color": Color("#b9a8d8"),
 		"desc": "Place on the fire. When the fire falls to half flame this wave, it pulses: every spirit 50% slower for 3s (+1.5s per extra Ward)."},
+	"spark": {"name": "Spark", "color": Color("#ffe066"),
+		"desc": "Place on the fire: rerolls one of your unused dice (Ashes first, attacks last). This wave, Char and every defense that fires attack 1% faster per spirit banished, up to +15%. Sparks stack."},
 	"ashes": {"name": "Ashes", "color": Color("#8a8078"),
 		"desc": "Cold ashes. Does nothing: reroll it or leave it."},
 }
@@ -822,10 +1128,10 @@ const SPIRITS := {
 	## trick_pause and flips the gate, then goes the new way. Tap the gate to flip it back.
 	"trickster_wisp": {"hp": 12.0, "speed": 50.0, "damage": 6.0, "size": 0.9, "color": Color("#ff6fbf"),
 		"glow": Color("#4fe3d2"), "trick_pause": 0.4},
-	## Elite, wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
+	## Elite ("elite": true; the Giant-Slayer hits these harder), wave 3 only: a yellow Wisp in red crackle. Stops short of the fire and
 	## zaps it every zap_every seconds until banished. zap_range is from the fire's
 	## centre, kept under Char's shortest reach so he can always hit it.
-	"charged_wisp": {"hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
+	"charged_wisp": {"elite": true, "hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
 		"zap_range": 80.0, "zap_every": 2.0},
 	## Boss: Carl, the Dark Wisp. A big, slow black Wisp with a lavender glow.
 	## Light defenses (LIGHT_DEFENSES) inside his dim_range fire dim slower. He
