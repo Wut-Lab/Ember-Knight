@@ -868,6 +868,18 @@ func _beast_row(id: String) -> Control:
 	return row
 
 
+var _silhouette_mat: ShaderMaterial
+
+
+func _silhouette() -> ShaderMaterial:
+	if not _silhouette_mat:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.36, 0.33, 0.44, COLOR.a); }"
+		_silhouette_mat = ShaderMaterial.new()
+		_silhouette_mat.shader = sh
+	return _silhouette_mat
+
+
 ## A small framed portrait, drawn live as in battle; a dark shape until banished.
 func _portrait(id: String, known: bool) -> Control:
 	var px := 84.0
@@ -893,6 +905,6 @@ func _portrait(id: String, known: bool) -> Control:
 	holder.position = Vector2(px / 2, px / 2 + 1.7 * r)
 	holder.add_child(sp)
 	if not known:
-		holder.modulate = Color(0.0, 0.0, 0.0, 0.9)
+		sp.material = _silhouette()   # one flat colour: the shape, nothing else
 	pic.add_child(holder)
 	return pic
