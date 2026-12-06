@@ -391,6 +391,13 @@ const OATHS := {
 		"short": "Brazier burns last 50% longer.",
 		"desc": "The embers sink in and keep burning.\n\nSpirits set smouldering by a Brazier burn 50% longer (4.5s instead of 3s).",
 	},
+	"plentiful_dawn": {
+		"name": "Oath of the Plentiful Dawn",
+		"rarity": "common",
+		"icon": "kindle",
+		"short": "Skips give +6 flame, and may earn a free reroll of that row next dawn.",
+		"desc": "The sunrise rewards patience.\n\nSkipping a dawn offering gives +6 flame instead of +4, and that row has a 33% chance to come with a free Reroll button at the next dawn.",
+	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
@@ -751,6 +758,8 @@ const MAX_DIE_COPIES := 3   ## a die kind leaves the offerings once owned this m
 const DAWN_DICE := 2
 const DAWN_OATHS := 2
 const SKIP_FLAME := 4.0
+const PLENTY_SKIP_FLAME := 6.0   ## Oath of the Plentiful Dawn: flame per skip
+const PLENTY_REROLL_CHANCE := 0.33   ## ...chance a skipped row gets a free reroll next dawn
 ## Oath rarity. Weights are used from the third dawn on; the first dawn offers
 ## Commons only, the second Commons and Uncommons. A Unique can still slip into
 ## those early dawns with UNIQUE_EARLY_CHANCE, for the odd god run.
