@@ -755,6 +755,10 @@ const BESTIARY := {
 		"does": "Races through the Phantom's fog.",
 		"lore": "Half there, half memory, all hunger.",
 		"lore2": "Frederick's wisps remember being people. They just can't remember who."},
+	"ash_wisp": {"name": "Ash Wisp", "where": "Shed by Ana",
+		"does": "Small and quick. Scatters onto the lanes beside the Queen of Ash.",
+		"lore": "Grey flakes that forgot to stop burning.",
+		"lore2": "Ana does not command them. They simply fall from her, the way ash falls from any fire."},
 }
 ## Bestiary milestones: banish this many of one spirit for bronze, silver and
 ## gold (the entry's frame takes the colour; silver reveals a second line of lore).
@@ -781,6 +785,7 @@ const BOSS_LORE2 := {
 	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
 	"sheldon": "He has never missed. He has also never stayed awake for a seventh shot.",
 	"monty": "Miners say the ground hums before he breaks it. They say it with dirt still in their teeth.",
+	"ana": "She was the hearth of a great hall once. When it burned, she stayed to mourn it, and became what was left.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
 const BOSS_LORE := {
@@ -795,6 +800,7 @@ const BOSS_LORE := {
 	"robert": "His altars still remember his name. Break them, and he bleeds.",
 	"sheldon": "Far out on the road, a crossbow creaks, and somebody yawns.",
 	"monty": "He doesn't knock. He comes up through the floor.",
+	"ana": "Every flake that falls from her still burns. Every one remembers.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
@@ -1273,6 +1279,15 @@ const SPIRITS := {
 		"hint": ["Red Altars rise the wave before he comes, sealed until he arrives. His worshippers' stones guard him.", "Break them, and a god can bleed."],
 		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
 		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
+	## Ana, Queen of Ash: art only so far (not in a boss pool yet).
+	"ana": {"name": "Ana, Queen of Ash", "boss": true, "hp": 280.0, "speed": 16.0, "damage": 50.0,
+		"size": 2.8, "color": Color("#8f8a84"), "bar_color": Color("#d9d2c8"),
+		"hint": ["She never walks alone for long.", "Ash scatters. Be ready for many."],
+		"shed_at": [0.75, 0.5, 0.25, 0.0], "shed_pause": 1.0, "minion": "ash_wisp", "shed_sfx": "ana_shed",
+		"brief": ["Very slow and very tough.",
+			"Each time she loses a quarter of her flame, and when she falls, she sheds 3 Ash Wisps: one on her lane and one on each lane beside it.",
+			"Splash, Vents and Braziers sweep up the ash. Guard the lanes beside hers."],
+		"blurb": "sheds Ash Wisps onto nearby lanes as she burns down", "arrive_sfx": "ana_arrive"},
 	## Robert's altar: a crimson-and-gold statue of him on a stone plinth. Doesn't move;
 	## defenses fire on it only when no spirit is in reach.
 	"red_altar": {"hp": 46.8, "speed": 0.0, "damage": 0.0, "size": 1.0, "color": Color("#c0303a")},
@@ -1295,6 +1310,7 @@ const SPIRITS := {
 		"brief": ["He stops 280 from the fire, out of Char's reach, and bolts it every 4 seconds.", "He raises Phantom Wisps, which race through his fog.", "Once stopped, he slowly fades away on his own."],
 		"blurb": "haunts the middle of a trail, bolting the fire and raising Phantom Wisps", "arrive_sfx": "phantom_arrive"},
 	## Frederick's minion: a small, weak, see-through copy of him. Speeds up in his fog.
+	"ash_wisp": {"hp": 10.0, "speed": 46.0, "damage": 4.0, "size": 0.7, "color": Color("#8f877e")},
 	"phantom_wisp": {"hp": 10.0, "speed": 50.0, "damage": 3.0, "size": 0.7, "color": Color("#c4d2ff")},
 }
 
@@ -1305,7 +1321,7 @@ const SPIRITS := {
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra", "sheldon"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris", "monty"],   # leg 2
-	["ember_king", "horace", "robert"],   # leg 3: the final bosses
+	["ember_king", "horace", "robert", "ana"],   # leg 3: the final bosses
 ]
 
 

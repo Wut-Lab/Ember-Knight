@@ -12,6 +12,7 @@ signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
 signal sniped(spirit)          ## Sheldon's bolt hits the fire
 signal dozed_off(spirit)       ## Sheldon fell asleep and drifted away (not banished)
 signal surfaced(spirit, link)  ## Monty broke ground (link: the gate that brought him up, or null)
+signal shed(spirit)             ## Ana sheds a scatter of Ash Wisps
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -61,6 +62,8 @@ var _since_shot := 9.0     ## time since his last bolt (string slack, then reloa
 var _doze_out := -1.0      ## time into his final doze (-1: still awake)
 var dig_at := 0.0          ## >0 (Monty): distance along his lane where he digs in (set by the battle)
 var mole := 0              ## Monty: 0 plodding in, 1 digging, 2 buried, 3 surfaced
+var shed_t := 0.0          ## Ana: >0 while she stands shedding her ash
+var _shed_i := 0           ## Ana: how many of her shed points she has passed
 var buried := false        ## underground: nothing can target or hit him (burns still tick)
 var _mole_fx := 9.0        ## time since his last change of state
 var _clods: Array = []     ## [offset, velocity, size, life] dirt flung up as he digs or breaks ground
@@ -394,6 +397,13 @@ func hit(amount: float, flash := true, src := "") -> void:
 	hp -= amount
 	if flash:
 		_flash = 0.12
+	if kind == "ana":   # each quarter of her flame lost (and her fall) sheds Ash Wisps
+		var sa: Array = Defs.SPIRITS[kind]["shed_at"]
+		while _shed_i < sa.size() and hp <= max_hp * sa[_shed_i]:
+			_shed_i += 1
+			if hp > 0.0:
+				shed_t = Defs.SPIRITS[kind]["shed_pause"]
+			shed.emit(self)
 	if hp <= 0.0 and not revived and revive_chance > 0.0 and Run.rng.randf() < revive_chance:
 		var d: Dictionary = Defs.SPIRITS[kind]
 		revived = true
@@ -450,6 +460,11 @@ func _process(delta: float) -> void:
 			return
 	if liege != null:
 		_guard_tick(delta)
+		return
+	if shed_t > 0.0:   # Ana stands still while the ash falls off her
+		shed_t -= delta
+		position = board.proj(world)
+		queue_redraw()
 		return
 	if crowning():
 		_crown -= delta
@@ -870,6 +885,9 @@ func _draw() -> void:
 	if kind == "monty":
 		_draw_monty()
 		return
+	if kind == "ana":
+		_draw_ana()
+		return
 	if kind == "crown_guard":
 		_draw_guard()
 		return
@@ -990,6 +1008,17 @@ func _draw() -> void:
 		_draw_jester_hat(s, alpha)
 	if glitch:
 		_draw_pixel_flakes(s, alpha)
+	if kind == "ash_wisp":   # Ash Wisp: ember cracks through the ash and a glowing speck
+		var eg := 0.7 + 0.3 * sin(_t * 5.0 + dist * 0.1)
+		var ec := Color(1.0, 0.55, 0.2)
+		var ep := Vector2(s * 0.38, s * 0.42)
+		draw_texture_rect(_glow_tex(), Rect2(ep - Vector2.ONE * s * 0.8, Vector2.ONE * s * 1.6), false, Color(1.0, 0.45, 0.1, 0.8 * eg * alpha))
+		for cr in [[Vector2(-s * 0.92, s * 0.32), Vector2(-s * 0.62, s * 0.48), Vector2(-s * 0.5, s * 0.78)],
+				[ep, Vector2(s * 0.1, s * 0.62), Vector2(-s * 0.12, s * 0.78)],
+				[ep, Vector2(s * 0.72, s * 0.18), Vector2(s * 0.86, -s * 0.12)]]:
+			draw_polyline(PackedVector2Array(cr), Color(ec, 0.35 * eg * alpha), maxf(2.0, s * 0.2), true)
+			draw_polyline(PackedVector2Array(cr), Color(1.0, 0.8, 0.45, 0.95 * eg * alpha), maxf(1.0, s * 0.07), true)
+		draw_circle(ep, s * 0.17, Color(1.0, 0.82, 0.5, eg * alpha))
 	if kind == "sun_ray":   # furious brows
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * s * 0.62, -s * 0.36) + look, Vector2(side * s * 0.08, -s * 0.08) + look, ink, maxf(2.0, s * 0.16))
@@ -1961,6 +1990,236 @@ func _draw_clods(vs: float, alpha: float) -> void:
 	for c in _clods:
 		var k: float = 1.0 - c[3] / 0.7
 		draw_circle(c[0] * vs, c[2] * vs, Color(0.33, 0.23, 0.14, alpha * k))
+
+
+## Ana, Queen of Ash: a tall ash-grey Wisp cracked with glowing ember seams, in
+## a long tattered gown and veil of ash crumbling into flakes at the hem, a
+## crown of charred thorned branches with ember tips, pale sorrowful eyes, and
+## an iron thurible swinging on a chain, pouring ash smoke. Ash drifts up off
+## her all the time.
+func _draw_ana() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var t := _t
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var f := -1.0 if fwd.x < -0.01 else 1.0
+	var bob: float = sin(t * 1.1) * s * 0.04
+	_oval(Vector2(0, 2), s * 1.1, s * 0.3, Color(0, 0, 0, 0.35 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var ember := Color(1.0, 0.52, 0.18)
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.7)
+	# Glow: pale ash-white all round, a smouldering ember glow low down.
+	var gr := s * 2.8 * (1.0 + sin(t * 1.2) * 0.04)
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr * 1.1, gr * 2.0, gr * 2.2), false, Color(0.92, 0.9, 0.86, 0.3 * alpha))
+	var er := s * 1.7
+	draw_texture_rect(_glow_tex(), Rect2(-er, s * 0.9 - er, er * 2.0, er * 2.0), false, Color(ember, 0.28 * alpha))
+	# High collar: a fan of stiff ash rising behind her, ribbed, ember-edged.
+	var hc := Vector2.ZERO
+	var hr := s
+	var fan := PackedVector2Array([hc + Vector2(-hr * 0.78, hr * 0.2)])
+	for i in 13:
+		var a := lerpf(PI * 1.02, PI * 1.98, i / 12.0)
+		var rr := hr * (1.48 + 0.04 * (1 if i % 2 == 0 else -1))
+		fan.append(hc + Vector2(cos(a) * rr, sin(a) * rr * 0.92 + hr * 0.1))
+	fan.append(hc + Vector2(hr * 0.78, hr * 0.2))
+	draw_colored_polygon(fan, Color(col.darkened(0.4), alpha))
+	for i in range(1, fan.size() - 1):
+		draw_line(hc + Vector2(0, hr * 0.15), fan[i], Color(0.14, 0.12, 0.11, 0.7 * alpha), maxf(1.0, s * 0.025), true)
+	draw_polyline(fan, Color(ember, 0.5 * alpha), maxf(1.0, s * 0.028), true)
+	# Body: an ash-grey wisp, like any other, cracked with ember seams.
+	draw_circle(hc, hr * 1.04, Color(0.1, 0.09, 0.09, alpha))
+	draw_circle(hc, hr, Color(col, alpha))
+	draw_circle(hc + Vector2(-f * hr * 0.25, -hr * 0.3), hr * 0.5, Color(col.lightened(0.18), 0.7 * alpha))
+	# Ember cracks: glowing seams through the ash, each a soft wide glow laid in
+	# a few passes under a thin bright core, with small branches, so they sink in.
+	var pulse := 0.6 + 0.4 * sin(t * 1.8) + shed_t * 1.2   # flares as she sheds
+	var seams := [
+		[Vector2(-0.98, -0.12), Vector2(-0.78, -0.02), Vector2(-0.74, 0.22), Vector2(-0.58, 0.36)],
+		[Vector2(0.96, -0.24), Vector2(0.78, -0.04), Vector2(0.82, 0.2), Vector2(0.66, 0.38)],
+		[Vector2(-0.62, -0.78), Vector2(-0.5, -0.6), Vector2(-0.6, -0.46)],
+		[Vector2(0.55, -0.82), Vector2(0.5, -0.62), Vector2(0.64, -0.48)],
+		[Vector2(-0.3, 0.42), Vector2(-0.12, 0.3), Vector2(0.04, 0.4)],
+		[Vector2(0.88, 0.42), Vector2(0.7, 0.5)],
+		[Vector2(-0.9, 0.45), Vector2(-0.76, 0.5)],
+	]
+	var branches := [[0, 1, Vector2(-0.88, 0.1)], [1, 2, Vector2(0.95, 0.3)], [3, 1, Vector2(0.38, -0.56)], [4, 1, Vector2(-0.16, 0.18)]]
+	for bi in branches:
+		seams.append([seams[bi[0]][bi[1]], bi[2]])
+	for k in seams.size():
+		var seam: Array = seams[k]
+		var pts := PackedVector2Array()
+		for q in seam:
+			pts.append(hc + q * hr)
+		var gk := pulse * (0.85 + 0.15 * sin(t * 2.3 + k * 1.9))
+		for pass_i in 3:   # the soft glow, widest and faintest first
+			var wd := s * (0.2 - pass_i * 0.055)
+			draw_polyline(pts, Color(ember, (0.08 + pass_i * 0.07) * gk * alpha), maxf(2.0, wd), true)
+		draw_polyline(pts, Color(1.0, 0.68, 0.32, 0.8 * gk * alpha), maxf(1.2, s * 0.04), true)
+		draw_polyline(pts, Color(1.0, 0.88, 0.6, 0.7 * gk * alpha), maxf(0.6, s * 0.015), true)
+	# What's left of the gown: a short ash shawl wrapped round her lower half,
+	# its ragged edge smouldering.
+	var sh := PackedVector2Array()
+	for i in 13:   # the top edge, a soft curve across her middle
+		var u := i / 12.0
+		var x := lerpf(-0.97, 0.97, u)
+		sh.append(hc + Vector2(x * hr * 0.9, hr * (0.45 + 0.08 * (1.0 - pow(x, 2.0)))))
+	var n := 12
+	for i in n + 1:   # the hem, right to left: tatters that flutter
+		var u := float(i) / n
+		var x := lerpf(1.0, -1.0, u)
+		var drop := (0.08 if i % 2 == 0 else -0.04) + 0.03 * sin(t * 2.2 + i * 1.7)
+		var y := 1.12 - 0.22 * x * x + drop
+		sh.append(hc + Vector2(x * hr * 1.32, y * hr))
+	draw_colored_polygon(sh, Color(col.darkened(0.32), alpha))
+	for k in 3:   # folds, one with a thread of ember
+		var x0 := lerpf(-0.5, 0.5, k / 2.0)
+		var a := hc + Vector2(x0 * hr, hr * 0.56)
+		var b := hc + Vector2(x0 * hr * 1.9, hr * 1.06)
+		draw_line(a, b, Color(0.18, 0.16, 0.15, 0.5 * alpha), maxf(1.2, s * 0.04), true)
+		if k == 1:
+			draw_line(a, b, Color(ember, (0.4 + 0.3 * pulse) * alpha), maxf(0.8, s * 0.015), true)
+	var sh_out := sh.duplicate()
+	sh_out.append(sh[0])   # close it: the left side, hem back up to the top edge
+	draw_polyline(sh_out, Color(0.1, 0.09, 0.09, 0.9 * alpha), maxf(1.0, s * 0.025), true)
+	for i in range(14, sh.size(), 2):
+		var g := 0.5 + 0.5 * sin(t * 3.0 + i * 2.1)
+		draw_circle(sh[i] - Vector2(0, s * 0.02), s * 0.03, Color(ember, (0.35 + 0.5 * g) * alpha))
+	# Face: pale almond eyes, pointed at the corners, with grey irises, a soft
+	# smoky lid, and a lash line that flicks out at the outer corner, under brows
+	# raised at the middle (sorrow).
+	var look := Vector2(f * hr * 0.04, 0)
+	for side in [-1.0, 1.0]:
+		var c: Vector2 = hc + Vector2(side * hr * 0.3, -hr * 0.1) + look
+		var w := hr * 0.16
+		var eh := hr * 0.085
+		var top := PackedVector2Array()
+		var bot := PackedVector2Array()
+		for i in 13:
+			var x := lerpf(-1.0, 1.0, i / 12.0)
+			top.append(c + Vector2(x * w, -eh * (1.0 - x * x) + side * x * eh * 0.15))
+			bot.append(c + Vector2(x * w, eh * 0.75 * (1.0 - x * x) + side * x * eh * 0.15))
+		var lid := PackedVector2Array()   # eyeshadow: a soft band over the whole lid, corner to corner
+		for i in 13:
+			var x := lerpf(-1.08, 1.08, i / 12.0)
+			lid.append(c + Vector2(x * w, -eh * (1.0 - minf(1.0, x * x)) + side * x * eh * 0.15 + eh * 0.1))
+		for i in range(12, -1, -1):
+			var x := lerpf(-1.08, 1.08, i / 12.0)
+			lid.append(c + Vector2(x * w, -eh * (1.0 - minf(1.0, x * x)) + side * x * eh * 0.15 - eh * (0.75 + 0.6 * (1.0 - minf(1.0, x * x)))))
+		draw_colored_polygon(lid, Color(0.45, 0.36, 0.45, 0.45 * alpha))
+		draw_colored_polygon(lid, Color(0.45, 0.36, 0.45, 0.45 * alpha))
+		var eye := top.duplicate()
+		for i in range(bot.size() - 1, -1, -1):
+			eye.append(bot[i])
+		draw_colored_polygon(eye, Color(0.97, 0.96, 0.94, alpha))
+		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.7, Color(0.5, 0.52, 0.58, alpha))   # iris
+		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.32, Color(0.12, 0.11, 0.13, alpha))
+		draw_circle(c + look * 0.5 + Vector2(-eh * 0.25, -eh * 0.2), eh * 0.15, Color(1, 1, 1, 0.9 * alpha))   # catchlight
+		var liner := top.duplicate()   # inner corner to outer, then the wing
+		if side < 0.0:
+			liner.reverse()
+		liner.resize(liner.size() - 1)   # leave the corner off: the wing sweeps out from the lid line
+		liner.append(c + Vector2(side * w * 1.36, -eh * 0.45))
+		draw_polyline(liner, Color(0.08, 0.06, 0.07, alpha), maxf(1.4, s * 0.032), true)
+		draw_polyline(bot, Color(0.2, 0.18, 0.2, 0.5 * alpha), maxf(0.8, s * 0.015), true)
+		draw_line(c + Vector2(-side * hr * 0.1, -hr * 0.3), c + Vector2(side * hr * 0.18, -hr * 0.23), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.035), true)   # inner end raised: sorrow
+	# Crown: a circlet of charred branches round her brow, its tines fanning out
+	# (tallest in the middle, forked, with side thorns), the tips glowing like embers.
+	var bandc := hc + Vector2(0, -hr * 0.58)
+	var band := PackedVector2Array()
+	for i in 25:
+		var a := lerpf(0.0, PI, i / 24.0)
+		band.append(bandc + Vector2(cos(a) * hr * 0.86, sin(a) * hr * 0.16))
+	draw_polyline(band, Color(0.1, 0.08, 0.07, alpha), maxf(2.5, s * 0.09), true)
+	draw_polyline(band, Color(0.34, 0.25, 0.2, alpha), maxf(1.0, s * 0.03), true)
+	for i in 7:
+		var u := (i - 3) / 3.0   # -1 .. 1 across the brow
+		var base := bandc + Vector2(u * hr * 0.8, hr * 0.16 * sqrt(maxf(0.0, 1.0 - u * u)) - hr * 0.02)
+		var ln := hr * (0.62 - 0.24 * absf(u)) * (1.0 if i % 2 == 1 or i == 3 else 0.85)
+		var dir := Vector2(u * 0.55, -1.0).normalized()
+		var tip := base + dir * ln
+		var mid := base + dir * ln * 0.55 + Vector2(-dir.y, dir.x) * hr * 0.04 * (1 if i % 2 else -1)
+		var dark := Color(0.1, 0.08, 0.07, alpha)
+		draw_polyline(PackedVector2Array([base, mid, tip]), dark, maxf(1.8, s * 0.06), true)
+		draw_polyline(PackedVector2Array([base, mid, tip]), Color(0.36, 0.27, 0.22, alpha), maxf(0.7, s * 0.02), true)
+		var tips := [tip]
+		if absf(u) < 0.5:   # the middle three fork near the top
+			var fk := mid.lerp(tip, 0.5)
+			var tip2 := fk + (dir.rotated(0.6 if u >= 0.0 else -0.6)) * ln * 0.35
+			draw_line(fk, tip2, dark, maxf(1.4, s * 0.045), true)
+			tips.append(tip2)
+		var th := mid + dir.rotated(-1.1 if u <= 0.0 else 1.1) * hr * 0.14   # a side thorn
+		draw_line(mid, th, dark, maxf(1.2, s * 0.035), true)
+		for tp in tips:
+			var g := 0.55 + 0.45 * sin(t * 2.4 + u * 5.0)
+			draw_texture_rect(_glow_tex(), Rect2(tp - Vector2.ONE * s * 0.13, Vector2.ONE * s * 0.26), false, Color(ember, 0.6 * g * alpha))
+			draw_circle(tp, s * 0.032, Color(1.0, 0.8, 0.45, (0.6 + 0.4 * g) * alpha))
+	draw_set_transform(Vector2.ZERO)
+	_draw_thurible(s, f, bob, alpha)
+	_draw_ash_flakes(s, bob, alpha)
+
+
+## Ana's thurible: a pierced iron censer on a chain, swinging at her side; ember
+## light shows through its holes and ash smoke curls up out of it.
+func _draw_thurible(s: float, f: float, bob: float, alpha: float) -> void:
+	var c := Vector2(0, -s * 1.7 + bob)
+	var hang := c + Vector2(f * s * 1.1, -s * 0.05)
+	var sw := sin(_t * 1.6) * 0.32
+	var down := Vector2(sin(sw), cos(sw))
+	var L := s * 1.05
+	var pot := hang + down * L
+	var iron := Color(0.28, 0.27, 0.28, alpha)
+	var iron_lt := Color(0.55, 0.53, 0.52, alpha)
+	var ember := Color(1.0, 0.55, 0.2)
+	for i in 9:   # chain links, alternately face-on and edge-on
+		var p := hang + down * L * (i + 0.5) / 9.0
+		if i % 2 == 0:
+			draw_arc(p, s * 0.045, 0.0, TAU, 8, iron_lt, maxf(1.0, s * 0.02))
+		else:
+			draw_line(p - down * s * 0.05, p + down * s * 0.05, iron_lt, maxf(1.0, s * 0.025), true)
+	draw_circle(hang, s * 0.06, iron)
+	var r := s * 0.26
+	var side := Vector2(down.y, -down.x)
+	# Smoke: grey puffs rising and spreading from the lid.
+	for k in 7:
+		var a := fmod(_t * 0.45 + k / 7.0, 1.0)
+		var p := pot - down * r + Vector2(sin(_t * 1.2 + k * 1.3) * s * 0.25 * a, -a * s * 1.8)
+		draw_circle(p, s * (0.08 + 0.2 * a), Color(0.6, 0.58, 0.56, 0.35 * (1.0 - a) * alpha))
+	draw_texture_rect(_glow_tex(), Rect2(pot - Vector2.ONE * r * 2.2, Vector2.ONE * r * 4.4), false, Color(ember, 0.35 * alpha))
+	# The bowl: an iron sphere, its upper half a pierced lid with a finial.
+	draw_circle(pot, r * 1.06, Color(0.08, 0.07, 0.07, alpha))
+	draw_circle(pot, r, iron)
+	draw_arc(pot, r * 0.8, PI * 1.1, PI * 1.55, 8, Color(0.7, 0.68, 0.66, 0.8 * alpha), maxf(1.0, r * 0.12))
+	draw_line(pot - side * r, pot + side * r, Color(0.12, 0.11, 0.11, alpha), maxf(1.2, r * 0.1), true)   # the lid's rim
+	for i in 5:   # pierced holes in the lid, glowing
+		var u := (i - 2) * 0.36
+		var hp := pot + side * u * r - down * r * (0.45 + 0.12 * (1.0 - absf(u)))
+		var g := 0.6 + 0.4 * sin(_t * 4.0 + i)
+		draw_circle(hp, r * 0.11, Color(1.0, 0.7, 0.3, g * alpha))
+	for i in 3:
+		var hp := pot + side * (i - 1) * r * 0.45 + down * r * 0.45
+		draw_circle(hp, r * 0.08, Color(1.0, 0.6, 0.25, 0.7 * alpha))
+	draw_circle(pot - down * r * 1.08, r * 0.14, iron_lt)   # finial
+	draw_line(pot + down * r * 0.95, pot + down * r * 1.25, iron, maxf(1.5, r * 0.25), true)   # foot
+	draw_line(pot + down * r * 1.25 - side * r * 0.3, pot + down * r * 1.25 + side * r * 0.3, iron, maxf(1.5, r * 0.15), true)
+
+
+## Ash flakes and a few embers drifting up off her.
+func _draw_ash_flakes(s: float, bob: float, alpha: float) -> void:
+	var c := Vector2(0, -s * 1.7 + bob)
+	for i in 16:
+		var a := fmod(_t * (0.18 + 0.02 * (i % 4)) + i * 0.137, 1.0)
+		var x := sin(i * 7.3) * s * 1.2 + sin(_t * 1.1 + i) * s * 0.2
+		var p := c + Vector2(x, s * 1.4 - a * s * 4.0)
+		var k := sin(PI * a)
+		if i % 5 == 0:
+			draw_circle(p, s * 0.03, Color(1.0, 0.6, 0.25, 0.8 * k * alpha))
+		else:
+			var rot := _t * 2.0 + i
+			var d := Vector2(cos(rot), sin(rot)) * s * 0.05
+			var e := Vector2(-d.y, d.x) * 0.5
+			draw_colored_polygon(PackedVector2Array([p - d, p - e, p + d, p + e]), Color(0.72, 0.7, 0.67, 0.75 * k * alpha))
 
 
 func _draw_boris() -> void:

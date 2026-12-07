@@ -453,6 +453,39 @@ def sfx_monty_surface():
     return out
 
 
+def sfx_ana_arrive():
+    """Ana arrives: a low sigh of embers, a soft mournful two-note hum, ash hissing down,
+    and the slow clink of her thurible chain."""
+    dur = 2.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    hiss = fft_filter(rng.standard_normal(n), lo=1500, hi=7000) * np.minimum(1, t / 0.8) * np.clip((dur - t) / 1.0, 0, 1)
+    out += 0.25 * hiss / (np.abs(hiss).max() + 1e-9)
+    for f, at, d in ((220, 0.2, 1.1), (196, 1.1, 1.4)):
+        m = int(d * SR)
+        tm = np.arange(m) / SR
+        vib = 1 + 0.006 * np.sin(2 * np.pi * 5 * tm)
+        ph = 2 * np.pi * np.cumsum(f * vib) / SR
+        v = (np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)) * np.minimum(1, tm / 0.25) * np.clip((d - tm) / 0.5, 0, 1)
+        _place(out, 0.45 * v, at)
+    for at in (0.6, 1.5, 2.2):
+        _place(out, 0.18 * (_tone(2400, 2380, 0.25, 0.05) + 0.5 * _tone(3700, 3680, 0.25, 0.03)), at)
+    return out
+
+
+def sfx_ana_shed():
+    """Ana sheds: a soft crack of embers, a puff of ash scattering, sparks drifting off."""
+    out = np.zeros(int(1.2 * SR))
+    _place(out, 0.7 * _tone(140, 70, 0.3, 0.08), 0.0)
+    m = int(0.6 * SR)
+    puff = _noise(m, 300, 5000) * _env(m, 0.01, 0.2)
+    _place(out, 0.8 * puff / (np.abs(puff).max() + 1e-9), 0.02)
+    for k in range(9):
+        _place(out, 0.12 * _tone(rng.uniform(1800, 3600), rng.uniform(1500, 3000), 0.05, 0.015), 0.1 + rng.uniform(0, 0.8))
+    return out
+
+
 def sfx_dice_roll():
     out = np.zeros(int(0.6 * SR))
     t = 0.0
@@ -1248,7 +1281,8 @@ def write_sfx(only=None):
                      ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break),
                      ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch),
                      ("sheldon_arrive", sfx_sheldon_arrive), ("crossbow_crank", sfx_crossbow_crank), ("crossbow_shot", sfx_crossbow_shot),
-                     ("monty_arrive", sfx_monty_arrive), ("monty_dig", sfx_monty_dig), ("monty_surface", sfx_monty_surface)]:
+                     ("monty_arrive", sfx_monty_arrive), ("monty_dig", sfx_monty_dig), ("monty_surface", sfx_monty_surface),
+                     ("ana_arrive", sfx_ana_arrive), ("ana_shed", sfx_ana_shed)]:
         if only and name not in only:
             continue
         mono = fn()
