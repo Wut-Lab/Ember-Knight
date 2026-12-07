@@ -1833,8 +1833,7 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 	draw_polyline(PackedVector2Array([H.call(-0.05, -0.43), H.call(0.45, -0.51), H.call(0.98, -0.37)]), Color(0.78, 0.8, 0.84, alpha), maxf(1.2, h * 0.035), true)
 	draw_circle(H.call(1.64, 0.05), h * 0.05, Color(0.8, 0.82, 0.86, 0.7 * alpha))   # the snout's blunt tip
 	# The sight: one slit cut across the visor's upper face, wrapping round it,
-	# under a raised lip that catches the light; both eyes glow inside (the far
-	# one smaller, turned away).
+	# under a raised lip that catches the light; seen in profile, one eye glows inside.
 	for sl in [[0.1, 0.92, -0.33, 0.085, 0.07]]:   # [from, to, y, height, rise]
 		var top := PackedVector2Array()
 		var bot := PackedVector2Array()
@@ -1849,7 +1848,7 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 		for i in range(bot.size() - 1, -1, -1):
 			hole.append(bot[i])
 		draw_colored_polygon(hole, Color(0.02, 0.02, 0.03, alpha))
-		for ey in [[0.32, 1.0], [0.68, 0.65]]:   # [along the slit, size]
+		for ey in [[0.32, 1.0]]:   # [along the slit, size]: in profile, just the near eye
 			var e: Vector2 = H.call(lerpf(sl[0], sl[1], ey[0]), sl[2] + sl[4] * ey[0])
 			draw_texture_rect(_glow_tex(), Rect2(e - Vector2(h * 0.16, h * 0.08) * ey[1], Vector2(h * 0.32, h * 0.16) * ey[1]), false, Color(0.85, 0.95, 0.45, 0.6 * alpha))
 			_oval(e, h * 0.07 * ey[1], h * sl[3] * 0.3, Color(0.95, 1.0, 0.65, alpha))
