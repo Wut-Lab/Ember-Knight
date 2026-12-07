@@ -75,6 +75,7 @@ var _star_road: Control       # Horace's bronze stars: where he leaps
 var _mole_road: Control       # Monty: where he digs in and where he'll come up
 var _mole_lane := -1          ## Monty's trail this wave (-1: no Monty)
 var _mole_dig := 0.0          ## distance along it where he digs in
+var _shed_told := false
 var _mole_told := false
 var altars: Array = []        ## Robert's Red Altars standing on the board (Spirit nodes, kept out of `spirits`)
 var _altar_plan: Array = []   ## Robert's altars this night: [{pos, hp, max}], hp carried from wave 2 to 3
@@ -1349,6 +1350,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	if Defs.SPIRITS[kind].has("snipe_every"):
 		sp.snipe_at = _snipe_spot(lane, Defs.SPIRITS[kind]["snipe_reach"])
 	sp.summoned.connect(_on_summoned)
+	sp.shed.connect(_on_shed)
 	if sp.zap_range > 0.0:
 		AudioDirector.play_sfx("charge_hum", -5.0)
 	if sp.ring_every > 0.0:   # a Bellringer drifts in tolling
@@ -1386,6 +1388,30 @@ func _on_summoned(boss, count: int) -> void:
 			r.orbit_a = TAU * i / count + randf() * 0.4
 			boss.guards.append(r)
 			r._guard_tick(0.0)
+
+
+## Ana sheds 3 Ash Wisps: one on her lane, one on each lane beside it (an edge
+## lane's share stays on hers), each the same distance from the fire as she is.
+func _on_shed(boss) -> void:
+	if phase == Phase.DONE:
+		return
+	var bd: Dictionary = Defs.SPIRITS[boss.kind]
+	_add_fx("ring", boss.world, bd["bar_color"], 90.0)
+	_add_fx("poof", boss.world, Color("#c9c1b8"))
+	AudioDirector.play_sfx(bd.get("shed_sfx", "charge_hum"), -4.0)
+	var lane: int = boss.path_idx
+	if lane >= board.lane_count:   # on a fork's route: count from the lane it split off
+		for L in board.links:
+			if L["path"] == lane:
+				lane = L["from"]
+	var left: float = board.path_lengths[boss.path_idx] - boss.dist
+	for nb in [lane - 1, -1, lane + 1]:
+		var on: int = boss.path_idx if nb < 0 or nb >= board.lane_count else nb
+		var w = _spawn(bd["minion"], on)
+		w.place_at(maxf(0.0, board.path_lengths[on] - left - Run.rng.randf() * 8.0))
+	if not _shed_told:
+		_shed_told = true
+		_hint.text = "Ana sheds her ash!  Ash Wisps scatter onto the lanes beside her."
 
 
 ## A Mud Wisp sinks into the mud; it will get back up, slower.

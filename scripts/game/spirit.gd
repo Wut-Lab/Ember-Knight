@@ -12,6 +12,7 @@ signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
 signal sniped(spirit)          ## Sheldon's bolt hits the fire
 signal dozed_off(spirit)       ## Sheldon fell asleep and drifted away (not banished)
 signal surfaced(spirit, link)  ## Monty broke ground (link: the gate that brought him up, or null)
+signal shed(spirit)             ## Ana sheds a scatter of Ash Wisps
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -61,6 +62,8 @@ var _since_shot := 9.0     ## time since his last bolt (string slack, then reloa
 var _doze_out := -1.0      ## time into his final doze (-1: still awake)
 var dig_at := 0.0          ## >0 (Monty): distance along his lane where he digs in (set by the battle)
 var mole := 0              ## Monty: 0 plodding in, 1 digging, 2 buried, 3 surfaced
+var shed_t := 0.0          ## Ana: >0 while she stands shedding her ash
+var _shed_i := 0           ## Ana: how many of her shed points she has passed
 var buried := false        ## underground: nothing can target or hit him (burns still tick)
 var _mole_fx := 9.0        ## time since his last change of state
 var _clods: Array = []     ## [offset, velocity, size, life] dirt flung up as he digs or breaks ground
@@ -394,6 +397,13 @@ func hit(amount: float, flash := true, src := "") -> void:
 	hp -= amount
 	if flash:
 		_flash = 0.12
+	if kind == "ana":   # each quarter of her flame lost (and her fall) sheds Ash Wisps
+		var sa: Array = Defs.SPIRITS[kind]["shed_at"]
+		while _shed_i < sa.size() and hp <= max_hp * sa[_shed_i]:
+			_shed_i += 1
+			if hp > 0.0:
+				shed_t = Defs.SPIRITS[kind]["shed_pause"]
+			shed.emit(self)
 	if hp <= 0.0 and not revived and revive_chance > 0.0 and Run.rng.randf() < revive_chance:
 		var d: Dictionary = Defs.SPIRITS[kind]
 		revived = true
@@ -450,6 +460,11 @@ func _process(delta: float) -> void:
 			return
 	if liege != null:
 		_guard_tick(delta)
+		return
+	if shed_t > 0.0:   # Ana stands still while the ash falls off her
+		shed_t -= delta
+		position = board.proj(world)
+		queue_redraw()
 		return
 	if crowning():
 		_crown -= delta
@@ -2008,7 +2023,7 @@ func _draw_ana() -> void:
 	draw_circle(hc + Vector2(-f * hr * 0.25, -hr * 0.3), hr * 0.5, Color(col.lightened(0.18), 0.7 * alpha))
 	# Ember cracks: glowing seams through the ash, each a soft wide glow laid in
 	# a few passes under a thin bright core, with small branches, so they sink in.
-	var pulse := 0.6 + 0.4 * sin(t * 1.8)
+	var pulse := 0.6 + 0.4 * sin(t * 1.8) + shed_t * 1.2   # flares as she sheds
 	var seams := [
 		[Vector2(-0.98, -0.12), Vector2(-0.78, -0.02), Vector2(-0.74, 0.22), Vector2(-0.58, 0.36)],
 		[Vector2(0.96, -0.24), Vector2(0.78, -0.04), Vector2(0.82, 0.2), Vector2(0.66, 0.38)],
