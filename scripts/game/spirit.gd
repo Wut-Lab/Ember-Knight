@@ -1335,6 +1335,7 @@ func _draw_helio() -> void:
 ## leather. Tired, heavy-lidded bronze eyes look out of it; asleep they close and
 ## z's drift up. A heavy crossbow hangs in front of him, raised toward the fire
 ## to aim (a red line runs to the fire) and slung low while he dozes.
+var _mail_f := 0.0   ## Monty: the facing his mail was laid out for
 var _mail: Array = []   ## coif ring centres (local, in units of s) and row index, built once
 
 func _draw_sheldon() -> void:
@@ -1624,33 +1625,39 @@ func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
 		var rx := s * 0.056 * edge
 		var ry := s * 0.042
 		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
-		var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
-		# A solid steel ring with its hole punched through (dark), the hole set a
-		# little low so the ring's upper wire looks thicker (seen from above).
-		var outer := PackedVector2Array()
-		var hole := PackedVector2Array()
-		for i in 12:
-			var t := TAU * i / 12.0
-			outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
-			hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
-		draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
-		var upper := PackedVector2Array()   # the lit upper half of the wire
-		for i in 7:
-			var t := lerpf(PI, TAU, i / 6.0)
-			upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
-		draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
-		draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
-		var lower := PackedVector2Array()   # the wire's underside, in shadow
-		for i in 7:
-			var t := lerpf(0.0, PI, i / 6.0)
-			lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
-		draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
-		draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
-		var hi := PackedVector2Array()   # a glint on the upper-left of the wire
-		for i in 4:
-			var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
-			hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
-		draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
+		_mail_ring(c, rx, ry, tilt, lit, glint, s, alpha)
+
+
+## One mail ring, lit by `lit` (0..1): a solid steel ring with its hole punched
+## through, a lit upper wire, a shadowed underside, a dark outline and a glint.
+func _mail_ring(c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
+	var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
+	# A solid steel ring with its hole punched through (dark), the hole set a
+	# little low so the ring's upper wire looks thicker (seen from above).
+	var outer := PackedVector2Array()
+	var hole := PackedVector2Array()
+	for i in 12:
+		var t := TAU * i / 12.0
+		outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
+		hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
+	draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
+	var upper := PackedVector2Array()   # the lit upper half of the wire
+	for i in 7:
+		var t := lerpf(PI, TAU, i / 6.0)
+		upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
+	draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
+	draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
+	var lower := PackedVector2Array()   # the wire's underside, in shadow
+	for i in 7:
+		var t := lerpf(0.0, PI, i / 6.0)
+		lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
+	draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
+	draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
+	var hi := PackedVector2Array()   # a glint on the upper-left of the wire
+	for i in 4:
+		var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
+		hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
+	draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
 
 
 ## Monty, the Mole: a big earthy wisp (brown, stone grey, moss green) in an
@@ -1695,17 +1702,17 @@ func _draw_monty() -> void:
 		col = col.lerp(Color.WHITE, 0.7)
 	var core := s * 1.15
 	draw_texture_rect(_glow_tex(), Rect2(-core, -core, core * 2.0, core * 2.0), false, Color(1.0, 0.9, 0.7, 0.35 * a2))
-	var bc := Vector2(0, s * 0.18)
-	draw_circle(bc, s * 1.16, Color(0.12, 0.09, 0.06, a2))   # dark outline
-	draw_circle(bc, s * 1.12, Color(col.darkened(0.3), a2))
-	draw_circle(bc + Vector2(-f * s * 0.08, -s * 0.1), s * 0.98, Color(col, a2))
-	draw_circle(bc + Vector2(f * s * 0.35, s * 0.25), s * 0.4, Color(col.lightened(0.15), 0.7 * a2))
-	draw_arc(bc, s * 1.07, PI * 1.05, PI * 1.6, 16, Color(0.95, 0.85, 0.62, 0.7 * a2), maxf(1.5, s * 0.06))   # tan rim light
-	for st in [[-0.42, 1.04, 0.15], [0.4, 1.06, 0.13], [0.0, 1.2, 0.1]]:
+	var bc := Vector2(0, s * 0.12)
+	draw_circle(bc, s * 0.98, Color(0.12, 0.09, 0.06, a2))   # dark outline
+	draw_circle(bc, s * 0.94, Color(col.darkened(0.3), a2))
+	draw_circle(bc + Vector2(-f * s * 0.07, -s * 0.08), s * 0.82, Color(col, a2))
+	draw_circle(bc + Vector2(f * s * 0.3, s * 0.22), s * 0.34, Color(col.lightened(0.15), 0.7 * a2))
+	draw_arc(bc, s * 0.9, PI * 1.05, PI * 1.6, 16, Color(0.95, 0.85, 0.62, 0.7 * a2), maxf(1.5, s * 0.06))   # tan rim light
+	for st in [[-0.36, 0.86, 0.13], [0.36, 0.88, 0.11], [0.0, 0.98, 0.09]]:
 		var c := Vector2(st[0] * f * s, st[1] * s)
 		_oval(c, st[2] * s, st[2] * s * 0.7, Color(0.48, 0.47, 0.45, a2))
 		_oval(c - Vector2(0, st[2] * s * 0.2), st[2] * s * 0.7, st[2] * s * 0.4, Color(0.62, 0.61, 0.58, a2))
-	for m in [[0.62, 0.95, 0.15], [-0.18, 1.12, 0.14], [0.2, 1.0, 0.12], [-0.66, 0.95, 0.13]]:
+	for m in [[0.55, 0.78, 0.13], [-0.16, 0.94, 0.12], [0.18, 0.84, 0.1], [-0.56, 0.78, 0.11]]:
 		var c := Vector2(m[0] * f * s, m[1] * s)
 		for k in 5:
 			var o := Vector2(cos(k * 2.4) * m[2] * 0.6, sin(k * 2.4) * m[2] * 0.4) * s
@@ -1752,31 +1759,47 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 	# Like a coif's cape: it falls from the helm's edge, flares over his sides and
 	# ends in a scalloped hem across his middle.
 	var ctrl := [H.call(-0.92, 0.2), H.call(-0.5, 0.42), H.call(0.1, 0.48), H.call(0.62, 0.38),
-		H.call(1.02, 0.62), H.call(1.26, 1.0), H.call(1.32, 1.42)]
-	var hx := 1.32
-	while hx > -1.5:   # the hem, right to left, a scallop per ring-span
-		ctrl.append(H.call(hx, 1.5 + 0.07 * absf(sin(hx * PI / 0.24))))
+		H.call(0.98, 0.6), H.call(1.12, 0.92), H.call(1.16, 1.24)]
+	var hx := 1.18
+	while hx > -1.36:   # the hem, right to left, a scallop per ring-span
+		ctrl.append(H.call(hx, 1.32 + 0.07 * absf(sin(hx * PI / 0.24))))
 		hx -= 0.06
-	ctrl.append_array([H.call(-1.5, 1.42), H.call(-1.42, 0.95), H.call(-1.18, 0.5)])
+	ctrl.append_array([H.call(-1.36, 1.24), H.call(-1.28, 0.9), H.call(-1.1, 0.5)])
 	var av := _cr(ctrl, 2)
 	# Its shadow on his body just below the hem, so it sits on him rather than over him.
 	var sh := PackedVector2Array()
 	for p in av:
 		sh.append(p + Vector2(0, h * 0.1))
 	draw_colored_polygon(sh, Color(0.1, 0.07, 0.04, 0.45 * alpha))
-	draw_colored_polygon(av, Color(0.08, 0.08, 0.1, alpha))
-	var ry := 0.24
-	var row := 0
-	while ry < 1.65:
-		var rx := -1.55 + (0.045 if row % 2 else 0.0)
-		while rx < 1.4:
-			var p: Vector2 = H.call(rx, ry)
-			if Geometry2D.is_point_in_polygon(p, av):
-				draw_arc(p, h * 0.04, 0.0, TAU, 8, Color(0.5, 0.52, 0.56, alpha), maxf(1.0, h * 0.022))
-				draw_arc(p, h * 0.04, PI * 1.1, PI * 1.6, 4, Color(0.8, 0.82, 0.86, 0.8 * alpha), maxf(0.8, h * 0.014))
-			rx += 0.09
-		ry += 0.075
-		row += 1
+	draw_colored_polygon(av, Color(0.2, 0.21, 0.24, alpha))   # steel between the rings, not a black void
+	if _mail.is_empty() or _mail_f != f:   # ring centres (in s units, screen x) and row, built once per facing
+		_mail.clear()
+		_mail_f = f
+		var ry := 0.24
+		var row := 0
+		while ry < 1.6:
+			var rx := -1.5 + (0.055 if row % 2 else 0.0)
+			while rx < 1.3:
+				var p: Vector2 = H.call(rx, ry)
+				var inside := true
+				for d in [Vector2(h * 0.05, 0), Vector2(-h * 0.05, 0), Vector2(0, h * 0.04), Vector2(0, -h * 0.04)]:
+					inside = inside and Geometry2D.is_point_in_polygon(p + d, av)
+				if inside:
+					_mail.append([p / s, row, ry])
+				rx += 0.11
+			ry += 0.08
+			row += 1
+	var light := Vector2(-0.5, -0.86)
+	for m in _mail:
+		var p: Vector2 = m[0]
+		var ry: float = m[2]
+		var n := Vector2((p.x - o.x / s) / 1.2, clampf((ry - 0.9) / 0.8, -0.9, 0.4))
+		var lit := clampf(0.7 + 0.6 * n.dot(light), 0.15, 1.0)
+		lit *= lerpf(1.0, 0.72, clampf((ry - 0.8) / 0.6, 0.0, 1.0))   # darker as it falls
+		var edge := clampf(1.0 - pow(absf(p.x - o.x / s) / 1.25, 4.0), 0.4, 1.0)   # side-on where it wraps round him
+		var tilt := 0.45 if int(m[1]) % 2 == 0 else -0.45
+		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
+		_mail_ring(p * s, s * 0.06 * edge, s * 0.046, tilt, lit, glint, s, alpha)
 	draw_polyline(av + PackedVector2Array([av[0]]), ink, maxf(1.0, h * 0.02), true)
 	# Skull: rounded, rising to a point toward the back.
 	var skull := _cr([H.call(0.66, -0.6), H.call(0.3, -0.95), H.call(-0.18, -1.2), H.call(-0.34, -1.3),
