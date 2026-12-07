@@ -2080,7 +2080,9 @@ func _draw_ana() -> void:
 		draw_line(a, b, Color(0.18, 0.16, 0.15, 0.5 * alpha), maxf(1.2, s * 0.04), true)
 		if k == 1:
 			draw_line(a, b, Color(ember, (0.4 + 0.3 * pulse) * alpha), maxf(0.8, s * 0.015), true)
-	draw_polyline(sh, Color(0.1, 0.09, 0.09, 0.9 * alpha), maxf(1.0, s * 0.025), true)
+	var sh_out := sh.duplicate()
+	sh_out.append(sh[0])   # close it: the left side, hem back up to the top edge
+	draw_polyline(sh_out, Color(0.1, 0.09, 0.09, 0.9 * alpha), maxf(1.0, s * 0.025), true)
 	for i in range(14, sh.size(), 2):
 		var g := 0.5 + 0.5 * sin(t * 3.0 + i * 2.1)
 		draw_circle(sh[i] - Vector2(0, s * 0.02), s * 0.03, Color(ember, (0.35 + 0.5 * g) * alpha))
