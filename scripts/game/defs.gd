@@ -785,6 +785,7 @@ const BOSS_LORE2 := {
 	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
 	"sheldon": "He has never missed. He has also never stayed awake for a seventh shot.",
 	"monty": "Miners say the ground hums before he breaks it. They say it with dirt still in their teeth.",
+	"ana": "She was the hearth of a great hall once. When it burned, she stayed to mourn it, and became what was left.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
 const BOSS_LORE := {
@@ -799,6 +800,7 @@ const BOSS_LORE := {
 	"robert": "His altars still remember his name. Break them, and he bleeds.",
 	"sheldon": "Far out on the road, a crossbow creaks, and somebody yawns.",
 	"monty": "He doesn't knock. He comes up through the floor.",
+	"ana": "Every flake that falls from her still burns. Every one remembers.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
@@ -1308,7 +1310,7 @@ const SPIRITS := {
 		"brief": ["He stops 280 from the fire, out of Char's reach, and bolts it every 4 seconds.", "He raises Phantom Wisps, which race through his fog.", "Once stopped, he slowly fades away on his own."],
 		"blurb": "haunts the middle of a trail, bolting the fire and raising Phantom Wisps", "arrive_sfx": "phantom_arrive"},
 	## Frederick's minion: a small, weak, see-through copy of him. Speeds up in his fog.
-	"ash_wisp": {"hp": 10.0, "speed": 46.0, "damage": 4.0, "size": 0.7, "color": Color("#c9c1b8")},
+	"ash_wisp": {"hp": 10.0, "speed": 46.0, "damage": 4.0, "size": 0.7, "color": Color("#8f877e")},
 	"phantom_wisp": {"hp": 10.0, "speed": 50.0, "damage": 3.0, "size": 0.7, "color": Color("#c4d2ff")},
 }
 
@@ -1319,7 +1321,7 @@ const SPIRITS := {
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra", "sheldon"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris", "monty"],   # leg 2
-	["ember_king", "horace", "robert"],   # leg 3: the final bosses
+	["ember_king", "horace", "robert", "ana"],   # leg 3: the final bosses
 ]
 
 

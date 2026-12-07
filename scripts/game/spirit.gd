@@ -1008,6 +1008,17 @@ func _draw() -> void:
 		_draw_jester_hat(s, alpha)
 	if glitch:
 		_draw_pixel_flakes(s, alpha)
+	if kind == "ash_wisp":   # Ash Wisp: ember cracks through the ash and a glowing speck
+		var eg := 0.7 + 0.3 * sin(_t * 5.0 + dist * 0.1)
+		var ec := Color(1.0, 0.55, 0.2)
+		var ep := Vector2(s * 0.38, s * 0.42)
+		draw_texture_rect(_glow_tex(), Rect2(ep - Vector2.ONE * s * 0.8, Vector2.ONE * s * 1.6), false, Color(1.0, 0.45, 0.1, 0.8 * eg * alpha))
+		for cr in [[Vector2(-s * 0.92, s * 0.32), Vector2(-s * 0.62, s * 0.48), Vector2(-s * 0.5, s * 0.78)],
+				[ep, Vector2(s * 0.1, s * 0.62), Vector2(-s * 0.12, s * 0.78)],
+				[ep, Vector2(s * 0.72, s * 0.18), Vector2(s * 0.86, -s * 0.12)]]:
+			draw_polyline(PackedVector2Array(cr), Color(ec, 0.35 * eg * alpha), maxf(2.0, s * 0.2), true)
+			draw_polyline(PackedVector2Array(cr), Color(1.0, 0.8, 0.45, 0.95 * eg * alpha), maxf(1.0, s * 0.07), true)
+		draw_circle(ep, s * 0.17, Color(1.0, 0.82, 0.5, eg * alpha))
 	if kind == "sun_ray":   # furious brows
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * s * 0.62, -s * 0.36) + look, Vector2(side * s * 0.08, -s * 0.08) + look, ink, maxf(2.0, s * 0.16))
