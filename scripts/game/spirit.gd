@@ -1246,7 +1246,9 @@ func _draw_sheldon() -> void:
 	_oval(Vector2(0, 2), s * 0.85, s * 0.25, Color(0, 0, 0, 0.32 * alpha))
 	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
 	var gr: float = s * 2.6 * (1.0 + sin(_t * 1.5) * 0.05)
-	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.79, 0.54, 0.23, 0.4 * alpha))
+	var wr: float = s * 2.2
+	draw_texture_rect(_glow_tex(), Rect2(-wr, -wr, wr * 2.0, wr * 2.0), false, Color(1, 1, 1, 0.3 * alpha))   # faint white glow: he stands out on the dark map
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.79, 0.54, 0.23, 0.3 * alpha))
 	var col := base_color
 	if _flash > 0.0:
 		col = col.lerp(Color.WHITE, 0.7)
@@ -1308,8 +1310,6 @@ func _draw_sheldon() -> void:
 	var yawn := 0.0
 	if _aim < 0.0 and _doze_out < 0.0 and snipe_at > 0.0 and dist >= snipe_at and _snipe_t < aim_time + 0.8:
 		yawn = sin(clampf((aim_time + 0.8 - _snipe_t) / 0.8, 0.0, 1.0) * PI)
-	if _doze_out >= 0.0:
-		yawn = sin(clampf(_doze_out / 1.0, 0.0, 1.0) * PI) * 0.8
 	var mc := Vector2(0, s * 0.27)
 	if yawn > 0.05:
 		var m := PackedVector2Array()
@@ -1317,8 +1317,6 @@ func _draw_sheldon() -> void:
 			var t := TAU * i / 18.0
 			m.append(mc + Vector2(cos(t) * s * (0.07 + 0.03 * yawn), sin(t) * s * (0.03 + 0.09 * yawn)))
 		draw_colored_polygon(m, Color(0.12, 0.05, 0.06, alpha))
-	elif awake < 0.5:
-		draw_arc(mc + Vector2(0, -s * 0.02), s * 0.05, 0.2 * PI, 0.8 * PI, 8, Color(ink, 0.8 * alpha), maxf(1.0, s * 0.025), true)
 	draw_set_transform(Vector2.ZERO)
 	_draw_crossbow(s, bob, fwd, alpha)
 	_draw_zzz(s, bob, awake, alpha)
