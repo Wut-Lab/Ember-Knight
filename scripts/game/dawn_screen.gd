@@ -18,8 +18,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Style.make_theme()
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var root := VBoxContainer.new()   # sized and scaled to fit in _process
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_theme_constant_override("separation", 16)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,11 +432,25 @@ func _ink(l: Label) -> void:
 
 
 func _process(_dt: float) -> void:
+	_fit()
 	var ground := get_viewport_rect().size.y * 0.57
 	for l in _inked:
 		if is_instance_valid(l):
 			var low := l.global_position.y + l.size.y * 0.5 > ground
 			l.add_theme_color_override("font_color", DAWN if low else Color.BLACK)
+
+
+## Short, wide screens (a phone on its side) can't hold every row: shrink the
+## whole layout until it fits, keeping it centred.
+func _fit() -> void:
+	if not _root:
+		return
+	var vp := size
+	var need := _root.get_combined_minimum_size()
+	var k := minf(1.0, minf((vp.y - 16.0) / maxf(need.y, 1.0), (vp.x - 16.0) / maxf(need.x, 1.0)))
+	_root.scale = Vector2(k, k)
+	_root.size = vp / k
+	_root.position = Vector2.ZERO
 
 
 static func _bold() -> Font:
