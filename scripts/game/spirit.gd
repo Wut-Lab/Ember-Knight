@@ -1989,88 +1989,79 @@ func _draw_ana() -> void:
 	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr * 1.1, gr * 2.0, gr * 2.2), false, Color(0.92, 0.9, 0.86, 0.3 * alpha))
 	var er := s * 1.7
 	draw_texture_rect(_glow_tex(), Rect2(-er, s * 0.9 - er, er * 2.0, er * 2.0), false, Color(ember, 0.28 * alpha))
-	# Gown: fitted at the shoulders and waist, flaring to a tattered, crumbling hem.
-	var ctrl := [Vector2(-0.5, -0.12), Vector2(-0.56, 0.2), Vector2(-0.46, 0.5), Vector2(-0.75, 0.95), Vector2(-1.18, 1.38)]
-	var n := 14
-	for i in n + 1:   # ragged hem, left to right: tatters that flutter
-		var u := float(i) / n
-		var x := lerpf(-1.3, 1.3, u)
-		var drop := (0.1 if i % 2 == 0 else -0.07) + 0.04 * sin(t * 2.2 + i * 1.7)
-		ctrl.append(Vector2(x, 1.55 + drop - 0.1 * pow(absf(x) / 1.3, 2.0)))
-	ctrl.append_array([Vector2(1.18, 1.38), Vector2(0.75, 0.95), Vector2(0.46, 0.5), Vector2(0.56, 0.2), Vector2(0.5, -0.12)])
-	var scaled := []
-	for q in ctrl:
-		scaled.append(q * s)
-	var gown := _cr(scaled, 3)
-	draw_colored_polygon(gown, Color(col.darkened(0.3), alpha))
-	var inner := PackedVector2Array()   # the lit front panel
-	for p in gown:
-		inner.append(Vector2(p.x * 0.62 - f * s * 0.06, p.y))
-	draw_colored_polygon(inner, Color(col.darkened(0.12), alpha))
-	var soot := PackedVector2Array()   # the hem darkens where it trails in the ash
-	for p in gown:
-		soot.append(Vector2(p.x, maxf(p.y, s * 1.05)))
-	draw_colored_polygon(soot, Color(0.12, 0.11, 0.1, 0.22 * alpha))
-	for k in 5:   # folds falling from the waist, a thread of ember in two
-		var x0 := lerpf(-0.36, 0.36, k / 4.0)
-		var pts := PackedVector2Array()
-		for j in 7:
-			var u := j / 6.0
-			pts.append(Vector2(s * (x0 * (1.0 + u * u * 2.2) + 0.03 * sin(t * 1.5 + k + u * 3.0)), s * lerpf(0.52, 1.45, u)))
-		draw_polyline(pts, Color(0.18, 0.16, 0.15, 0.5 * alpha), maxf(1.2, s * 0.045), true)
-		if k == 1 or k == 3:
-			var gl := 0.5 + 0.5 * sin(t * 2.0 + k)
-			draw_polyline(pts, Color(ember, (0.3 + 0.35 * gl) * alpha), maxf(0.8, s * 0.016), true)
-	# A girdle of charred cord at the waist.
-	draw_line(Vector2(-s * 0.47, s * 0.47), Vector2(s * 0.47, s * 0.47), Color(0.14, 0.11, 0.1, alpha), maxf(1.5, s * 0.06), true)
-	draw_line(Vector2(f * s * 0.1, s * 0.47), Vector2(f * s * 0.16, s * 0.85), Color(0.14, 0.11, 0.1, alpha), maxf(1.2, s * 0.035), true)
-	draw_polyline(gown + PackedVector2Array([gown[0]]), Color(0.1, 0.09, 0.09, 0.9 * alpha), maxf(1.2, s * 0.03), true)
-	for i in range(0, gown.size(), 5):   # the ragged hem smoulders
-		if gown[i].y > s * 1.35:
-			var g := 0.5 + 0.5 * sin(t * 3.0 + i * 2.1)
-			draw_circle(gown[i] - Vector2(0, s * 0.02), s * 0.03, Color(ember, (0.35 + 0.5 * g) * alpha))
-	# High collar: a fan of stiff ash rising behind her head, ribbed, ember-edged.
-	var hc := Vector2(0, -s * 0.5)
-	var hr := s * 0.72
-	var fan := PackedVector2Array([Vector2(-s * 0.5, -s * 0.08)])
+	# High collar: a fan of stiff ash rising behind her, ribbed, ember-edged.
+	var hc := Vector2.ZERO
+	var hr := s
+	var fan := PackedVector2Array([hc + Vector2(-hr * 0.78, hr * 0.2)])
 	for i in 13:
 		var a := lerpf(PI * 1.02, PI * 1.98, i / 12.0)
-		var rr := hr * (1.42 + 0.08 * (1 if i % 2 == 0 else -1))
-		fan.append(hc + Vector2(cos(a) * rr, sin(a) * rr * 0.95 + hr * 0.25))
-	fan.append(Vector2(s * 0.5, -s * 0.08))
-	draw_colored_polygon(fan, Color(col.darkened(0.42), alpha))
+		var rr := hr * (1.2 + 0.025 * (1 if i % 2 == 0 else -1))
+		fan.append(hc + Vector2(cos(a) * rr, sin(a) * rr * 0.92 + hr * 0.1))
+	fan.append(hc + Vector2(hr * 0.78, hr * 0.2))
+	draw_colored_polygon(fan, Color(col.darkened(0.45), 0.9 * alpha))
 	for i in range(1, fan.size() - 1):
-		draw_line(hc + Vector2(0, hr * 0.3), fan[i], Color(0.14, 0.12, 0.11, 0.7 * alpha), maxf(1.0, s * 0.025), true)
-	draw_polyline(fan, Color(ember, 0.55 * alpha), maxf(1.0, s * 0.03), true)
-	# Head: an ash-grey wisp cracked with ember seams.
-	draw_circle(hc, hr * 1.05, Color(0.1, 0.09, 0.09, alpha))
+		draw_line(hc + Vector2(0, hr * 0.15), fan[i], Color(0.14, 0.12, 0.11, 0.7 * alpha), maxf(1.0, s * 0.025), true)
+	draw_polyline(fan, Color(ember, 0.35 * alpha), maxf(1.0, s * 0.02), true)
+	# Body: an ash-grey wisp, like any other, cracked with ember seams.
+	draw_circle(hc, hr * 1.04, Color(0.1, 0.09, 0.09, alpha))
 	draw_circle(hc, hr, Color(col, alpha))
-	draw_circle(hc + Vector2(-f * hr * 0.25, -hr * 0.28), hr * 0.5, Color(col.lightened(0.18), 0.7 * alpha))
+	draw_circle(hc + Vector2(-f * hr * 0.25, -hr * 0.3), hr * 0.5, Color(col.lightened(0.18), 0.7 * alpha))
 	var pulse := 0.6 + 0.4 * sin(t * 1.8)
-	for seam in [[Vector2(-0.97, 0.15), Vector2(-0.74, 0.22), Vector2(-0.7, 0.5)],
-			[Vector2(0.95, -0.1), Vector2(0.76, 0.12), Vector2(0.8, 0.42), Vector2(0.62, 0.62)],
-			[Vector2(-0.25, 0.92), Vector2(-0.05, 0.78), Vector2(0.15, 0.96)]]:
+	for seam in [[Vector2(-0.97, -0.1), Vector2(-0.74, 0.0), Vector2(-0.72, 0.25)],
+			[Vector2(0.95, -0.2), Vector2(0.76, -0.02), Vector2(0.8, 0.22)]]:
 		var pts := PackedVector2Array()
 		for q in seam:
 			pts.append(hc + q * hr)
 		draw_polyline(pts, Color(ember, 0.35 * pulse * alpha), maxf(3.0, s * 0.1), true)
 		draw_polyline(pts, Color(1.0, 0.75, 0.4, pulse * alpha), maxf(1.0, s * 0.03), true)
-	# Face: pale ash-white eyes under brows raised at the middle (sorrow), a dark
-	# streak of ash beneath each like a dried tear.
-	var look := Vector2(f * hr * 0.06, 0)
+	# What's left of the gown: a short ash shawl wrapped round her lower half,
+	# its ragged edge smouldering.
+	var sh := PackedVector2Array()
+	for i in 13:   # the top edge, a soft curve across her middle
+		var u := i / 12.0
+		var x := lerpf(-0.97, 0.97, u)
+		sh.append(hc + Vector2(x * hr * 0.9, hr * (0.45 + 0.08 * (1.0 - pow(x, 2.0)))))
+	var n := 12
+	for i in n + 1:   # the hem, right to left: tatters that flutter
+		var u := float(i) / n
+		var x := lerpf(1.0, -1.0, u)
+		var drop := (0.08 if i % 2 == 0 else -0.04) + 0.03 * sin(t * 2.2 + i * 1.7)
+		var y := sqrt(maxf(0.0, 1.0 - x * x * 0.85)) * 0.95 + 0.12 + drop
+		sh.append(hc + Vector2(x * hr * 0.92, maxf(y, 0.5) * hr))
+	draw_colored_polygon(sh, Color(col.darkened(0.32), alpha))
+	for k in 3:   # folds, one with a thread of ember
+		var x0 := lerpf(-0.5, 0.5, k / 2.0)
+		var a := hc + Vector2(x0 * hr, hr * 0.56)
+		var b := hc + Vector2(x0 * hr * 1.3, hr * 0.98)
+		draw_line(a, b, Color(0.18, 0.16, 0.15, 0.5 * alpha), maxf(1.2, s * 0.04), true)
+		if k == 1:
+			draw_line(a, b, Color(ember, (0.4 + 0.3 * pulse) * alpha), maxf(0.8, s * 0.015), true)
+	draw_polyline(sh, Color(0.1, 0.09, 0.09, 0.9 * alpha), maxf(1.0, s * 0.025), true)
+	for i in range(14, sh.size(), 2):
+		var g := 0.5 + 0.5 * sin(t * 3.0 + i * 2.1)
+		draw_circle(sh[i] - Vector2(0, s * 0.02), s * 0.03, Color(ember, (0.35 + 0.5 * g) * alpha))
+	# Face: simple pale almond eyes with smoky shadow above and a winged liner,
+	# under brows raised at the middle (sorrow).
+	var look := Vector2(f * hr * 0.05, 0)
 	for side in [-1.0, 1.0]:
-		var c: Vector2 = hc + Vector2(side * hr * 0.32, -hr * 0.02) + look
-		draw_line(c + Vector2(0, hr * 0.14), c + Vector2(side * hr * 0.03, hr * 0.5), Color(0.22, 0.2, 0.2, 0.55 * alpha), maxf(1.2, s * 0.035), true)
+		var c: Vector2 = hc + Vector2(side * hr * 0.3, -hr * 0.12) + look
+		var shadow := PackedVector2Array()   # eyeshadow: a soft smoky lid
+		for i in 13:
+			var a := lerpf(PI, TAU, i / 12.0)
+			shadow.append(c + Vector2(cos(a) * hr * 0.2, sin(a) * hr * 0.17 - hr * 0.01))
+		draw_colored_polygon(shadow, Color(0.42, 0.33, 0.42, 0.6 * alpha))
 		var eye := PackedVector2Array()
 		for i in 16:
 			var a := TAU * i / 16.0
-			var p := Vector2(cos(a) * hr * 0.17, sin(a) * hr * 0.075)
-			p.y += -side * p.x * 0.25   # the outer corners droop
-			eye.append(c + p)
-		draw_texture_rect(_glow_tex(), Rect2(c - Vector2(hr * 0.3, hr * 0.2), Vector2(hr * 0.6, hr * 0.4)), false, Color(0.95, 0.95, 1.0, 0.5 * alpha))
-		draw_colored_polygon(eye, Color(0.96, 0.95, 0.93, alpha))
-		draw_circle(c + Vector2(0, hr * 0.01), hr * 0.045, Color(0.55, 0.55, 0.6, alpha))
-		draw_line(c + Vector2(-side * hr * 0.12, -hr * 0.25), c + Vector2(side * hr * 0.2, -hr * 0.14), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.04), true)   # inner end raised: sorrow
+			eye.append(c + Vector2(cos(a) * hr * 0.15, sin(a) * hr * 0.065))
+		draw_colored_polygon(eye, Color(0.97, 0.96, 0.94, alpha))
+		var liner := PackedVector2Array()   # upper lid line, flicking out at the outer corner
+		for i in 9:
+			var a := lerpf(PI, TAU, i / 8.0)
+			liner.append(c + Vector2(cos(a) * hr * 0.155, sin(a) * hr * 0.07))
+		liner.append(c + Vector2(side * hr * 0.24, -hr * 0.07))
+		draw_polyline(liner, Color(0.08, 0.06, 0.07, alpha), maxf(1.4, s * 0.035), true)
+		draw_line(c + Vector2(-side * hr * 0.1, -hr * 0.3), c + Vector2(side * hr * 0.18, -hr * 0.22), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.035), true)   # inner end raised: sorrow
 	# Crown: a circlet of charred branches round her brow, its tines fanning out
 	# (tallest in the middle, forked, with side thorns), the tips glowing like embers.
 	var bandc := hc + Vector2(0, -hr * 0.58)
