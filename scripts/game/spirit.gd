@@ -2006,14 +2006,32 @@ func _draw_ana() -> void:
 	draw_circle(hc, hr * 1.04, Color(0.1, 0.09, 0.09, alpha))
 	draw_circle(hc, hr, Color(col, alpha))
 	draw_circle(hc + Vector2(-f * hr * 0.25, -hr * 0.3), hr * 0.5, Color(col.lightened(0.18), 0.7 * alpha))
+	# Ember cracks: glowing seams through the ash, each a soft wide glow laid in
+	# a few passes under a thin bright core, with small branches, so they sink in.
 	var pulse := 0.6 + 0.4 * sin(t * 1.8)
-	for seam in [[Vector2(-0.97, -0.1), Vector2(-0.74, 0.0), Vector2(-0.72, 0.25)],
-			[Vector2(0.95, -0.2), Vector2(0.76, -0.02), Vector2(0.8, 0.22)]]:
+	var seams := [
+		[Vector2(-0.98, -0.12), Vector2(-0.78, -0.02), Vector2(-0.74, 0.22), Vector2(-0.58, 0.36)],
+		[Vector2(0.96, -0.24), Vector2(0.78, -0.04), Vector2(0.82, 0.2), Vector2(0.66, 0.38)],
+		[Vector2(-0.62, -0.78), Vector2(-0.5, -0.6), Vector2(-0.6, -0.46)],
+		[Vector2(0.55, -0.82), Vector2(0.5, -0.62), Vector2(0.64, -0.48)],
+		[Vector2(-0.3, 0.42), Vector2(-0.12, 0.3), Vector2(0.04, 0.4)],
+		[Vector2(0.88, 0.42), Vector2(0.7, 0.5)],
+		[Vector2(-0.9, 0.45), Vector2(-0.76, 0.5)],
+	]
+	var branches := [[0, 1, Vector2(-0.88, 0.1)], [1, 2, Vector2(0.95, 0.3)], [3, 1, Vector2(0.38, -0.56)], [4, 1, Vector2(-0.16, 0.18)]]
+	for bi in branches:
+		seams.append([seams[bi[0]][bi[1]], bi[2]])
+	for k in seams.size():
+		var seam: Array = seams[k]
 		var pts := PackedVector2Array()
 		for q in seam:
 			pts.append(hc + q * hr)
-		draw_polyline(pts, Color(ember, 0.35 * pulse * alpha), maxf(3.0, s * 0.1), true)
-		draw_polyline(pts, Color(1.0, 0.75, 0.4, pulse * alpha), maxf(1.0, s * 0.03), true)
+		var gk := pulse * (0.85 + 0.15 * sin(t * 2.3 + k * 1.9))
+		for pass_i in 3:   # the soft glow, widest and faintest first
+			var wd := s * (0.2 - pass_i * 0.055)
+			draw_polyline(pts, Color(ember, (0.08 + pass_i * 0.07) * gk * alpha), maxf(2.0, wd), true)
+		draw_polyline(pts, Color(1.0, 0.68, 0.32, 0.8 * gk * alpha), maxf(1.2, s * 0.04), true)
+		draw_polyline(pts, Color(1.0, 0.88, 0.6, 0.7 * gk * alpha), maxf(0.6, s * 0.015), true)
 	# What's left of the gown: a short ash shawl wrapped round her lower half,
 	# its ragged edge smouldering.
 	var sh := PackedVector2Array()
@@ -2054,11 +2072,14 @@ func _draw_ana() -> void:
 			var x := lerpf(-1.0, 1.0, i / 12.0)
 			top.append(c + Vector2(x * w, -eh * (1.0 - x * x) + side * x * eh * 0.15))
 			bot.append(c + Vector2(x * w, eh * 0.75 * (1.0 - x * x) + side * x * eh * 0.15))
-		var lid := PackedVector2Array()   # eyeshadow: a soft band over the lid
-		for q in top:
-			lid.append(q)
-		for i in range(top.size() - 1, -1, -1):
-			lid.append(top[i] + Vector2(0, -eh * 1.3 * (1.0 - pow(lerpf(-1.0, 1.0, i / 12.0), 2.0))))
+		var lid := PackedVector2Array()   # eyeshadow: a soft band over the whole lid, corner to corner
+		for i in 13:
+			var x := lerpf(-1.08, 1.08, i / 12.0)
+			lid.append(c + Vector2(x * w, -eh * (1.0 - minf(1.0, x * x)) + side * x * eh * 0.15 + eh * 0.1))
+		for i in range(12, -1, -1):
+			var x := lerpf(-1.08, 1.08, i / 12.0)
+			lid.append(c + Vector2(x * w, -eh * (1.0 - minf(1.0, x * x)) + side * x * eh * 0.15 - eh * (0.75 + 0.6 * (1.0 - minf(1.0, x * x)))))
+		draw_colored_polygon(lid, Color(0.45, 0.36, 0.45, 0.45 * alpha))
 		draw_colored_polygon(lid, Color(0.45, 0.36, 0.45, 0.45 * alpha))
 		var eye := top.duplicate()
 		for i in range(bot.size() - 1, -1, -1):
@@ -2067,8 +2088,11 @@ func _draw_ana() -> void:
 		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.7, Color(0.5, 0.52, 0.58, alpha))   # iris
 		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.32, Color(0.12, 0.11, 0.13, alpha))
 		draw_circle(c + look * 0.5 + Vector2(-eh * 0.25, -eh * 0.2), eh * 0.15, Color(1, 1, 1, 0.9 * alpha))   # catchlight
-		var liner := top.duplicate()
-		liner.append(c + Vector2(side * w * 1.4, -eh * 0.75))   # the wing
+		var liner := top.duplicate()   # inner corner to outer, then the wing
+		if side < 0.0:
+			liner.reverse()
+		liner.resize(liner.size() - 1)   # leave the corner off: the wing sweeps out from the lid line
+		liner.append(c + Vector2(side * w * 1.36, -eh * 0.45))
 		draw_polyline(liner, Color(0.08, 0.06, 0.07, alpha), maxf(1.4, s * 0.032), true)
 		draw_polyline(bot, Color(0.2, 0.18, 0.2, 0.5 * alpha), maxf(0.8, s * 0.015), true)
 		draw_line(c + Vector2(-side * hr * 0.1, -hr * 0.3), c + Vector2(side * hr * 0.18, -hr * 0.23), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.035), true)   # inner end raised: sorrow
