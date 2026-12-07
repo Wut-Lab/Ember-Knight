@@ -1399,6 +1399,7 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		if final_wave:   # he rises slowly out of the dark, and his name fills the screen
 			sp.fade_time = 2.4
 			_show_title(bd["name"])
+		_boss_bar.lesser = bd.get("sub_boss", false)
 		_boss_bar.show_boss(sp, bd["name"], bd.get("bar_color", bd["color"]))
 		Profile.see_boss(sp.kind)   # met: his briefing shows in full from now on
 		Profile.note_fought(sp.kind)
@@ -1497,7 +1498,7 @@ func _draw_moira_fog(ci: CanvasItem) -> void:
 		for k in 4:
 			var o := Vector2(cos(t * 0.3 + i + k * 1.7), sin(t * 0.4 + i * 1.3 + k)) * r * 0.25
 			var f := 1.0 - k * 0.18
-			_ellipse(ci, c + o, r * f, r * Board.K * f, Color(0.78, 0.86, 1.0, 0.07))
+			_ellipse(ci, c + o, r * f, r * Board.K * f, Color(0.78, 0.86, 1.0, 0.1))
 	for d in defenses:   # a pale ring on each defense the fog has swallowed
 		if is_instance_valid(d) and fogged(d.world):
 			var p: Vector2 = board.proj(d.world)
