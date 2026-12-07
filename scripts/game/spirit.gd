@@ -707,6 +707,9 @@ func _draw() -> void:
 	if kind == "robert":
 		_draw_robert()
 		return
+	if kind == "sheldon":
+		_draw_sheldon()
+		return
 	if kind == "crown_guard":
 		_draw_guard()
 		return
@@ -1166,6 +1169,143 @@ func _draw_helio() -> void:
 ## angry eyes behind the spectacle guard of an iron Gjermundbu helmet, and a round
 ## wooden buckler with an iron boss orbiting him. In Shield Wall the buckler swings
 ## in front of him, larger; a block flashes it white with a burst of sparks.
+## Sheldon, the Iron Cowl: a slate-blue ball with a dull bronze core, a peaked
+## iron cowl over the top (heavy-lidded eyes peering out of its shadow), and a
+## thick riveted shell wrapped round his front half, turned toward the fire.
+func _draw_sheldon() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var bob: float = sin(_t * 1.1) * 2.0 * board.view_scale
+	_oval(Vector2(0, 2), s * 0.8, s * 0.24, Color(0, 0, 0, 0.32 * alpha))
+	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var gr: float = s * 2.6 * (1.0 + sin(_t * 1.5) * 0.05)
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.79, 0.54, 0.23, 0.42 * alpha))
+	# Which way is "front": toward the fire, squashed like the ground.
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector2(0.55, 0.83)
+	var fa := atan2(fwd.y * 0.6, fwd.x)
+	var shell_behind := sin(fa) < -0.15   # front faces away from us: the shell sits behind the body
+	if shell_behind:
+		_draw_shell(s, fa, alpha)
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.7)
+	draw_circle(Vector2.ZERO, s, Color(col, 0.98 * alpha))
+	# Dull bronze core glowing low inside him, and a soft shade on the lower side.
+	var core := s * 0.62 * (1.0 + sin(_t * 1.5) * 0.04)
+	draw_texture_rect(_glow_tex(), Rect2(-core, s * 0.42 - core, core * 2.0, core * 2.0), false, Color(0.95, 0.66, 0.3, 0.45 * alpha))
+	draw_circle(Vector2(-s * 0.3, -s * 0.1), s * 0.55, Color(1, 1, 1, 0.07 * alpha))
+	# The cowl: a peaked iron hood over the top half, with a shadowed opening.
+	var iron := Color(0.47, 0.49, 0.53, alpha)
+	var iron_d := Color(0.3, 0.31, 0.35, alpha)
+	var edge := Color(0.16, 0.16, 0.19, alpha)
+	var hood := PackedVector2Array()
+	for j in 25:   # outer line: from the left cheek, up to a soft peak, down to the right
+		var f := j / 24.0
+		var a := lerpf(PI * 0.92, PI * 2.08, f)
+		var r := s * (1.1 + 0.32 * pow(maxf(0.0, -sin(a)), 6.0))   # the peak pokes up
+		hood.append(Vector2(cos(a) * r * 1.02, sin(a) * r - s * 0.04))
+	for j in 25:   # inner line (the opening's rim), back from right to left
+		var f := 1.0 - j / 24.0
+		var a := lerpf(PI * 0.97, PI * 2.03, f)
+		hood.append(Vector2(cos(a) * s * 0.78, sin(a) * s * 0.52 + s * 0.12))
+	draw_colored_polygon(hood, iron)
+	# Shadow inside the opening, over the upper face.
+	var shade := PackedVector2Array()
+	for j in 21:
+		var a := lerpf(PI * 0.97, PI * 2.03, j / 20.0)
+		shade.append(Vector2(cos(a) * s * 0.78, sin(a) * s * 0.52 + s * 0.12))
+	for j in 21:
+		var a := lerpf(PI * 2.03, PI * 0.97, j / 20.0)
+		shade.append(Vector2(cos(a) * s * 0.7, sin(a) * s * 0.12 + s * 0.2))
+	draw_colored_polygon(shade, Color(0.06, 0.07, 0.1, 0.55 * alpha))
+	draw_polyline(hood, edge, maxf(1.5, s * 0.045), true)
+	# Plate seams and rivets along the hood's rim, and a cold highlight.
+	for k in [-1.0, 1.0]:
+		var p0 := Vector2(k * s * 0.42, -s * 0.66)
+		draw_line(p0, Vector2(k * s * 0.62, -s * 1.02), iron_d, maxf(1.2, s * 0.035), true)
+	for j in 9:
+		var a := lerpf(PI * 1.02, PI * 1.98, j / 8.0)
+		var p := Vector2(cos(a) * s * 0.9, sin(a) * s * 0.66 + s * 0.05)
+		draw_circle(p, s * 0.045, Color(0.62, 0.64, 0.68, alpha))
+		draw_circle(p + Vector2(s * 0.01, s * 0.012), s * 0.03, iron_d)
+	draw_arc(Vector2(-s * 0.1, -s * 0.2), s * 1.0, PI * 1.18, PI * 1.42, 10, Color(1, 1, 1, 0.28 * alpha), maxf(1.5, s * 0.06), true)
+	# Tired eyes in the shadow: pale bronze, heavy lids cutting the tops flat.
+	var look: Vector2 = fwd * s * 0.05
+	for side in [-1.0, 1.0]:
+		var c := Vector2(side * s * 0.3, s * 0.2) + look
+		var pts := PackedVector2Array()
+		for i in 24:
+			var t := TAU * i / 24.0
+			var p := Vector2(cos(t) * s * 0.18, sin(t) * s * 0.15)
+			p.y = maxf(p.y, -s * 0.015 + side * p.x * 0.12)   # heavy lid, drooping outward
+			pts.append(c + p)
+		draw_colored_polygon(pts, Color(1.0, 0.84, 0.55, 0.95 * alpha))
+		draw_circle(c + Vector2(0, s * 0.05), s * 0.055, Color(0.15, 0.08, 0.03, alpha))
+		draw_line(c + Vector2(-s * 0.17, -s * 0.02 - side * s * 0.02), c + Vector2(s * 0.17, -s * 0.02 + side * s * 0.02), Color(0.06, 0.07, 0.1, alpha), maxf(1.5, s * 0.05), true)
+	if not shell_behind:
+		_draw_shell(s, fa, alpha)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Sheldon's shell: a thick band of riveted iron plates wrapped round his front
+## half (±75° about `fa`), drawn as a squashed arc so it reads as going round him.
+func _draw_shell(s: float, fa: float, alpha: float) -> void:
+	# A solid crescent: the outer edge stands a little proud of his body on the
+	# front side; the inner edge is a shallower curve across his middle, so the
+	# plate visibly wraps over the front half of the ball.
+	var span := deg_to_rad(88.0)
+	var n := 30
+	var dir := Vector2(cos(fa), sin(fa))
+	var c0 := Vector2(0, s * 0.2)
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for j in n + 1:
+		var f := float(j) / n
+		var a := fa - span + 2.0 * span * f
+		var bulge := sin(f * PI)   # 0 at the ends, 1 in the middle
+		outer.append(c0 + Vector2(cos(a), sin(a) * 0.68) * s * (1.0 + 0.2 * bulge))
+		# inner edge: from the same end points, sagging toward the middle of his body
+		var e: Vector2 = c0 + Vector2(cos(a), sin(a) * 0.68) * s * (1.0 - 0.5 * bulge)
+		inner.append(e)
+	var plate := outer.duplicate()
+	var back := inner.duplicate()
+	back.reverse()
+	plate.append_array(back)
+	draw_colored_polygon(plate, Color(0.43, 0.45, 0.5, alpha))
+	# Shading: darker toward the inner edge, a lit band along the outer rim.
+	var lip := PackedVector2Array()
+	for j in n + 1:
+		lip.append(outer[j].lerp(inner[j], 0.22))
+	var lipb := lip.duplicate()
+	lipb.reverse()
+	var rimband := outer.duplicate()
+	rimband.append_array(lipb)
+	draw_colored_polygon(rimband, Color(0.58, 0.6, 0.65, alpha))
+	var lo := PackedVector2Array()
+	for j in n + 1:
+		lo.append(outer[j].lerp(inner[j], 0.75))
+	var inb := inner.duplicate()
+	inb.reverse()
+	var lowband := lo.duplicate()
+	lowband.append_array(inb)
+	draw_colored_polygon(lowband, Color(0.3, 0.31, 0.36, alpha))
+	# Plate seams across the shell, and two rows of rivets.
+	for k in range(1, 4):
+		var j := int(n * k / 4.0)
+		draw_line(inner[j], outer[j], Color(0.2, 0.21, 0.25, alpha), maxf(1.3, s * 0.04), true)
+	for row in [0.12, 0.6]:
+		for k in 7:
+			var j := int(n * (k + 0.5) / 7.0)
+			var p: Vector2 = outer[j].lerp(inner[j], row)
+			draw_circle(p, s * 0.045, Color(0.74, 0.76, 0.8, alpha))
+			draw_circle(p + Vector2(s * 0.012, s * 0.014), s * 0.028, Color(0.26, 0.27, 0.31, alpha))
+	draw_polyline(plate + PackedVector2Array([plate[0]]), Color(0.12, 0.12, 0.15, alpha), maxf(1.4, s * 0.04), true)
+	# A few dents and scratches: an old, much-hit shell.
+	var mid: Vector2 = outer[n / 2].lerp(inner[n / 2], 0.4)
+	draw_line(mid + dir.orthogonal() * s * 0.12, mid + dir.orthogonal() * s * -0.02 + dir * s * 0.05, Color(0.75, 0.77, 0.8, 0.5 * alpha), maxf(1.0, s * 0.025), true)
+
+
 func _draw_boris() -> void:
 	var s: float = 15.0 * size_k * board.view_scale
 	var alpha := _fade_in * (1.0 - _death / 0.35)
