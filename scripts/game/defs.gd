@@ -780,6 +780,7 @@ const BOSS_LORE2 := {
 	"horace": "He keeps a ledger of every blow he's taken, in a hand nobody can read.",
 	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
 	"sheldon": "He has never missed. He has also never stayed awake for a seventh shot.",
+	"monty": "Miners say the ground hums before he breaks it. They say it with dirt still in their teeth.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
 const BOSS_LORE := {
@@ -793,6 +794,7 @@ const BOSS_LORE := {
 	"horace": "He learns from every wound. Never hit him the same way twice.",
 	"robert": "His altars still remember his name. Break them, and he bleeds.",
 	"sheldon": "Far out on the road, a crossbow creaks, and somebody yawns.",
+	"monty": "He doesn't knock. He comes up through the floor.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
@@ -1211,6 +1213,17 @@ const SPIRITS := {
 		"hint": ["He doesn't come close. He doesn't need to.", "Can your defenses reach the far end of a trail?"],
 		"brief": ["He stops far out on his trail, just inside reach of its outer tiles, and shoots the fire for 8 every 5 seconds.", "After 6 bolts he dozes off and drifts away: you keep the night, but lose the boss's Essence."],
 		"blurb": "snipes the fire from far out on his trail, then dozes off", "arrive_sfx": "sheldon_arrive"},
+	## Monty: plods in like any boss, stops just inside reach of the outer tiles,
+	## lingers, then digs under his trail. Buried, nothing touches him (burns he
+	## already has keep ticking). He surfaces 200 from the fire (a Mortar's
+	## closest shot), or early at an Ember Wall, a Mire or a gate on his way;
+	## a gate he takes as set, then flips it behind him.
+	"monty": {"name": "Monty, the Mole", "boss": true, "hp": 190.0, "speed": 22.0, "damage": 40.0,
+		"size": 2.4, "color": Color("#937a58"), "bar_color": Color("#c9a46a"),
+		"dig_reach": 200.0, "dig_pause": 2.0, "dig_speed": 30.0, "surface_r": 200.0, "up_speed": 16.0,
+		"hint": ["He won't stay above ground for long.", "Where will he come up? Ember Walls, Mire and gates might decide."],
+		"brief": ["Just inside reach of the outer tiles he digs under his trail. Buried, nothing can touch him.", "He surfaces 200 from the fire, right at a Mortar's closest shot, or early at an Ember Wall, Mire or gate in his way.", "A gate sends him its way, then he flips it behind him. Reaching the fire costs 40 flame."],
+		"blurb": "tunnels under his trail and surfaces close to the fire", "arrive_sfx": "monty_arrive"},
 	"boris": {"name": "Boris, the Beast", "boss": true, "hp": 230.0, "speed": 18.0, "damage": 40.0,
 		"size": 2.4, "color": Color("#b8282a"), "bar_color": Color("#4fd06a"),
 		"block_chance": 0.05, "shield_every": 6.0, "shield_time": 1.5, "shield_slow": 0.5,
@@ -1291,7 +1304,7 @@ const SPIRITS := {
 ## hold three; leg 3 holds the final bosses.
 const BOSS_POOLS := [
 	["dark_wisp", "helio", "sierra", "sheldon"],   # leg 1: the basics
-	["phantom", "lantern_thief", "boris"],   # leg 2
+	["phantom", "lantern_thief", "boris", "monty"],   # leg 2
 	["ember_king", "horace", "robert"],   # leg 3: the final bosses
 ]
 

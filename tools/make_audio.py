@@ -389,6 +389,70 @@ def _place(out, sig, at):
     out[s:s + len(sig)] += sig[:max(0, len(out) - s)]
 
 
+def _spade_bite(at, out, amp=1.0):
+    """A spade biting into soil: a soft crunchy thud with a gritty scrape."""
+    m = int(0.25 * SR)
+    thud = _tone(110, 60, 0.25, 0.06) * 0.8
+    grit = _noise(m, 600, 4500) * _env(m, 0.004, 0.05) * 0.7
+    _place(out, amp * (thud + grit / (np.abs(grit).max() + 1e-9) * 0.5), at)
+
+
+def _soil_shower(at, dur, out, amp=1.0):
+    """Loose earth falling: a burst of low rustle with a few pebble ticks."""
+    m = int(dur * SR)
+    t = np.arange(m) / SR
+    r = _noise(m, 150, 2200) * np.minimum(1, t / 0.03) * np.exp(-t / (dur * 0.35))
+    _place(out, amp * r / (np.abs(r).max() + 1e-9) * 0.6, at)
+    for k in range(10):
+        _place(out, amp * 0.12 * _tone(rng.uniform(1500, 3000), rng.uniform(900, 1500), 0.04, 0.01), at + rng.uniform(0, dur * 0.6))
+
+
+def sfx_monty_arrive():
+    """Monty arrives: a deep rumble under the ground, a grunt through the visor,
+    the clank of a spade being shouldered against a helm."""
+    dur = 2.2
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    rum = fft_filter(rng.standard_normal(n), lo=25, hi=140) * np.minimum(1, t / 0.4) * np.clip((dur - t) / 0.8, 0, 1)
+    out += 0.9 * rum / (np.abs(rum).max() + 1e-9)
+    gd = 0.45
+    m = int(gd * SR)
+    tg = np.arange(m) / SR
+    f0 = 95 - 25 * tg / gd
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    voice = sum(np.sin(ph * k) / k for k in range(1, 10))
+    g = fft_filter(voice * np.minimum(1, tg / 0.05) * np.clip((gd - tg) / 0.2, 0, 1), lo=80, hi=900)
+    _place(out, 0.5 * g / (np.abs(g).max() + 1e-9), 0.7)
+    clank = _tone(1250, 1180, 0.5, 0.12) + 0.6 * _tone(1870, 1800, 0.5, 0.08) + 0.4 * _tone(2960, 2900, 0.5, 0.05)
+    _place(out, 0.35 * clank, 1.45)
+    return out
+
+
+def sfx_monty_dig():
+    """Monty digs in: four spade bites, earth flung aside, then a sinking rumble."""
+    out = np.zeros(int(2.3 * SR))
+    for k, at in enumerate((0.05, 0.55, 1.05, 1.5)):
+        _spade_bite(at, out, 0.8 + 0.05 * k)
+        _soil_shower(at + 0.12, 0.3, out, 0.5)
+    m = int(0.8 * SR)
+    tr = np.arange(m) / SR
+    r = fft_filter(rng.standard_normal(m), lo=30, hi=200) * np.minimum(1, tr / 0.1) * np.exp(-tr / 0.35)
+    _place(out, 0.8 * r / (np.abs(r).max() + 1e-9), 1.5)
+    return out
+
+
+def sfx_monty_surface():
+    """Monty breaks ground: a thump from below, a burst of earth, a shower of soil."""
+    out = np.zeros(int(1.3 * SR))
+    _place(out, 1.0 * _tone(75, 40, 0.4, 0.12), 0.0)
+    m = int(0.25 * SR)
+    burst = _noise(m, 200, 3500) * _env(m, 0.002, 0.07)
+    _place(out, 0.8 * burst / (np.abs(burst).max() + 1e-9), 0.03)
+    _soil_shower(0.12, 1.0, out, 0.9)
+    return out
+
+
 def sfx_dice_roll():
     out = np.zeros(int(0.6 * SR))
     t = 0.0
@@ -1183,7 +1247,8 @@ def write_sfx(only=None):
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
                      ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break),
                      ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch),
-                     ("sheldon_arrive", sfx_sheldon_arrive), ("crossbow_crank", sfx_crossbow_crank), ("crossbow_shot", sfx_crossbow_shot)]:
+                     ("sheldon_arrive", sfx_sheldon_arrive), ("crossbow_crank", sfx_crossbow_crank), ("crossbow_shot", sfx_crossbow_shot),
+                     ("monty_arrive", sfx_monty_arrive), ("monty_dig", sfx_monty_dig), ("monty_surface", sfx_monty_surface)]:
         if only and name not in only:
             continue
         mono = fn()

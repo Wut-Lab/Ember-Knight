@@ -72,6 +72,10 @@ var _carl_trail: Control      # the glowing lane, under spirits and Char
 var _royal_road: Control      # the Ember King's carpet and dais
 var _king_lane := -1          ## the Ember King's trail this wave (-1: no king)
 var _star_road: Control       # Horace's bronze stars: where he leaps
+var _mole_road: Control       # Monty: where he digs in and where he'll come up
+var _mole_lane := -1          ## Monty's trail this wave (-1: no Monty)
+var _mole_dig := 0.0          ## distance along it where he digs in
+var _mole_told := false
 var altars: Array = []        ## Robert's Red Altars standing on the board (Spirit nodes, kept out of `spirits`)
 var _altar_plan: Array = []   ## Robert's altars this night: [{pos, hp, max}], hp carried from wave 2 to 3
 var _horace_lane := -1        ## Horace's starting trail this wave (-1: no Horace)
@@ -183,6 +187,10 @@ func _ready() -> void:
 	_star_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_star_road.draw_fn = _draw_star_road
 	_world.add_child(_star_road)
+	_mole_road = DrawProxy.new()
+	_mole_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mole_road.draw_fn = _draw_mole_road
+	_world.add_child(_mole_road)
 	_world.add_child(_entities)
 	_world.add_child(_fx)
 	_carl_view = DrawProxy.new()
@@ -354,6 +362,11 @@ func _start_prep() -> void:
 	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("dais_at"):   # the Ember King lays out his road
 		_king_lane = Run.rng.randi() % board.lane_count
 	_royal_road.queue_redraw()
+	_mole_lane = -1
+	if boss_wave and Defs.SPIRITS[Run.boss_for(Run.night)].has("dig_reach"):   # Monty picks his trail
+		_mole_lane = Run.rng.randi() % board.lane_count
+		_mole_dig = _snipe_spot(_mole_lane, Defs.SPIRITS[Run.boss_for(Run.night)]["dig_reach"])
+	_mole_road.queue_redraw()
 	_plan_horace()
 	_plan_altars()
 	_plan_carl()
@@ -747,6 +760,8 @@ func _process(delta: float) -> void:
 		_royal_road.queue_redraw()
 	if _horace_lane >= 0:
 		_star_road.queue_redraw()
+	if _mole_lane >= 0:
+		_mole_road.queue_redraw()
 	if _carl_view.visible:
 		_carl_view.queue_redraw()
 		_carl_trail.queue_redraw()
@@ -866,7 +881,7 @@ func _process(delta: float) -> void:
 			slow = maxf(slow, Defs.DRYAD_SLOW)
 		if ward_t > 0.0:   # Ash Ward stacks with the rest
 			slow = 1.0 - (1.0 - slow) * (1.0 - Defs.WARD_SLOW)
-		sp.slow = minf(slow, 1.0 - Defs.MIN_SPEED)
+		sp.slow = 0.0 if sp.buried else minf(slow, 1.0 - Defs.MIN_SPEED)   # underground, nothing slows Monty
 	# A dashing Lantern Thief snuffs out every defense he passes.
 	for sp in spirits:
 		if sp.dashing() and not sp.dead:
@@ -1300,6 +1315,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		lane = _king_lane   # he walks his carpet
 	if Defs.SPIRITS[kind].has("leaps") and _horace_lane >= 0:
 		lane = _horace_lane   # he starts at his first star
+	if Defs.SPIRITS[kind].has("dig_reach") and _mole_lane >= 0:
+		lane = _mole_lane
 	if Defs.SPIRITS[kind].get("boss", false):
 		hp_scale = Defs.boss_hp_scale(Run.night, Run.current_stop(), Run.oaths.size())
 	if Run.shrine_curse:
@@ -1326,6 +1343,9 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	sp.tricked.connect(_on_tricked)
 	sp.sniped.connect(_on_sniped)
 	sp.dozed_off.connect(_on_dozed_off)
+	sp.surfaced.connect(_on_surfaced)
+	if Defs.SPIRITS[kind].has("dig_reach"):
+		sp.dig_at = _mole_dig if lane == _mole_lane else _snipe_spot(lane, Defs.SPIRITS[kind]["dig_reach"])
 	if Defs.SPIRITS[kind].has("snipe_every"):
 		sp.snipe_at = _snipe_spot(lane, Defs.SPIRITS[kind]["snipe_reach"])
 	sp.summoned.connect(_on_summoned)
@@ -1529,7 +1549,7 @@ func pick_target(from: Vector2, rng: float):
 	var best = null
 	var best_p := -1.0
 	for sp in spirits:
-		if sp.dead or sp.down_t > 0.0:
+		if sp.dead or sp.down_t > 0.0 or sp.buried:
 			continue
 		if sp.world.distance_to(from) <= rng and sp.progress() > best_p:
 			best_p = sp.progress()
@@ -1552,7 +1572,7 @@ func pick_rear_target(from: Vector2, lo: float, hi: float):
 	var best = null
 	var best_p := 2.0
 	for sp in spirits:
-		if sp.dead or sp.down_t > 0.0:
+		if sp.dead or sp.down_t > 0.0 or sp.buried:
 			continue
 		var d: float = sp.world.distance_to(from)
 		if d >= lo and d <= hi and sp.progress() < best_p:
@@ -1564,7 +1584,7 @@ func pick_rear_target(from: Vector2, lo: float, hi: float):
 func spirits_in_range(at: Vector2, rng: float) -> Array:
 	var out := []
 	for sp in spirits:
-		if not sp.dead and sp.down_t <= 0.0 and sp.world.distance_to(at) <= rng:
+		if not sp.dead and sp.down_t <= 0.0 and not sp.buried and sp.world.distance_to(at) <= rng:
 			out.append(sp)
 	for a in altars:   # splash and steam reach the altars too
 		if not a.dead and not a.sealed and a.world.distance_to(at) <= rng:
@@ -2336,12 +2356,17 @@ func _autoplay_hop() -> void:
 
 ## Sheldon's station: the point on his lane farthest from the fire that is still
 ## within `reach` of some tile, so the outer tiles (or Mortars) can always hit him.
-## Never closer than 150 from the trail's end.
+## Never closer than 150 from the trail's end, and always on screen.
+## Monty digs in at the same spot.
 func _snipe_spot(lane: int, reach: float) -> float:
 	var length: float = board.path_lengths[lane]
 	var d := 0.0
+	var fit: Vector2 = (Board.VIEW_FIT_HILL if board.stop == "hill" else Board.VIEW_FIT) - Vector2(30.0, 30.0)
 	while d < length - 150.0:
 		var p: Vector2 = board.path_point(lane, d)
+		if absf(p.x) > fit.x or p.y < -fit.y + 50.0 or p.y > fit.y:   # stay where the camera sees him (tall: more room on top)
+			d += 8.0
+			continue
 		for t in board.tiles:
 			if p.distance_to(t) <= reach:
 				return d
@@ -2362,6 +2387,60 @@ func _on_dozed_off(sp) -> void:
 	_boss_slept = true
 	_add_fx("text", sp.world, Color("#c9d4ff"), 100.0, "Zzz…")
 	_hint.text = "%s dozed off and drifted away.  You keep the night, but not the boss's Essence." % Defs.SPIRITS[sp.kind]["name"].split(",")[0]
+
+
+## Monty broke ground: a burst of earth (and the gate he flipped, if one brought him up).
+func _on_surfaced(sp, L) -> void:
+	_add_fx("ring", sp.world, Color("#c9a46a"), 80.0)
+	if L != null:
+		_add_fx("ring", L["pts"][0], Color("#c9a46a"), 60.0)
+		_add_fx("text", L["pts"][0], Color("#e8d2a8"), 100.0, "Flipped!")
+	if not _mole_told:
+		_mole_told = true
+		_hint.text = "Monty broke ground!  Hit him while he's up." if L == null else "Monty came up at your gate, and flipped it behind him."
+
+
+## Monty's plan, shown in prep and while he's under: a shovel mark where he'll
+## dig in, a dotted line of turned earth along his trail, and a dirt ring where
+## he'll come up 200 from the fire unless something brings him up sooner.
+func _draw_mole_road(ci: CanvasItem) -> void:
+	if _mole_lane < 0:
+		return
+	var monty = null
+	for sp in spirits:
+		if sp.dig_at > 0.0 and not sp.dead:
+			monty = sp
+	if phase != Phase.PREP and (monty == null or monty.mole >= 3):
+		return
+	var vs: float = board.view_scale
+	var lane := _mole_lane if monty == null else int(monty.path_idx)
+	var L: float = board.path_lengths[lane]
+	var r: float = Defs.SPIRITS["monty"]["surface_r"]
+	var up := _mole_dig
+	while up < L and board.path_point(lane, up).length() > r:
+		up += 4.0
+	var t := Time.get_ticks_msec() / 1000.0
+	var d := _mole_dig + 14.0
+	while d < up - 14.0:   # turned earth, every so often
+		var p: Vector2 = board.proj(board.path_point(lane, d))
+		_ellipse(ci, p, 5.0 * vs, 2.5 * vs, Color(0.62, 0.48, 0.3, 0.55))
+		d += 22.0
+	# The dig spot: two crossed spade marks in the dirt.
+	var a: Vector2 = board.proj(board.path_point(lane, _mole_dig))
+	for sgn in [-1.0, 1.0]:
+		ci.draw_line(a + Vector2(-9.0, -5.0 * sgn) * vs, a + Vector2(9.0, 5.0 * sgn) * vs, Color(0.82, 0.66, 0.42, 0.9), 3.0 * vs, true)
+	# Where he comes up: a pulsing ring of loose earth.
+	var c: Vector2 = board.proj(board.path_point(lane, up))
+	var k := 0.5 + 0.5 * sin(t * 3.0)
+	var rr := (20.0 + 3.0 * k) * vs
+	var ring := PackedVector2Array()
+	for i in 33:
+		var ang := TAU * i / 32.0
+		ring.append(c + Vector2(cos(ang) * rr, sin(ang) * rr * Board.K))
+	ci.draw_polyline(ring, Color(0.86, 0.7, 0.45, 0.55 + 0.35 * k), 3.0 * vs, true)
+	for i in 6:
+		var ang := TAU * i / 6.0 + 0.4
+		_ellipse(ci, c + Vector2(cos(ang) * rr * 0.6, sin(ang) * rr * 0.6 * Board.K), 4.0 * vs, 2.5 * vs, Color(0.45, 0.33, 0.21, 0.85))
 
 
 ## A Trickster Wisp flipped a gate: a flash at the fork (and a hint the first time).

@@ -11,6 +11,7 @@ signal zapped(spirit)
 signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
 signal sniped(spirit)          ## Sheldon's bolt hits the fire
 signal dozed_off(spirit)       ## Sheldon fell asleep and drifted away (not banished)
+signal surfaced(spirit, link)  ## Monty broke ground (link: the gate that brought him up, or null)
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -58,6 +59,11 @@ var _aim := -1.0           ## time into the current aim (-1: not aiming)
 var _shots_left := 0
 var _since_shot := 9.0     ## time since his last bolt (string slack, then reloaded)
 var _doze_out := -1.0      ## time into his final doze (-1: still awake)
+var dig_at := 0.0          ## >0 (Monty): distance along his lane where he digs in (set by the battle)
+var mole := 0              ## Monty: 0 plodding in, 1 digging, 2 buried, 3 surfaced
+var buried := false        ## underground: nothing can target or hit him (burns still tick)
+var _mole_fx := 9.0        ## time since his last change of state
+var _clods: Array = []     ## [offset, velocity, size, life] dirt flung up as he digs or breaks ground
 var shimmer_at: Array = []  ## Glitchy Wisp: shares of its trail where it stops to shimmer
 var shimmer_time := 0.0
 var _shim_i := 0
@@ -188,6 +194,8 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	gnaw_reach = d.get("gnaw_reach", 0.0)
 	trick_pause = d.get("trick_pause", 0.0)
 	snipe_every = d.get("snipe_every", 0.0)
+	if d.has("dig_reach"):
+		mole = 0
 	aim_time = d.get("aim_time", 1.5)
 	_shots_left = d.get("snipe_shots", 0)
 	_snipe_t = snipe_every * 0.6
@@ -366,6 +374,8 @@ func hit(amount: float, flash := true, src := "") -> void:
 		return
 	if sealed:
 		return
+	if buried and src != "burn":   # Monty underground: only a burn he already had reaches him
+		return
 	if dais_at > 0.0:
 		amount = _king_hit(amount)
 	amount *= dmg_mult
@@ -499,6 +509,11 @@ func _process(delta: float) -> void:
 	hop_cd = maxf(0.0, hop_cd - delta)
 	_hop_fx += delta
 	_since_shot += delta
+	if dig_at > 0.0:
+		_clods_tick(delta)
+		if _mole_tick(delta):
+			queue_redraw()
+			return
 	if snipe_every > 0.0 and snipe_at > 0.0 and dist >= snipe_at:   # on station: doze, aim, shoot
 		_snipe_tick(delta)
 		queue_redraw()
@@ -558,10 +573,14 @@ func _process(delta: float) -> void:
 		burst *= 1.0 + haste
 	burst *= boost
 	dist += speed * burst * (1.0 - slow) * board.speed_at(world) * delta   # water slows them
+	if dig_at > 0.0 and mole == 0 and dist > dig_at:
+		dist = dig_at
 	for w in board.walls:   # an Ember Wall ahead: stop and burn through it
 		if is_instance_valid(w) and w.blocks(world) \
 				and board.path_point(path_idx, minf(dist, board.path_lengths[path_idx])).distance_to(w.world) < world.distance_to(w.world):
 			dist = d0
+			if buried:   # Monty runs into its footings: up he comes
+				_surface(null)
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
@@ -578,8 +597,15 @@ func _process(delta: float) -> void:
 				return
 	if snipe_every > 0.0 and snipe_at > 0.0 and dist > snipe_at:
 		dist = snipe_at
+	var gate = null
+	if buried:
+		gate = _mole_check(d0)
 	if dais_at <= 0.0 and studied <= 0.0 and snipe_every <= 0.0:   # the Ember King, Horace and Sheldon keep to their own roads
 		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
+	if gate != null:   # Monty took the gate's way; now he flips it behind him
+		gate["cross"] = not gate["cross"]
+		AudioDirector.play_sfx("gate_creak", -4.0)
+		surfaced.emit(self, gate)
 	if dist >= board.path_lengths[path_idx]:
 		if scare_fn.is_valid() and scare_fn.call(self):   # Hella chased it off
 			return
@@ -590,6 +616,77 @@ func _process(delta: float) -> void:
 	world = board.path_point(path_idx, dist)
 	position = board.proj(world)
 	queue_redraw()
+
+
+## Monty's plod-in, dig and tunnel. True while he's busy digging (holds still).
+func _mole_tick(delta: float) -> bool:
+	_mole_fx += delta
+	var d: Dictionary = Defs.SPIRITS[kind]
+	if mole == 0 and dist >= dig_at:   # on his spot: shovel out
+		mole = 1
+		_mole_fx = 0.0
+		AudioDirector.play_sfx("monty_dig", -3.0)
+	if mole == 1:
+		if _mole_fx >= d["dig_pause"]:
+			mole = 2
+			buried = true
+			_mole_fx = 0.0
+			speed *= d["dig_speed"] / d["speed"]
+			_fling(10)
+			return false
+		if fmod(_mole_fx, 0.5) < delta:
+			_fling(3)
+		return true
+	return false
+
+
+## Buried and moving: did he reach the surfacing ring, a Mire or a gate? A gate
+## is returned (he flips it once routed); the others surface him here.
+func _mole_check(d0: float):
+	var p: Vector2 = board.path_point(path_idx, minf(dist, board.path_lengths[path_idx]))
+	if p.length() <= Defs.SPIRITS[kind]["surface_r"]:
+		_surface(null)
+		return null
+	for m in board.mires:
+		if m["world"].distance_to(p) <= Defs.MIRE[m["level"] - 1]["r"]:
+			_surface(null)
+			return null
+	if path_idx < board.lane_count:
+		for L in board.links:
+			if L["gate"] and L["from"] == path_idx and d0 < L["at"] and dist >= L["at"]:
+				_surface(L, false)
+				return L
+	return null
+
+
+func _surface(link, announce := true) -> void:
+	if not buried:
+		return
+	var d: Dictionary = Defs.SPIRITS[kind]
+	buried = false
+	mole = 3
+	_mole_fx = 0.0
+	speed *= d["up_speed"] / d["dig_speed"]
+	_fling(16)
+	AudioDirector.play_sfx("monty_surface", -2.0)
+	if announce:
+		surfaced.emit(self, link)
+
+
+## Dirt clods thrown up round him.
+func _fling(n: int) -> void:
+	for i in n:
+		var a := randf_range(-PI * 0.95, -PI * 0.05)
+		var v := Vector2(cos(a), sin(a)) * randf_range(40.0, 110.0)
+		_clods.append([Vector2(randf_range(-10.0, 10.0), 0.0), v, randf_range(2.0, 4.5), 0.0])
+
+
+func _clods_tick(delta: float) -> void:
+	for c in _clods:
+		c[3] += delta
+		c[1].y += 260.0 * delta
+		c[0] += c[1] * delta
+	_clods = _clods.filter(func(c): return c[3] < 0.7 and c[0].y < 4.0)
 
 
 ## The Ember King mid-Coronation (halted on his dais).
@@ -769,6 +866,9 @@ func _draw() -> void:
 		return
 	if kind == "sheldon":
 		_draw_sheldon()
+		return
+	if kind == "monty":
+		_draw_monty()
 		return
 	if kind == "crown_guard":
 		_draw_guard()
@@ -1235,6 +1335,7 @@ func _draw_helio() -> void:
 ## leather. Tired, heavy-lidded bronze eyes look out of it; asleep they close and
 ## z's drift up. A heavy crossbow hangs in front of him, raised toward the fire
 ## to aim (a red line runs to the fire) and slung low while he dozes.
+var _mail_f := 0.0   ## Monty: the facing his mail was laid out for
 var _mail: Array = []   ## coif ring centres (local, in units of s) and row index, built once
 
 func _draw_sheldon() -> void:
@@ -1524,33 +1625,342 @@ func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
 		var rx := s * 0.056 * edge
 		var ry := s * 0.042
 		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
-		var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
-		# A solid steel ring with its hole punched through (dark), the hole set a
-		# little low so the ring's upper wire looks thicker (seen from above).
-		var outer := PackedVector2Array()
-		var hole := PackedVector2Array()
-		for i in 12:
-			var t := TAU * i / 12.0
-			outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
-			hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
-		draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
-		var upper := PackedVector2Array()   # the lit upper half of the wire
-		for i in 7:
-			var t := lerpf(PI, TAU, i / 6.0)
-			upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
-		draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
-		draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
-		var lower := PackedVector2Array()   # the wire's underside, in shadow
-		for i in 7:
-			var t := lerpf(0.0, PI, i / 6.0)
-			lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
-		draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
-		draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
-		var hi := PackedVector2Array()   # a glint on the upper-left of the wire
-		for i in 4:
-			var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
-			hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
-		draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
+		_mail_ring(c, rx, ry, tilt, lit, glint, s, alpha)
+
+
+## One mail ring, lit by `lit` (0..1): a solid steel ring with its hole punched
+## through, a lit upper wire, a shadowed underside, a dark outline and a glint.
+func _mail_ring(c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
+	var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
+	# A solid steel ring with its hole punched through (dark), the hole set a
+	# little low so the ring's upper wire looks thicker (seen from above).
+	var outer := PackedVector2Array()
+	var hole := PackedVector2Array()
+	for i in 12:
+		var t := TAU * i / 12.0
+		outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
+		hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
+	draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
+	var upper := PackedVector2Array()   # the lit upper half of the wire
+	for i in 7:
+		var t := lerpf(PI, TAU, i / 6.0)
+		upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
+	draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
+	draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
+	var lower := PackedVector2Array()   # the wire's underside, in shadow
+	for i in 7:
+		var t := lerpf(0.0, PI, i / 6.0)
+		lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
+	draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
+	draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
+	var hi := PackedVector2Array()   # a glint on the upper-left of the wire
+	for i in 4:
+		var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
+		hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
+	draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
+
+
+## Monty, the Mole: a big earthy wisp (brown, stone grey, moss green) in an
+## earthy aura with a tan glow behind it, wearing a hounskull bascinet (pointed
+## skull, pig-snout visor on side pivots, eye slit, breaths, mail aventail) and
+## leaning on a spade (ash shaft, T-grip, oak blade shod with iron).
+## Buried, he's a moving molehill with a furrow behind it.
+func _draw_monty() -> void:
+	var vs: float = board.view_scale
+	var s: float = 15.0 * size_k * vs
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	var f := -1.0 if fwd.x < -0.01 else 1.0
+	var pause: float = Defs.SPIRITS[kind]["dig_pause"]
+	var sink := 0.0   # 0 standing .. 1 gone under
+	if mole == 1:
+		sink = clampf((_mole_fx - (pause - 0.7)) / 0.7, 0.0, 1.0)
+	elif mole == 3:
+		sink = clampf(1.0 - _mole_fx / 0.45, 0.0, 1.0)
+	if mole == 2:
+		_draw_molehill(s, alpha)
+		_draw_clods(vs, alpha)
+		return
+	_oval(Vector2(0, 2), s * 0.95, s * 0.28, Color(0, 0, 0, 0.32 * alpha * (1.0 - sink)))
+	var bob: float = sin(_t * 1.4) * 2.0 * vs
+	var a2 := alpha * (1.0 - sink * 0.85)
+	draw_set_transform(Vector2(0, -s * 1.7 + bob + sink * s * 1.9), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	# Aura: a tan glow behind, then an earthy green-brown haze, then drifting grit.
+	var tr: float = s * 2.3
+	draw_texture_rect(_glow_tex(), Rect2(-tr, -tr, tr * 2.0, tr * 2.0), false, Color(0.86, 0.74, 0.52, 0.5 * a2))
+	var gr: float = s * 2.7 * (1.0 + sin(_t * 1.3) * 0.05)
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.45, 0.5, 0.28, 0.3 * a2))
+	for i in 9:
+		var a := _t * (0.35 + 0.04 * i) + TAU * i / 9.0
+		var rr := s * (1.3 + 0.18 * sin(_t * 0.9 + i * 1.7))
+		var p := Vector2(cos(a) * rr, sin(a) * rr * 0.7)
+		var gc := Color("#8a6f4c") if i % 3 == 0 else (Color("#7c8a52") if i % 3 == 1 else Color("#8c8a84"))
+		draw_circle(p, s * (0.045 + 0.02 * (i % 2)), Color(gc, 0.8 * a2))
+	# Body: a soil-brown ball, darker underneath, with stones and moss.
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.7)
+	var core := s * 1.15
+	draw_texture_rect(_glow_tex(), Rect2(-core, -core, core * 2.0, core * 2.0), false, Color(1.0, 0.9, 0.7, 0.35 * a2))
+	var bc := Vector2(0, s * 0.12)
+	draw_circle(bc, s * 0.98, Color(0.12, 0.09, 0.06, a2))   # dark outline
+	draw_circle(bc, s * 0.94, Color(col.darkened(0.3), a2))
+	draw_circle(bc + Vector2(-f * s * 0.07, -s * 0.08), s * 0.82, Color(col, a2))
+	draw_circle(bc + Vector2(f * s * 0.3, s * 0.22), s * 0.34, Color(col.lightened(0.15), 0.7 * a2))
+	draw_arc(bc, s * 0.9, PI * 1.05, PI * 1.6, 16, Color(0.95, 0.85, 0.62, 0.7 * a2), maxf(1.5, s * 0.06))   # tan rim light
+	for st in [[-0.36, 0.86, 0.13], [0.36, 0.88, 0.11], [0.0, 0.98, 0.09]]:
+		var c := Vector2(st[0] * f * s, st[1] * s)
+		_oval(c, st[2] * s, st[2] * s * 0.7, Color(0.48, 0.47, 0.45, a2))
+		_oval(c - Vector2(0, st[2] * s * 0.2), st[2] * s * 0.7, st[2] * s * 0.4, Color(0.62, 0.61, 0.58, a2))
+	for m in [[0.55, 0.78, 0.13], [-0.16, 0.94, 0.12], [0.18, 0.84, 0.1], [-0.56, 0.78, 0.11]]:
+		var c := Vector2(m[0] * f * s, m[1] * s)
+		for k in 5:
+			var o := Vector2(cos(k * 2.4) * m[2] * 0.6, sin(k * 2.4) * m[2] * 0.4) * s
+			draw_circle(c + o, m[2] * s * 0.55, Color(0.33, 0.45, 0.2, 0.9 * a2))
+		draw_circle(c - Vector2(0, m[2] * s * 0.25), m[2] * s * 0.35, Color(0.48, 0.62, 0.28, 0.8 * a2))
+	_draw_hounskull(s, f, a2)
+	draw_set_transform(Vector2.ZERO)
+	_draw_spade(s, f, bob + sink * s * 1.9, a2)
+	if sink > 0.0:   # the hole he's going into (or coming out of)
+		_oval(Vector2(0, 0), s * 1.1, s * 0.34, Color(0.16, 0.11, 0.07, alpha * minf(1.0, sink * 3.0)))
+		_draw_mound(Vector2(0, s * 0.1), s * 0.9, alpha * minf(1.0, sink * 3.0))
+	_draw_clods(vs, alpha)
+
+
+## A smooth closed curve through control points (Catmull-Rom).
+func _cr(ctrl: Array, per := 6) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := ctrl.size()
+	for i in n:
+		var p0: Vector2 = ctrl[(i - 1 + n) % n]
+		var p1: Vector2 = ctrl[i]
+		var p2: Vector2 = ctrl[(i + 1) % n]
+		var p3: Vector2 = ctrl[(i + 2) % n]
+		for k in per:
+			var t := float(k) / per
+			out.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t))
+	return out
+
+
+## The hounskull: a bascinet whose skull rises to a point toward the back, a
+## conical "pig-face" visor hinged on side pivots, a flanged eye slit between
+## brow and visor, rows of round breaths on the snout, vervelles along the
+## lower edge and a mail aventail hanging from them. Seen three-quarter, the
+## snout pointing toward the fire (f = +1 right, -1 left).
+func _draw_hounskull(s: float, f: float, alpha: float) -> void:
+	var h := s * 0.84
+	var o := Vector2(f * s * 0.04, -s * 0.5)
+	var H := func(x: float, y: float) -> Vector2: return o + Vector2(x * f * h * 1.15, y * h)   # a little wider than tall
+	var steel := Color(0.56, 0.58, 0.62, alpha)
+	var steel_dk := Color(0.3, 0.31, 0.35, alpha)
+	var steel_lt := Color(0.86, 0.88, 0.92, alpha)
+	var ink := Color(0.06, 0.06, 0.08, alpha)
+	# Aventail: mail hanging from the helm's lower edge over the shoulders.
+	# Like a coif's cape: it falls from the helm's edge, flares over his sides and
+	# ends in a scalloped hem across his middle.
+	var ctrl := [H.call(-0.92, 0.2), H.call(-0.5, 0.42), H.call(0.1, 0.48), H.call(0.62, 0.38),
+		H.call(0.98, 0.6), H.call(1.12, 0.92), H.call(1.16, 1.24)]
+	var hx := 1.18
+	while hx > -1.36:   # the hem, right to left, a scallop per ring-span
+		ctrl.append(H.call(hx, 1.32 + 0.07 * absf(sin(hx * PI / 0.24))))
+		hx -= 0.06
+	ctrl.append_array([H.call(-1.36, 1.24), H.call(-1.28, 0.9), H.call(-1.1, 0.5)])
+	var av := _cr(ctrl, 2)
+	# Its shadow on his body just below the hem, so it sits on him rather than over him.
+	var sh := PackedVector2Array()
+	for p in av:
+		sh.append(p + Vector2(0, h * 0.1))
+	draw_colored_polygon(sh, Color(0.1, 0.07, 0.04, 0.45 * alpha))
+	draw_colored_polygon(av, Color(0.2, 0.21, 0.24, alpha))   # steel between the rings, not a black void
+	if _mail.is_empty() or _mail_f != f:   # ring centres (in s units, screen x) and row, built once per facing
+		_mail.clear()
+		_mail_f = f
+		var ry := 0.24
+		var row := 0
+		while ry < 1.6:
+			var rx := -1.5 + (0.055 if row % 2 else 0.0)
+			while rx < 1.3:
+				var p: Vector2 = H.call(rx, ry)
+				var inside := true
+				for d in [Vector2(h * 0.05, 0), Vector2(-h * 0.05, 0), Vector2(0, h * 0.04), Vector2(0, -h * 0.04)]:
+					inside = inside and Geometry2D.is_point_in_polygon(p + d, av)
+				if inside:
+					_mail.append([p / s, row, ry])
+				rx += 0.11
+			ry += 0.08
+			row += 1
+	var light := Vector2(-0.5, -0.86)
+	for m in _mail:
+		var p: Vector2 = m[0]
+		var ry: float = m[2]
+		var n := Vector2((p.x - o.x / s) / 1.2, clampf((ry - 0.9) / 0.8, -0.9, 0.4))
+		var lit := clampf(0.7 + 0.6 * n.dot(light), 0.15, 1.0)
+		lit *= lerpf(1.0, 0.72, clampf((ry - 0.8) / 0.6, 0.0, 1.0))   # darker as it falls
+		var edge := clampf(1.0 - pow(absf(p.x - o.x / s) / 1.25, 4.0), 0.4, 1.0)   # side-on where it wraps round him
+		var tilt := 0.45 if int(m[1]) % 2 == 0 else -0.45
+		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
+		_mail_ring(p * s, s * 0.06 * edge, s * 0.046, tilt, lit, glint, s, alpha)
+	draw_polyline(av + PackedVector2Array([av[0]]), ink, maxf(1.0, h * 0.02), true)
+	# Skull: rounded, rising to a point toward the back.
+	var skull := _cr([H.call(0.66, -0.6), H.call(0.3, -0.95), H.call(-0.18, -1.2), H.call(-0.34, -1.3),
+		H.call(-0.6, -1.02), H.call(-0.88, -0.55), H.call(-0.98, -0.05), H.call(-0.9, 0.28),
+		H.call(-0.45, 0.44), H.call(0.12, 0.46), H.call(0.62, 0.3), H.call(0.8, -0.15)], 6)
+	draw_colored_polygon(skull, steel)
+	# Shading: the far side and underside in shadow, a bright lit band.
+	var shade := _cr([H.call(-0.98, -0.05), H.call(-0.9, 0.28), H.call(-0.45, 0.44), H.call(0.12, 0.46),
+		H.call(0.1, 0.2), H.call(-0.4, 0.15), H.call(-0.75, -0.15), H.call(-0.75, -0.55)], 5)
+	draw_colored_polygon(shade, Color(steel_dk, 0.75 * alpha))
+	var hl := PackedVector2Array([H.call(0.45, -0.78), H.call(0.1, -1.0), H.call(-0.22, -1.15), H.call(-0.32, -1.22)])
+	draw_polyline(hl, Color(steel_lt, 0.85 * alpha), maxf(1.5, h * 0.07), true)
+	draw_polyline(PackedVector2Array([H.call(0.62, -0.5), H.call(0.5, -0.7)]), Color(steel_lt, 0.6 * alpha), maxf(1.0, h * 0.04), true)
+	draw_polyline(skull + PackedVector2Array([skull[0]]), ink, maxf(1.2, h * 0.03), true)
+	# Vervelles: little staples along the lower edge that hold the aventail.
+	for i in 7:
+		var x := lerpf(-0.82, 0.5, i / 6.0)
+		var y := 0.3 + 0.16 * sin(lerpf(0.2, 2.6, i / 6.0))
+		draw_rect(Rect2(H.call(x, y) - Vector2(h * 0.025, h * 0.04), Vector2(h * 0.05, h * 0.08)), Color(0.72, 0.74, 0.78, alpha))
+		draw_circle(H.call(x, y), h * 0.012, ink)
+	# Visor: a long cone ending in a blunt snout, hinged at the temple.
+	var visor := _cr([H.call(-0.08, -0.42), H.call(0.45, -0.5), H.call(0.98, -0.36), H.call(1.4, -0.14),
+		H.call(1.66, 0.0), H.call(1.62, 0.12), H.call(1.3, 0.24), H.call(0.85, 0.4), H.call(0.35, 0.5),
+		H.call(-0.02, 0.36), H.call(-0.16, 0.0)], 6)
+	draw_colored_polygon(visor, steel)
+	var under := _cr([H.call(1.62, 0.1), H.call(1.3, 0.24), H.call(0.85, 0.4), H.call(0.35, 0.5),
+		H.call(-0.02, 0.36), H.call(0.1, 0.22), H.call(0.6, 0.18), H.call(1.15, 0.06)], 5)
+	draw_colored_polygon(under, Color(steel_dk, 0.85 * alpha))
+	# The ridge down the snout catches the light; the flange over the slit too.
+	draw_polyline(PackedVector2Array([H.call(0.1, -0.3), H.call(0.6, -0.3), H.call(1.1, -0.17), H.call(1.5, -0.03)]), Color(steel_lt, 0.9 * alpha), maxf(1.4, h * 0.06), true)
+	draw_polyline(PackedVector2Array([H.call(-0.05, -0.43), H.call(0.45, -0.51), H.call(0.98, -0.37)]), Color(0.78, 0.8, 0.84, alpha), maxf(1.2, h * 0.035), true)
+	draw_circle(H.call(1.64, 0.05), h * 0.05, Color(0.8, 0.82, 0.86, 0.7 * alpha))   # the snout's blunt tip
+	# The sight: one slit cut across the visor's upper face, wrapping round it,
+	# under a raised lip that catches the light; seen in profile, one eye glows inside.
+	for sl in [[0.1, 0.92, -0.33, 0.085, 0.07]]:   # [from, to, y, height, rise]
+		var top := PackedVector2Array()
+		var bot := PackedVector2Array()
+		for i in 9:
+			var u := i / 8.0
+			var x: float = lerpf(sl[0], sl[1], u)
+			var y: float = sl[2] + sl[4] * u   # follows the visor down toward the snout
+			var th: float = sl[3] * sin(PI * clampf(u * 1.1, 0.06, 0.94)) + 0.008
+			top.append(H.call(x, y - th * 0.5))
+			bot.append(H.call(x, y + th * 0.5))
+		var hole := top.duplicate()
+		for i in range(bot.size() - 1, -1, -1):
+			hole.append(bot[i])
+		draw_colored_polygon(hole, Color(0.02, 0.02, 0.03, alpha))
+		for ey in [[0.32, 1.0]]:   # [along the slit, size]: in profile, just the near eye
+			var e: Vector2 = H.call(lerpf(sl[0], sl[1], ey[0]), sl[2] + sl[4] * ey[0])
+			draw_texture_rect(_glow_tex(), Rect2(e - Vector2(h * 0.16, h * 0.08) * ey[1], Vector2(h * 0.32, h * 0.16) * ey[1]), false, Color(0.85, 0.95, 0.45, 0.6 * alpha))
+			_oval(e, h * 0.07 * ey[1], h * sl[3] * 0.3, Color(0.95, 1.0, 0.65, alpha))
+		var lip := PackedVector2Array()   # the flange over the slit: lit on top, a shadow line under it
+		for q in top:
+			lip.append(q - Vector2(0, h * 0.03))
+		draw_polyline(lip, Color(0.92, 0.94, 0.97, alpha), maxf(1.2, h * 0.035), true)
+		draw_polyline(top, Color(0.16, 0.16, 0.19, alpha), maxf(0.8, h * 0.018), true)
+	# Breaths: rows of round holes along the lower snout.
+	for rr in 3:
+		for k in 5 - rr:
+			var p: Vector2 = H.call(0.55 + k * 0.17 + rr * 0.08, 0.1 + rr * 0.1 - k * 0.025)
+			draw_circle(p, h * 0.03, Color(0.04, 0.04, 0.05, alpha))
+			draw_circle(p, h * 0.018, Color(0.85, 0.95, 0.45, (0.55 + 0.25 * sin(_t * 2.0 + k)) * alpha))   # his light, seen through the holes
+			draw_arc(p, h * 0.03, 0.2, PI - 0.2, 5, Color(0.8, 0.82, 0.86, 0.6 * alpha), maxf(0.6, h * 0.01))
+	draw_polyline(visor + PackedVector2Array([visor[0]]), ink, maxf(1.2, h * 0.03), true)
+	# Side pivot: a domed rivet on a little hinge plate, and the lifting peg.
+	var pv: Vector2 = H.call(-0.06, -0.08)
+	_oval(pv, h * 0.13, h * 0.11, Color(0.42, 0.43, 0.47, alpha))
+	draw_circle(pv, h * 0.07, Color(0.7, 0.72, 0.76, alpha))
+	draw_circle(pv - Vector2(f * h * 0.02, h * 0.025), h * 0.025, steel_lt)
+	draw_arc(pv, h * 0.07, 0.0, TAU, 10, ink, maxf(0.8, h * 0.015))
+	var peg: Vector2 = H.call(0.95, 0.3)
+	draw_line(peg, H.call(1.0, 0.42), Color(0.45, 0.46, 0.5, alpha), maxf(1.5, h * 0.05), true)
+	draw_circle(H.call(1.0, 0.42), h * 0.035, Color(0.7, 0.72, 0.76, alpha))
+
+
+## Monty's spade, leaning at his back: an ash shaft with a T-grip, iron straps
+## riveted down to an oak blade, and an iron shoe nailed round its lower edge.
+## While digging it bites into the ground and comes back up.
+func _draw_spade(s: float, f: float, lift: float, alpha: float) -> void:
+	var c := Vector2(0, -s * 1.7 + lift)
+	var dig := 0.0
+	if mole == 1:
+		dig = maxf(0.0, sin(_mole_fx * TAU * 2.0))
+	var grip := c + Vector2(-f * s * (1.2 - 0.5 * dig), -s * (1.35 - 0.3 * dig))
+	var sock := c + Vector2(-f * s * (1.02 - 0.55 * dig), s * (0.82 + 0.15 * dig))
+	var u := (sock - grip).normalized()   # down the shaft
+	var v := Vector2(-u.y, u.x)
+	var ink := Color(0.1, 0.07, 0.04, alpha)
+	var ash := Color(0.78, 0.65, 0.45, alpha)
+	var wsh := s * 0.085
+	# Shaft: outlined, a lit edge and a line of grain.
+	draw_line(grip, sock, ink, wsh + s * 0.04, true)
+	draw_line(grip, sock, ash, wsh, true)
+	draw_line(grip + v * wsh * 0.25, sock + v * wsh * 0.25, Color(0.92, 0.82, 0.62, 0.8 * alpha), wsh * 0.25, true)
+	draw_line(grip - v * wsh * 0.2 + u * s * 0.3, sock - v * wsh * 0.2 - u * s * 0.4, Color(0.55, 0.42, 0.26, 0.7 * alpha), maxf(0.6, s * 0.012), true)
+	# T-grip: a short crosspiece pegged through the top of the shaft.
+	var gl := s * 0.2
+	draw_line(grip - v * gl, grip + v * gl, ink, wsh * 1.15 + s * 0.04, true)
+	draw_line(grip - v * gl, grip + v * gl, ash, wsh * 1.15, true)
+	draw_line(grip - v * gl - u * wsh * 0.2, grip + v * gl - u * wsh * 0.2, Color(0.92, 0.82, 0.62, 0.8 * alpha), wsh * 0.3, true)
+	draw_circle(grip, s * 0.03, Color(0.45, 0.32, 0.18, alpha))
+	# Blade: oak, flat-topped with sloped shoulders, slightly tapered, rounded foot.
+	var B := func(x: float, y: float) -> Vector2: return sock + v * x * s + u * y * s
+	var blade := PackedVector2Array([B.call(-0.12, 0.0), B.call(-0.27, 0.08), B.call(-0.25, 0.55),
+		B.call(-0.2, 0.68), B.call(-0.08, 0.75), B.call(0.08, 0.75), B.call(0.2, 0.68), B.call(0.25, 0.55),
+		B.call(0.27, 0.08), B.call(0.12, 0.0)])
+	draw_colored_polygon(blade, Color(0.32, 0.33, 0.36, alpha))   # the iron shoe shows round the edge
+	var wood := PackedVector2Array([B.call(-0.12, 0.0), B.call(-0.27, 0.08), B.call(-0.21, 0.4),
+		B.call(-0.14, 0.54), B.call(0.0, 0.58), B.call(0.14, 0.54), B.call(0.21, 0.4), B.call(0.27, 0.08), B.call(0.12, 0.0)])
+	draw_colored_polygon(wood, Color(0.55, 0.4, 0.24, alpha))
+	for g in [-0.12, 0.0, 0.12]:   # oak grain
+		draw_line(B.call(g, 0.06), B.call(g * 0.8, 0.5), Color(0.4, 0.28, 0.15, 0.7 * alpha), maxf(0.6, s * 0.012), true)
+	draw_polyline(PackedVector2Array([B.call(-0.24, 0.3), B.call(-0.21, 0.4), B.call(-0.14, 0.54), B.call(0.0, 0.58), B.call(0.14, 0.54), B.call(0.21, 0.4), B.call(0.24, 0.3)]), Color(0.2, 0.2, 0.22, alpha), maxf(0.8, s * 0.018), true)
+	draw_polyline(PackedVector2Array([B.call(-0.16, 0.7), B.call(0.0, 0.74), B.call(0.16, 0.7)]), Color(0.82, 0.84, 0.88, 0.8 * alpha), maxf(0.8, s * 0.02), true)   # worn bright edge
+	for n in [[-0.22, 0.38], [-0.15, 0.6], [0.0, 0.66], [0.15, 0.6], [0.22, 0.38]]:   # shoe nails
+		draw_circle(B.call(n[0], n[1]), s * 0.018, Color(0.75, 0.77, 0.8, alpha))
+	if mole == 1:   # dirt on the blade from digging
+		draw_colored_polygon(PackedVector2Array([B.call(-0.2, 0.62), B.call(-0.05, 0.5), B.call(0.12, 0.56), B.call(0.18, 0.68), B.call(0.0, 0.74)]), Color(0.3, 0.2, 0.12, alpha))
+	draw_polyline(blade + PackedVector2Array([blade[0]]), ink, maxf(1.0, s * 0.025), true)
+	# Iron straps riveted up the shaft from the blade's top.
+	for side in [-1.0, 1.0]:
+		draw_line(B.call(side * 0.06, 0.04), sock - u * s * 0.32 + v * side * wsh * 0.45, Color(0.4, 0.41, 0.45, alpha), maxf(1.0, s * 0.03), true)
+	for r in [0.08, 0.22]:
+		draw_circle(sock - u * s * r, s * 0.02, Color(0.78, 0.8, 0.84, alpha))
+
+
+## A heap of loose earth with a few clods and stones.
+func _draw_mound(c: Vector2, r: float, alpha: float) -> void:
+	_oval(c + Vector2(0, r * 0.05), r, r * 0.4, Color(0.2, 0.14, 0.09, alpha))
+	_oval(c - Vector2(0, r * 0.12), r * 0.8, r * 0.38, Color(0.36, 0.26, 0.17, alpha))
+	_oval(c - Vector2(r * 0.15, r * 0.25), r * 0.45, r * 0.2, Color(0.47, 0.35, 0.23, alpha))
+	for k in 5:
+		var p := c + Vector2(cos(k * 2.3) * r * 0.6, -r * 0.05 + sin(k * 2.3) * r * 0.18)
+		draw_circle(p, r * 0.07, Color(0.27, 0.19, 0.12, alpha) if k % 2 else Color(0.5, 0.49, 0.46, alpha))
+
+
+## Monty tunnelling: a molehill heaving along the trail, a furrow of turned
+## earth behind it, a faint tan glow so it reads on a dark map.
+func _draw_molehill(s: float, alpha: float) -> void:
+	for k in range(7, 0, -1):
+		var d := dist - k * 16.0
+		if d < 0.0:
+			continue
+		var p: Vector2 = board.proj(board.path_point(path_idx, d)) - position
+		var a := alpha * (1.0 - k / 8.0)
+		_oval(p, s * (0.45 - k * 0.03), s * 0.16, Color(0.3, 0.21, 0.13, 0.85 * a))
+		_oval(p - Vector2(0, s * 0.05), s * (0.3 - k * 0.02), s * 0.09, Color(0.43, 0.31, 0.2, 0.85 * a))
+	var tr := s * 1.6
+	draw_texture_rect(_glow_tex(), Rect2(-tr, -tr * 0.6, tr * 2.0, tr * 1.2), false, Color(0.86, 0.74, 0.52, 0.35 * alpha))
+	var heave := 1.0 + 0.08 * sin(_t * 9.0)
+	_draw_mound(Vector2(0, 0), s * 0.95 * heave, alpha)
+	for k in 3:   # a little dust kicked up ahead of it
+		var a := fmod(_t * 1.5 + k * 0.33, 1.0)
+		draw_circle(Vector2((k - 1) * s * 0.4, -s * 0.2 - a * s * 0.5), s * 0.06 * (1.0 - a), Color(0.6, 0.5, 0.36, 0.6 * (1.0 - a) * alpha))
+
+
+func _draw_clods(vs: float, alpha: float) -> void:
+	for c in _clods:
+		var k: float = 1.0 - c[3] / 0.7
+		draw_circle(c[0] * vs, c[2] * vs, Color(0.33, 0.23, 0.14, alpha * k))
 
 
 func _draw_boris() -> void:
