@@ -16,6 +16,8 @@ const OATH_COL := Color("#ffb238")
 var _card: PanelContainer
 var _was_paused := false
 var _detail := false
+var _scroll: ScrollContainer   ## the list of Oaths, scrolling when it can't fit
+var _list: VBoxContainer
 
 
 func _ready() -> void:
@@ -50,6 +52,10 @@ func _back() -> void:
 
 
 func _layout() -> void:
+	if _scroll and is_instance_valid(_scroll):   # as tall as the list, or as the screen allows
+		_scroll.custom_minimum_size.y = 0
+		var room := size.y - 24.0 - _card.get_combined_minimum_size().y
+		_scroll.custom_minimum_size.y = clampf(_list.get_combined_minimum_size().y, 64.0, maxf(room, 64.0))
 	if _card:
 		_card.reset_size()
 		_card.position = (size - _card.size) / 2
@@ -58,6 +64,7 @@ func _layout() -> void:
 func _new_card(heading: String) -> VBoxContainer:
 	if _card:
 		_card.queue_free()
+	_scroll = null
 	_card = PanelContainer.new()
 	_card.custom_minimum_size = Vector2(460, 0)
 	var box := VBoxContainer.new()
@@ -105,6 +112,15 @@ func _show_list() -> void:
 		none.add_theme_color_override("font_color", Style.MUTE)
 		none.add_theme_font_size_override("font_size", 20)
 		box.add_child(none)
+	else:
+		_scroll = ScrollContainer.new()
+		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_scroll.follow_focus = true
+		_list = VBoxContainer.new()
+		_list.add_theme_constant_override("separation", 12)
+		_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_scroll.add_child(_list)
+		box.add_child(_scroll)
 	for id in Run.oaths:
 		var info: Dictionary = Defs.OATHS[id]
 		var row := Button.new()
@@ -125,7 +141,7 @@ func _show_list() -> void:
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(name)
 		row.add_child(h)
-		box.add_child(row)
+		_list.add_child(row)
 	_back_button(box)
 
 

@@ -130,3 +130,14 @@ static func add_something_new(root: Control) -> void:
 	var tw := l.create_tween().set_loops()
 	tw.tween_property(l, "modulate:a", 0.55, 0.8)
 	tw.tween_property(l, "modulate:a", 1.0, 0.8)
+
+
+## Short or narrow screens (a phone on its side) can't always hold a whole
+## centred layout: fill `area` with `root`, shrunk evenly until it fits.
+## Call every frame; `root` must not be anchored.
+static func fit(root: Control, area: Vector2, margin := 16.0) -> void:
+	var need := root.get_combined_minimum_size()
+	var k := minf(1.0, minf((area.y - margin) / maxf(need.y, 1.0), (area.x - margin) / maxf(need.x, 1.0)))
+	root.scale = Vector2(k, k)
+	root.size = area / k
+	root.position = Vector2.ZERO

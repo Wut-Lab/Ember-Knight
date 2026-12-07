@@ -18,6 +18,7 @@ var _picked: Array = []
 var _cards := {}
 var _seats: Label
 var _go: Button
+var _root: VBoxContainer
 
 
 func _ready() -> void:
@@ -26,8 +27,8 @@ func _ready() -> void:
 	for id in Profile.riders:
 		if id in Profile.members and _picked.size() < Defs.CARAVAN_SEATS:
 			_picked.append(id)
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var root := VBoxContainer.new()   # sized and scaled to fit in _process
+	_root = root
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_theme_constant_override("separation", 18)
 	add_child(root)
@@ -68,6 +69,20 @@ func _ready() -> void:
 	root.add_child(b)
 	_refresh()
 	_go.grab_focus.call_deferred()
+	_even_heights.call_deferred()
+
+
+func _process(_dt: float) -> void:
+	Style.fit(_root, size)
+
+
+## Every card grows to the tallest one's text, so a long name or note stays inside.
+func _even_heights() -> void:
+	var h := CARD.y
+	for id in _cards:
+		h = maxf(h, _cards[id].get_child(0).get_combined_minimum_size().y + 24.0)
+	for id in _cards:
+		_cards[id].custom_minimum_size.y = h
 
 
 func _card(id: String) -> Button:

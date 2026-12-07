@@ -91,6 +91,12 @@ func _layout() -> void:
 		_card.reset_size()
 		# Centred under the title, never above it.
 		var top := maxf(size.y * 0.27, size.y * 0.6 - _card.size.y / 2)
+		var over := top + _card.size.y - (size.y - 10.0)
+		if over > 0.0 and is_instance_valid(_tab_scroll) and _card.is_ancestor_of(_tab_scroll):
+			# Too tall for the screen: the tab list gives up the room.
+			_tab_scroll.custom_minimum_size.y = maxf(140.0, _tab_scroll.custom_minimum_size.y - over)
+			_card.reset_size()
+			top = maxf(size.y * 0.27, size.y * 0.6 - _card.size.y / 2)
 		_card.position = Vector2((size.x - _card.size.x) / 2, top)
 
 
