@@ -20,6 +20,9 @@ var shrine_seen := false       ## the Ember Shrine shows up once per run
 var gates := 1                ## gates Char can cobble tonight (Defs.GATES_FREE, +1 per traded slot)
 var layout_seed := 0           ## tonight's battle map, rolled when the stop is chosen
 var coach_seen := false        ## the Abandoned Stagecoach shows up once per run
+var fog_seen := false          ## the Fog Cloud has come this run (Moira's event needs it)
+var moira_seen := false        ## A Weeping in the Mist shows up once per run
+var mist_hurry := false        ## tonight every spirit is faster (hurried past Moira)
 var woods_lost := false        ## lost in the woods (Lights in the Trees): no Oath pick at the next dawn
 var ferry_soaked := false      ## tonight's dice are soaked (Ferryman: forded the river)
 var ferry_blessed := false     ## tonight Char starts at Kindle level 1 (Ferryman's blessing)
@@ -108,6 +111,9 @@ func new_run() -> void:
 	coach_seen = false
 	coach_haunt = false
 	woods_lost = false
+	fog_seen = false
+	moira_seen = false
+	mist_hurry = false
 	stop_options.clear()
 	for n in Defs.NIGHTS:
 		stop_options.append(roll_stop_options())
@@ -337,7 +343,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -425,6 +431,9 @@ func load_run() -> bool:
 	shrine_seen = bool(d.get("shrine_seen", false))
 	shrine_curse = false
 	coach_seen = bool(d.get("coach_seen", false))
+	fog_seen = bool(d.get("fog_seen", false))
+	moira_seen = bool(d.get("moira_seen", false))
+	mist_hurry = false
 	coach_haunt = false
 	if d.has("rng_seed") and d.has("rng_state"):
 		rng.seed = int(d["rng_seed"])

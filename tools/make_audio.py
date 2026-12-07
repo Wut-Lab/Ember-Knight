@@ -486,6 +486,28 @@ def sfx_ana_shed():
     return out
 
 
+def sfx_moira_arrive():
+    """Moira's sting: a slow falling three-note lament on a breathy, airy voice,
+    a soft wind swelling under it, and a faint shimmer of mist."""
+    dur = 3.0
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    wind = fft_filter(rng.standard_normal(n), lo=200, hi=1200) * np.sin(np.pi * t / dur) ** 2
+    out += 0.3 * wind / (np.abs(wind).max() + 1e-9)
+    for f, at, d in ((392, 0.1, 0.9), (349, 0.85, 0.9), (294, 1.6, 1.3)):
+        m = int(d * SR)
+        tm = np.arange(m) / SR
+        vib = 1 + 0.008 * np.sin(2 * np.pi * 5.5 * tm)
+        ph = 2 * np.pi * np.cumsum(f * vib) / SR
+        v = (np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.08 * np.sin(3 * ph)) * np.minimum(1, tm / 0.2) * np.clip((d - tm) / 0.45, 0, 1)
+        breath = fft_filter(rng.standard_normal(m), lo=f, hi=f * 4) * np.minimum(1, tm / 0.2) * np.clip((d - tm) / 0.45, 0, 1)
+        _place(out, 0.4 * v + 0.08 * breath / (np.abs(breath).max() + 1e-9), at)
+    for k in range(7):
+        _place(out, 0.06 * _tone(rng.uniform(2000, 3500), rng.uniform(2000, 3500), 0.4, 0.15), rng.uniform(0.2, 2.4))
+    return out
+
+
 def sfx_dice_roll():
     out = np.zeros(int(0.6 * SR))
     t = 0.0
@@ -1282,7 +1304,7 @@ def write_sfx(only=None):
                      ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch),
                      ("sheldon_arrive", sfx_sheldon_arrive), ("crossbow_crank", sfx_crossbow_crank), ("crossbow_shot", sfx_crossbow_shot),
                      ("monty_arrive", sfx_monty_arrive), ("monty_dig", sfx_monty_dig), ("monty_surface", sfx_monty_surface),
-                     ("ana_arrive", sfx_ana_arrive), ("ana_shed", sfx_ana_shed)]:
+                     ("ana_arrive", sfx_ana_arrive), ("ana_shed", sfx_ana_shed), ("moira_arrive", sfx_moira_arrive)]:
         if only and name not in only:
             continue
         mono = fn()

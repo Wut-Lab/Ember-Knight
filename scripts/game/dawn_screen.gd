@@ -14,6 +14,9 @@ const RECAP_SIZE := Vector2(780, 104)
 const DAWN := Color("#ffd58f")
 
 
+var mist := false   ## after banishing Moira: her Mist dice and Oaths instead of dawn
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -24,7 +27,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var h := Label.new()
-	h.text = "Dawn"
+	h.text = "The Mist Lifts" if mist else "Dawn"
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_font_override("font", Style.display_font())
 	h.add_theme_font_size_override("font_size", 92)
@@ -47,6 +50,20 @@ func _ready() -> void:
 	var lift := Control.new()   # lifts the title clear of the rest
 	lift.custom_minimum_size.y = 26
 	root.add_child(lift)
+	if mist:
+		_root = root
+		var ms := Label.new()
+		ms.text = "Moira fades into the morning fog, and leaves her gifts behind. Char's flame recovers (+%d)." % roundi(Defs.MIST_HEAL)
+		ms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ms.add_theme_font_size_override("font_size", 26)
+		ms.add_theme_color_override("font_color", Color.BLACK)
+		_ink(ms)
+		ms.add_theme_font_override("font", _bold())
+		root.add_child(ms)
+		_row("A MIST DIE  ·  TAKE ONE", "die", Defs.mist_offer(Run.rng, "die"))
+		_row("A MIST OATH  ·  SWEAR ONE", "oath", Defs.mist_offer(Run.rng, "oath"))
+		_finish(root)
+		return
 	if not Run.recap.is_empty() and not Run.night_flames.is_empty():
 		root.add_child(_recap_strip())
 	var sub := Label.new()
@@ -118,6 +135,11 @@ func _ready() -> void:
 		_row("AN OATH  ·  SWEAR ONE", "oath", Defs.dawn_oaths(Run.rng, Run.oaths, Run.night))
 	if Run.has_oath("dawn_offerings") and not _rows.is_empty():
 		_add_reroll()
+	_finish(root)
+
+
+## The flame line under the rows, focus, and autoplay picks.
+func _finish(root: VBoxContainer) -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", Color("#ff9a3c"))

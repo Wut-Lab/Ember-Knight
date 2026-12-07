@@ -59,6 +59,12 @@ var _entities := Node2D.new()
 var _fx := Node2D.new()
 var _campfire
 var ambush := false      ## Fog Cloud ambush: one wave of Mist Wisps in the mist
+var mist_mother := false ## A Weeping in the Mist: the ambush is two waves, Moira in the second
+var _moira_fog: Array = []   ## world points where Moira's fog has settled (radius MOIRA_FOG_R)
+var _moira_drop := -1.0      ## her trail distance at the last patch
+var _fog_view: Control
+var _veil_used := false      ## Mother's Veil: spent this wave
+var veil_t := 0.0            ## ... seconds of its slow left
 var mod := ""            ## this wave's modifier (Defs.WAVE_MODS id) or ""
 var _swarm_lane := -1
 var _gates_left := 0       ## gates Char can still cobble tonight
@@ -192,6 +198,10 @@ func _ready() -> void:
 	_mole_road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mole_road.draw_fn = _draw_mole_road
 	_world.add_child(_mole_road)
+	_fog_view = DrawProxy.new()
+	_fog_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fog_view.draw_fn = _draw_moira_fog
+	_world.add_child(_fog_view)
 	_world.add_child(_entities)
 	_world.add_child(_fx)
 	_carl_view = DrawProxy.new()
@@ -373,7 +383,11 @@ func _start_prep() -> void:
 	_plan_carl()
 	_maybe_brief.call_deferred()
 	_update_hud()
-	if ambush:
+	if ambush and mist_mother:
+		_show_banner("Moira, the Mist Mother approaches!" if wave == 1 else "Wave 1 of 2  ·  Mist Wisps drift out of the fog")
+		if wave == 1:
+			_hint.text = "Moira leaves her fog wherever she passes: defenses inside it lose 30%% of their range.  Spread out, or banish her fast."
+	elif ambush:
 		_show_banner("Ambush in the fog!")
 	elif boss_wave:
 		_show_banner("Wave %d of %d  ·  %s approaches!" % [wave + 1, Defs.WAVES_PER_NIGHT, Defs.SPIRITS[Run.boss_for(Run.night)]["name"]])
@@ -534,10 +548,17 @@ func _wave_cleared() -> void:
 	AudioDirector.set_tension(false)
 	AudioDirector.end_boss_music()
 	wave += 1
-	if ambush:
+	_veil_used = false
+	veil_t = 0.0
+	_moira_fog.clear()
+	_moira_drop = -1.0
+	if ambush and mist_mother and wave < 2:   # Moira's fight: she comes in the second wave
+		_show_banner("The weeping grows louder…" + _news())
+		get_tree().create_timer(1.1).timeout.connect(_start_prep)
+	elif ambush:
 		phase = Phase.DONE
 		char_unit.set_mood("happy")
-		_show_banner("The mist lifts  ·  +%d flame" % roundi(Defs.CAMP_HEAL) + _news())
+		_show_banner("The mist lifts  ·  +%d flame" % roundi(Defs.MIST_HEAL if mist_mother else Defs.CAMP_HEAL) + _news())
 		AudioDirector.play_sfx("chime", -2.0)
 		get_tree().create_timer(2.0).timeout.connect(func(): night_over.emit(true))
 	elif wave >= Defs.WAVES_PER_NIGHT:
@@ -848,6 +869,7 @@ func _process(delta: float) -> void:
 				if not sp.dead and d.world.distance_to(sp.world) <= Defs.SMOKE_R:
 					sp.hit(Defs.SMOKE_DMG[clampi(d.level, 1, 3) - 1], false, "smoke")
 					sp.smoke_t = Defs.SMOKE_SLOW_TIME
+	_moira_tick(delta)
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
 	for sp in spirits:
 		var slow := 0.0
@@ -858,6 +880,9 @@ func _process(delta: float) -> void:
 				slow = maxf(slow, st["slow"])
 				if d.kind == "vent":
 					sp.steamed = true
+					if Run.has_oath("lingering_mist"):   # the steam clings on after
+						sp.linger_t = Defs.LINGER_TIME
+						sp.linger_slow = maxf(sp.linger_slow, st["slow"])
 		for m in board.mires:   # wading a Mire patch
 			var ms: Dictionary = Defs.MIRE[m["level"] - 1]
 			if m["world"].distance_to(sp.world) <= ms["r"]:
@@ -874,6 +899,12 @@ func _process(delta: float) -> void:
 						and d.world.distance_to(o.world) <= d.stats()["range"]:
 					slow = maxf(slow, d.stats()["lure"])
 					break
+		if sp.linger_t > 0.0:   # Lingering Mist
+			if not sp.steamed:
+				sp.linger_t -= delta
+				slow = maxf(slow, sp.linger_slow)
+			if sp.linger_t <= 0.0:
+				sp.linger_slow = 0.0
 		if sp.smoke_t > 0.0:   # Smoke Signals
 			sp.smoke_t -= delta
 			slow = maxf(slow, Defs.SMOKE_SLOW)
@@ -882,6 +913,8 @@ func _process(delta: float) -> void:
 			slow = maxf(slow, Defs.DRYAD_SLOW)
 		if ward_t > 0.0:   # Ash Ward stacks with the rest
 			slow = 1.0 - (1.0 - slow) * (1.0 - Defs.WARD_SLOW)
+		if veil_t > 0.0:   # Mother's Veil stacks too
+			slow = 1.0 - (1.0 - slow) * (1.0 - Defs.VEIL_SLOW)
 		sp.slow = 0.0 if sp.buried else minf(slow, 1.0 - Defs.MIN_SPEED)   # underground, nothing slows Monty
 	# A dashing Lantern Thief snuffs out every defense he passes.
 	for sp in spirits:
@@ -955,7 +988,8 @@ func dim_at(at: Vector2) -> float:
 ## Each queue entry: [kind, lane (-1 = random at spawn), hearty]. With
 ## fix_lanes every lane is picked now, so Carl can tell where they'll come.
 func _plan_spawns(fix_lanes: bool) -> Array:
-	var kinds: Array = Defs.ambush_spirits(Run.night) if ambush else Defs.wave_spirits(Run.night, wave, Run.current_stop(), Run.rng, Run.boss_for(Run.night), Run.oaths.size())
+	var kinds: Array = Defs.moira_spirits(Run.night) if ambush and mist_mother and wave == 1 \
+		else Defs.ambush_spirits(Run.night) if ambush else Defs.wave_spirits(Run.night, wave, Run.current_stop(), Run.rng, Run.boss_for(Run.night), Run.oaths.size())
 	if Run.coach_haunt and not ambush:   # the stagecoach's lost passengers follow
 		for i in Defs.COACH_HAUNT_SPIRITS:
 			kinds.append("wisp")
@@ -1333,6 +1367,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		sp.speed *= Defs.URGENCY_SPEED
 	if board.stop == "hill":
 		sp.speed *= Defs.HILL_SPEED
+	if Run.mist_hurry and not ambush:   # hurried past Moira: the mist follows
+		sp.speed *= Defs.MIST_HURRY
 	if _ash_clouds > 0 and not sp.boss:
 		_ash_clouds -= 1
 		sp.speed *= Defs.ASH_CLOUD_SLOW
@@ -1357,7 +1393,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		AudioDirector.play_sfx("bell_toll", -6.0, 0.03)
 	if sp.boss:
 		AudioDirector.play_sfx(Defs.SPIRITS[kind].get("arrive_sfx", "charge_hum"), -4.0, 0.0)
-		AudioDirector.start_boss_music(final_wave)
+		if not Defs.SPIRITS[kind].get("sub_boss", false):   # a sub-boss: just her sting, no boss theme
+			AudioDirector.start_boss_music(final_wave)
 		var bd: Dictionary = Defs.SPIRITS[kind]
 		if final_wave:   # he rises slowly out of the dark, and his name fills the screen
 			sp.fade_time = 2.4
@@ -1412,6 +1449,59 @@ func _on_shed(boss) -> void:
 	if not _shed_told:
 		_shed_told = true
 		_hint.text = "Ana sheds her ash!  Ash Wisps scatter onto the lanes beside her."
+
+
+## Moira leaves a patch of fog every MOIRA_FOG_STEP along her trail; it stays
+## until she is banished. Mother's Veil: the first spirit near the fire each
+## wave rolls in a mist that slows them all.
+func _moira_tick(delta: float) -> void:
+	if veil_t > 0.0:
+		veil_t -= delta
+	if Run.has_oath("mothers_veil") and not _veil_used and fighting:
+		for sp in spirits:
+			if not sp.dead and sp.world.length() <= Defs.VEIL_R:
+				_veil_used = true
+				veil_t = Defs.VEIL_TIME
+				_add_fx("ring", Vector2.ZERO, Color("#cfe0ff"), Defs.VEIL_R * 1.6)
+				AudioDirector.play_sfx("wind", -6.0)
+				break
+	var moira = null
+	for sp in spirits:
+		if sp.kind == "moira" and not sp.dead:
+			moira = sp
+	if moira == null:
+		if not _moira_fog.is_empty():   # banished: her fog lifts
+			_moira_fog.clear()
+			_fog_view.queue_redraw()
+		return
+	if _moira_drop < 0.0 or moira.dist - _moira_drop >= Defs.MOIRA_FOG_STEP:
+		_moira_drop = moira.dist
+		_moira_fog.append(moira.world)
+	_fog_view.queue_redraw()
+
+
+## Is this spot inside Moira's fog?
+func fogged(at: Vector2) -> bool:
+	for p in _moira_fog:
+		if at.distance_to(p) <= Defs.MOIRA_FOG_R:
+			return true
+	return false
+
+
+func _draw_moira_fog(ci: CanvasItem) -> void:
+	var vs: float = board.view_scale
+	var t := Time.get_ticks_msec() * 0.001
+	for i in _moira_fog.size():
+		var c: Vector2 = board.proj(_moira_fog[i])
+		var r: float = Defs.MOIRA_FOG_R * vs
+		for k in 4:
+			var o := Vector2(cos(t * 0.3 + i + k * 1.7), sin(t * 0.4 + i * 1.3 + k)) * r * 0.25
+			var f := 1.0 - k * 0.18
+			_ellipse(ci, c + o, r * f, r * Board.K * f, Color(0.78, 0.86, 1.0, 0.07))
+	for d in defenses:   # a pale ring on each defense the fog has swallowed
+		if is_instance_valid(d) and fogged(d.world):
+			var p: Vector2 = board.proj(d.world)
+			_ellipse(ci, p, 30.0 * vs, 30.0 * vs * Board.K, Color(0.85, 0.9, 1.0, 0.22))
 
 
 ## A Mud Wisp sinks into the mud; it will get back up, slower.
@@ -2680,7 +2770,9 @@ func _update_hud() -> void:
 	var stop_name: String = Defs.STOPS[Run.current_stop()]["name"]
 	_night_label.text = "Leg %d · Night %d/%d" % [Defs.leg_of(Run.night) + 1, Run.night + 1, Defs.NIGHTS]
 	_wave_label.text = "%s  ·  Wave %d/%d" % [stop_name, mini(wave + 1, Defs.WAVES_PER_NIGHT), Defs.WAVES_PER_NIGHT]
-	if ambush:
+	if ambush and mist_mother:
+		_wave_label.text = "Weeping Mist  ·  Wave %d/2" % mini(wave + 1, 2)
+	elif ambush:
 		_wave_label.text = "Fog Camp  ·  Ambush"
 	elif mod != "":
 		_wave_label.text += "  ·  " + Defs.WAVE_MODS[mod]["name"]

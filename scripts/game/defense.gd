@@ -95,6 +95,13 @@ func stats() -> Dictionary:
 	var br := group_best("brazier", "burn_dps")
 	if not br.is_empty():
 		st["burn"] = Vector2(br["burn_dps"] * (1.0 + Run.dedication("brazier") + mw(br["_lv"])), br["burn_t"] * (Defs.DEEP_BURN if Run.has_oath("deep_burns") else 1.0))   # Dedication: hotter burn
+	if Run.has_oath("endless_fog"):   # wide Vent clouds, short Torches
+		if kind == "vent":
+			st["range"] *= Defs.FOG_VENT_RANGE
+		elif kind == "torch":
+			st["range"] *= Defs.FOG_TORCH_RANGE
+	if st.has("range") and battle.fogged(world):   # inside Moira's fog
+		st["range"] *= 1.0 - Defs.MOIRA_FOG_RANGE
 	var g := guide_bonus()
 	if not g.is_empty():
 		st["range"] *= g["boost"]
