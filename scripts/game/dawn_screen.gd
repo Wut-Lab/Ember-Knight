@@ -14,6 +14,9 @@ const RECAP_SIZE := Vector2(780, 104)
 const DAWN := Color("#ffd58f")
 
 
+var mist := false   ## after banishing Moira: her Mist dice and Oaths instead of dawn
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -24,12 +27,12 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var h := Label.new()
-	h.text = "Dawn"
+	h.text = "The Mist Lifts" if mist else "Dawn"
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_font_override("font", Style.display_font())
 	h.add_theme_font_size_override("font_size", 92)
-	h.add_theme_color_override("font_color", DAWN)
-	h.add_theme_color_override("font_outline_color", Color("#c2410c"))
+	h.add_theme_color_override("font_color", Color("#cfe0ff") if mist else DAWN)
+	h.add_theme_color_override("font_outline_color", Color("#3a4f8a") if mist else Color("#c2410c"))
 	h.add_theme_constant_override("outline_size", 10)
 	var glow := DrawProxy.new()   # a faint gold glow behind the word
 	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,13 +43,28 @@ func _ready() -> void:
 		ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
 		for i in 40:   # many faint, widening layers: a soft falloff, no edge
 			var k := 1.0 - i / 40.0
-			ci.draw_circle(Vector2.ZERO, 30.0 + k * k * 260.0, Color(DAWN, 0.009))
+			ci.draw_circle(Vector2.ZERO, 30.0 + k * k * 260.0, Color(Color("#a9c4ee") if mist else DAWN, 0.009))
 		ci.draw_set_transform(Vector2.ZERO)
 	h.add_child(glow)
 	root.add_child(h)
 	var lift := Control.new()   # lifts the title clear of the rest
 	lift.custom_minimum_size.y = 26
 	root.add_child(lift)
+	if mist:
+		_root = root
+		var ms := Label.new()
+		ms.text = "Moira fades into the morning fog, and leaves her gifts behind. Char's flame recovers (+%d)." % roundi(Defs.MIST_HEAL)
+		ms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ms.add_theme_font_size_override("font_size", 26)
+		ms.add_theme_color_override("font_color", Color("#dbe6ff"))
+		ms.add_theme_color_override("font_outline_color", Color("#0d1226"))
+		ms.add_theme_constant_override("outline_size", 6)
+		ms.add_theme_font_override("font", _bold())
+		root.add_child(ms)
+		_row("A MIST DIE  ·  TAKE ONE", "die", Defs.mist_offer(Run.rng, "die"))
+		_row("A MIST OATH  ·  SWEAR ONE", "oath", Defs.mist_offer(Run.rng, "oath"))
+		_finish(root)
+		return
 	if not Run.recap.is_empty() and not Run.night_flames.is_empty():
 		root.add_child(_recap_strip())
 	var sub := Label.new()
@@ -118,6 +136,11 @@ func _ready() -> void:
 		_row("AN OATH  ·  SWEAR ONE", "oath", Defs.dawn_oaths(Run.rng, Run.oaths, Run.night))
 	if Run.has_oath("dawn_offerings") and not _rows.is_empty():
 		_add_reroll()
+	_finish(root)
+
+
+## The flame line under the rows, focus, and autoplay picks.
+func _finish(root: VBoxContainer) -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", Color("#ff9a3c"))

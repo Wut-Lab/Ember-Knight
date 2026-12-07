@@ -17,6 +17,7 @@ const CoachEvent := preload("res://scripts/game/coach_event.gd")
 const FerryEvent := preload("res://scripts/game/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/woods_event.gd")
 const MineEvent := preload("res://scripts/game/mine_event.gd")
+const WeepEvent := preload("res://scripts/game/weep_event.gd")
 const RiderScreen := preload("res://scripts/game/rider_screen.gd")
 const KitScreen := preload("res://scripts/game/kit_screen.gd")
 
@@ -26,6 +27,7 @@ var _screen: Control
 var _fade := ColorRect.new()
 var _sky: Control
 var _ambush := false   ## Fog Cloud: fight a Mist Wisp ambush before the night
+var _mist := false     ## A Weeping in the Mist: fight Moira (two waves) before the night
 
 
 func _ready() -> void:
@@ -48,6 +50,14 @@ func _ready() -> void:
 		Run.resume = false
 		Run.new_run()
 		Run.apply_dev(dev)
+		if dev.get("event", "") == "weep":   # test Moira's event straight away
+			var we = WeepEvent.new()
+			we.done.connect(func(ambush: bool):
+				_ambush = ambush
+				_mist = ambush and we.mist_fight
+				_start_battle(0))
+			_show(we)
+			return
 		_start_battle(int(dev["wave"]))
 		return
 	var fresh := not (Run.resume and Run.load_run())
@@ -97,7 +107,7 @@ func _show(screen: Control, fade := true) -> void:
 	add_child(screen)
 	move_child(_fade, -1)
 	_sky.visible = not (screen is Battle)
-	_sky.dawn = screen is DawnScreen
+	_sky.dawn = screen is DawnScreen and screen.get("mist") != true
 	var t2 := create_tween()
 	if fade and not dip:
 		screen.modulate.a = 0.0
@@ -121,6 +131,8 @@ func _on_stop_chosen(id: String) -> void:
 	Profile.add_stat("routes_chosen")
 	Run.layout_seed = Run.rng.randi()   # tonight's map, known before the loadout
 	_ambush = false
+	_mist = false
+	Run.mist_hurry = false
 	Run.shrine_curse = false
 	Run.coach_haunt = false
 	Run.ferry_soaked = false
@@ -137,6 +149,10 @@ func _on_stop_chosen(id: String) -> void:
 			events.append(ShrineEvent)
 		if not Run.coach_seen:
 			events.append(CoachEvent)
+		# Moira's event: legs 2-3, not a boss night, once a run, only after the Fog Cloud.
+		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 and not Defs.ends_leg(Run.night):
+			for i in Defs.MIST_WEIGHT:
+				events.append(WeepEvent)
 	if events.is_empty():
 		_to_loadout()
 		return
@@ -145,9 +161,14 @@ func _on_stop_chosen(id: String) -> void:
 		Run.shrine_seen = true
 	if ev == CoachEvent:
 		Run.coach_seen = true
+	if ev == FogEvent:
+		Run.fog_seen = true
+	if ev == WeepEvent:
+		Run.moira_seen = true
 	var e = ev.new()
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
+		_mist = ambush and e.get("mist_fight") == true
 		_to_loadout())
 	_show(e)
 
@@ -168,6 +189,7 @@ func _start_battle(first_wave := 0) -> void:
 	var b := Battle.new()
 	b.wave = first_wave
 	b.ambush = _ambush
+	b.mist_mother = _mist
 	b.night_over.connect(_on_ambush_over if _ambush else _on_night_over)
 	b.save_and_quit.connect(_save_and_quit)
 	b.abandoned.connect(_abandon)
@@ -200,6 +222,14 @@ func _on_ambush_over(survived: bool) -> void:
 	_ambush = false
 	if not survived:
 		_end(false)
+		return
+	if _mist:   # Moira banished: a heal, then her gifts of the mist
+		_mist = false
+		Run.heal(Defs.MIST_HEAL)
+		var d := DawnScreen.new()
+		d.mist = true
+		d.continued.connect(_start_battle)
+		_show(d)
 		return
 	Run.heal(Defs.CAMP_HEAL)
 	_start_battle()

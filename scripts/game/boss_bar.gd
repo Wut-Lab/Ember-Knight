@@ -21,6 +21,7 @@ var _hit := 0.0
 var _in := 0.0              ## 0..1 slide-in
 var _dying := -1.0          ## >=0: breaking apart after the boss falls
 var _t := 0.0
+var lesser := false        ## a sub-boss (Moira): a plain frame, no horns, a pale haze
 var grand := false         ## the last night's boss: a gold-and-black frame, a crest of gold spikes, larger name
 var _dormant := false       ## shown before the boss arrives: dim and still
 var _dim := 0.0             ## 0..1 fade-back while something is under the bar
@@ -102,19 +103,19 @@ func _draw() -> void:
 	var o := Vector2((size.x - W) / 2.0, 44.0 - (1.0 - ease) * 50.0) + shake
 	var a := ease * fade * (1.0 - 0.7 * _dim) * (0.4 if _dormant else 1.0)
 	var pulse := 0.0 if _dormant else 0.5 + 0.5 * sin(_t * 2.6)
-	var blood := Color("#e0303a")
+	var blood := Color("#8fb0e8") if lesser else Color("#e0303a")
 
 	# A dark red haze behind, breathing slowly.
 	var haze := StyleBoxFlat.new()
-	haze.bg_color = Color(0.5, 0.0, 0.05, (0.18 + 0.12 * pulse) * a)
+	haze.bg_color = Color(0.45, 0.55, 0.8, (0.12 + 0.08 * pulse) * a) if lesser else Color(0.5, 0.0, 0.05, (0.18 + 0.12 * pulse) * a)
 	haze.set_corner_radius_all(18)
-	haze.shadow_color = Color(0.8, 0.05, 0.08, (0.25 + 0.2 * pulse) * a)
+	haze.shadow_color = Color(0.6, 0.72, 1.0, (0.2 + 0.15 * pulse) * a) if lesser else Color(0.8, 0.05, 0.08, (0.25 + 0.2 * pulse) * a)
 	haze.shadow_size = 14
 	draw_style_box(haze, Rect2(o + Vector2(-6, -6), Vector2(W + 12, H + 12)))
 
 	# Horned iron spikes at both ends.
 	var iron := Color(0.07, 0.05, 0.05, a) if grand else Color(0.22, 0.15, 0.16, a)
-	var rim := Color(0.88, 0.66, 0.28, a) if grand else Color(0.62, 0.42, 0.36, a)
+	var rim := Color(0.88, 0.66, 0.28, a) if grand else Color(0.62, 0.66, 0.74, a) if lesser else Color(0.62, 0.42, 0.36, a)
 	if grand:   # gold-rimmed iron teeth hanging under the bar, longest in the middle
 		for i in 13:
 			var f := (i + 0.5) / 13.0
@@ -124,7 +125,7 @@ func _draw() -> void:
 			draw_colored_polygon(sp, iron)
 			draw_polyline(PackedVector2Array([sp[0], sp[1], sp[2]]), rim, 1.5, true)
 	var lit := Color(blood.lightened(0.1), (0.45 + 0.35 * pulse) * a)
-	for side in [-1.0, 1.0]:
+	for side in ([] if lesser else [-1.0, 1.0]):
 		var x: float = o.x + (W if side > 0 else 0.0)
 		var cy := o.y + H / 2.0
 		var horn := PackedVector2Array([Vector2(x - side * 6, cy - H * 0.8), Vector2(x + side * 46, cy - H * 1.5),

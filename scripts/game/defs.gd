@@ -99,7 +99,16 @@ const DICE := {
 	"reliquary": {"name": "Reliquary Die", "faces": ["reliquary", "mortar", "ward", "ashes", "torch", "reliquary+"]},
 	## Pilgrim Die: heal, ward and wall; next to no attack of its own.
 	"pilgrim": {"name": "Pilgrim Die", "faces": ["pine+", "ward+", "kindle", "wall", "guide", "pine"]},
+	## Mist dice (MIST_DICE): only offered after banishing Moira, the Mist Mother.
+	## Mistweaver Die: the core slow die.
+	"mistweaver": {"name": "Mistweaver Die", "faces": ["vent", "vent+", "mire", "ward", "kindle", "ashes"]},
+	## Mourner's Die: slows and heals, no damage of its own.
+	"mourners": {"name": "Mourner's Die", "faces": ["vent", "vent", "ward", "ward", "mire", "pine"]},
+	## Shrouding Die: Vents hold them, Mortars drop shells on them. No Ashes.
+	"shrouding": {"name": "Shrouding Die", "faces": ["vent", "vent", "vent", "vent+", "mortar", "mortar"]},
 }
+const MIST_DICE := ["mistweaver", "mourners", "shrouding"]
+const MIST_OATHS := ["mothers_veil", "lingering_mist", "endless_fog"]
 const SWAMP_DICE := ["bog", "will_o_wisp", "bone"]
 ## Chapel dice (CHAPEL_DICE): only offered at dawn after a Sunken Chapel night.
 const CHAPEL_DICE := ["votive", "reliquary", "pilgrim"]
@@ -397,6 +406,31 @@ const OATHS := {
 		"icon": "kindle",
 		"short": "Skips give +6 flame, and may earn a free reroll of that row next dawn.",
 		"desc": "The sunrise rewards patience.\n\nSkipping a dawn offering gives +6 flame instead of +4, and that row has a 33% chance to come with a free Reroll button at the next dawn.",
+	},
+	## Mist Oaths (MIST_OATHS, mist_only): only offered after banishing Moira.
+	"mothers_veil": {
+		"name": "Oath of the Mother's Veil",
+		"rarity": "uncommon",
+		"mist_only": true,
+		"icon": "vent",
+		"short": "The first spirit near the fire each wave brings a mist: all spirits 25% slower for 3s.",
+		"desc": "Moira's veil still hangs about the camp.\n\nThe first time each wave a spirit comes within 150 of the fire, mist rolls in: every spirit is 25% slower for 3s (stacks with other slows).",
+	},
+	"lingering_mist": {
+		"name": "Oath of the Lingering Mist",
+		"rarity": "rare",
+		"mist_only": true,
+		"icon": "vent",
+		"short": "Steam Vent slows cling on for 2s after a spirit leaves the cloud.",
+		"desc": "The steam clings like a damp shroud.\n\nA spirit that leaves a Steam Vent's cloud stays slowed by it for 2s more.",
+	},
+	"endless_fog": {
+		"name": "Oath of the Endless Fog",
+		"rarity": "unique",
+		"mist_only": true,
+		"icon": "vent",
+		"short": "Steam Vent clouds 40% wider; Torches 15% less range.",
+		"desc": "The fog never lifts now. It hides the spirits, and the camp.\n\nEvery Steam Vent's cloud reaches 40% farther. Every Torch's range is 15% shorter.",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
@@ -785,6 +819,7 @@ const BOSS_LORE2 := {
 	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
 	"sheldon": "He has never missed. He has also never stayed awake for a seventh shot.",
 	"monty": "Miners say the ground hums before he breaks it. They say it with dirt still in their teeth.",
+	"moira": "She lost her little ones to the fog long ago. Now she walks it, and gathers up every one she finds.",
 	"ana": "She was the hearth of a great hall once. When it burned, she stayed to mourn it, and became what was left.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
@@ -801,6 +836,7 @@ const BOSS_LORE := {
 	"sheldon": "Far out on the road, a crossbow creaks, and somebody yawns.",
 	"monty": "He doesn't knock. He comes up through the floor.",
 	"ana": "Every flake that falls from her still burns. Every one remembers.",
+	"moira": "Travellers who hear her weeping are told never to answer. Most of them answer anyway.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
@@ -878,7 +914,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 	var pool := []
 	for id in DICE:
-		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
+		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
 	while out.size() < DAWN_DICE and not pool.is_empty():
@@ -903,7 +939,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var have := owned_faces()
 	var out := []
@@ -954,7 +990,7 @@ static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Diction
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():
@@ -1280,6 +1316,14 @@ const SPIRITS := {
 		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
 		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
 	## Ana, Queen of Ash: art only so far (not in a boss pool yet).
+	## Moira: a sub-boss, met only through the Weeping in the Mist road event.
+	"moira": {"name": "Moira, the Mist Mother", "boss": true, "sub_boss": true, "hp": 160.0, "speed": 24.0, "damage": 30.0,
+		"size": 2.3, "color": Color("#a9c4ee"), "bar_color": Color("#cfe0ff"), "chill_range": 160.0, "chill": 0.3,
+		"hint": ["Someone is weeping in the fog.", "Where she passes, the mist stays."],
+		"brief": ["A sub-boss, met in the mist before the night.",
+			"Where she passes, her fog settles and stays until she is banished: defenses inside it lose 30% of their range.",
+			"Like a Mist Wisp, she chills Char's attacks when she is near. Spread your defenses along her trail, or banish her before the fog spreads."],
+		"blurb": "leaves her fog on the tiles she passes", "arrive_sfx": "moira_arrive"},
 	"ana": {"name": "Ana, Queen of Ash", "boss": true, "hp": 280.0, "speed": 16.0, "damage": 50.0,
 		"size": 2.8, "color": Color("#8f8a84"), "bar_color": Color("#d9d2c8"),
 		"hint": ["She never walks alone for long.", "Ash scatters. Be ready for many."],
@@ -1598,6 +1642,51 @@ const MINE_SAFE := [0.7, 0.6, 0.5, 0.4, 0.3]
 const MINE_GAIN := 8.0
 const MINE_GAIN_STEP := 2.0
 const MINE_CAVE_IN := 10.0
+
+## A Weeping in the Mist (once per run, legs 2-3, not boss nights, only once
+## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
+## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
+## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
+const MIST_WEIGHT := 2
+const MIST_HURRY := 1.1
+const MIST_HEAL := 25.0          ## after the fight, before the night
+const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight
+const MOIRA_FOG_R := 140.0       ## each patch of fog she leaves
+const MOIRA_FOG_STEP := 90.0     ## she leaves one every this far along her trail
+const MOIRA_FOG_RANGE := 0.3     ## defenses inside her fog lose this share of range
+const VEIL_R := 150.0            ## Mother's Veil: a spirit this close to the fire ...
+const VEIL_SLOW := 0.25          ## ... slows every spirit this much ...
+const VEIL_TIME := 3.0           ## ... for this long (once a wave)
+const LINGER_TIME := 2.0         ## Lingering Mist: Vent slows cling on this long
+const FOG_VENT_RANGE := 1.4      ## Endless Fog: Steam Vent reach
+const FOG_TORCH_RANGE := 0.85    ## ... and Torch reach
+
+
+## Moira's fight, wave 1: half a Fog Cloud ambush, so the fight is two waves
+## that together weigh about what the ambush plus a boss wave would.
+static func moira_wave1(night: int) -> Array:
+	var out := []
+	for i in ceili((3 + night * 2) / 2.0):
+		out.append("mist_wisp")
+	return out
+
+
+## Moira's fight, wave 2: Moira and a few Mist Wisps.
+static func moira_spirits(night: int) -> Array:
+	var out := ["moira"]
+	for i in 2 + night / 2:
+		out.append("mist_wisp")
+	return out
+
+
+## After banishing Moira: up to `n` Mist dice (unowned copies left) or Oaths (unsworn).
+static func mist_offer(rng: RandomNumberGenerator, kind: String, n: int = MIST_OFFER) -> Array:
+	var pool: Array = MIST_DICE.filter(func(id): return Run.pool.count(id) < MAX_DIE_COPIES) if kind == "die" \
+		else MIST_OATHS.filter(func(id): return not id in Run.oaths)
+	var out := []
+	while out.size() < n and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi() % pool.size()))
+	return out
 ## Reaching the bottom (all 5 digs safe, ~2.5%) also swears this Unique Oath,
 ## found nowhere else. Until it exists in OATHS, the bottom just pays the pile.
 const MINE_OATH := "heart_of_the_mine"
