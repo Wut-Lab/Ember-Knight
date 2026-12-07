@@ -1995,13 +1995,13 @@ func _draw_ana() -> void:
 	var fan := PackedVector2Array([hc + Vector2(-hr * 0.78, hr * 0.2)])
 	for i in 13:
 		var a := lerpf(PI * 1.02, PI * 1.98, i / 12.0)
-		var rr := hr * (1.2 + 0.025 * (1 if i % 2 == 0 else -1))
+		var rr := hr * (1.48 + 0.04 * (1 if i % 2 == 0 else -1))
 		fan.append(hc + Vector2(cos(a) * rr, sin(a) * rr * 0.92 + hr * 0.1))
 	fan.append(hc + Vector2(hr * 0.78, hr * 0.2))
-	draw_colored_polygon(fan, Color(col.darkened(0.45), 0.9 * alpha))
+	draw_colored_polygon(fan, Color(col.darkened(0.4), alpha))
 	for i in range(1, fan.size() - 1):
 		draw_line(hc + Vector2(0, hr * 0.15), fan[i], Color(0.14, 0.12, 0.11, 0.7 * alpha), maxf(1.0, s * 0.025), true)
-	draw_polyline(fan, Color(ember, 0.35 * alpha), maxf(1.0, s * 0.02), true)
+	draw_polyline(fan, Color(ember, 0.5 * alpha), maxf(1.0, s * 0.028), true)
 	# Body: an ash-grey wisp, like any other, cracked with ember seams.
 	draw_circle(hc, hr * 1.04, Color(0.1, 0.09, 0.09, alpha))
 	draw_circle(hc, hr, Color(col, alpha))
@@ -2026,13 +2026,13 @@ func _draw_ana() -> void:
 		var u := float(i) / n
 		var x := lerpf(1.0, -1.0, u)
 		var drop := (0.08 if i % 2 == 0 else -0.04) + 0.03 * sin(t * 2.2 + i * 1.7)
-		var y := sqrt(maxf(0.0, 1.0 - x * x * 0.85)) * 0.95 + 0.12 + drop
-		sh.append(hc + Vector2(x * hr * 0.92, maxf(y, 0.5) * hr))
+		var y := 1.12 - 0.22 * x * x + drop
+		sh.append(hc + Vector2(x * hr * 1.32, y * hr))
 	draw_colored_polygon(sh, Color(col.darkened(0.32), alpha))
 	for k in 3:   # folds, one with a thread of ember
 		var x0 := lerpf(-0.5, 0.5, k / 2.0)
 		var a := hc + Vector2(x0 * hr, hr * 0.56)
-		var b := hc + Vector2(x0 * hr * 1.3, hr * 0.98)
+		var b := hc + Vector2(x0 * hr * 1.9, hr * 1.06)
 		draw_line(a, b, Color(0.18, 0.16, 0.15, 0.5 * alpha), maxf(1.2, s * 0.04), true)
 		if k == 1:
 			draw_line(a, b, Color(ember, (0.4 + 0.3 * pulse) * alpha), maxf(0.8, s * 0.015), true)
@@ -2040,28 +2040,38 @@ func _draw_ana() -> void:
 	for i in range(14, sh.size(), 2):
 		var g := 0.5 + 0.5 * sin(t * 3.0 + i * 2.1)
 		draw_circle(sh[i] - Vector2(0, s * 0.02), s * 0.03, Color(ember, (0.35 + 0.5 * g) * alpha))
-	# Face: simple pale almond eyes with smoky shadow above and a winged liner,
-	# under brows raised at the middle (sorrow).
-	var look := Vector2(f * hr * 0.05, 0)
+	# Face: pale almond eyes, pointed at the corners, with grey irises, a soft
+	# smoky lid, and a lash line that flicks out at the outer corner, under brows
+	# raised at the middle (sorrow).
+	var look := Vector2(f * hr * 0.04, 0)
 	for side in [-1.0, 1.0]:
-		var c: Vector2 = hc + Vector2(side * hr * 0.3, -hr * 0.12) + look
-		var shadow := PackedVector2Array()   # eyeshadow: a soft smoky lid
+		var c: Vector2 = hc + Vector2(side * hr * 0.3, -hr * 0.1) + look
+		var w := hr * 0.16
+		var eh := hr * 0.085
+		var top := PackedVector2Array()
+		var bot := PackedVector2Array()
 		for i in 13:
-			var a := lerpf(PI, TAU, i / 12.0)
-			shadow.append(c + Vector2(cos(a) * hr * 0.2, sin(a) * hr * 0.17 - hr * 0.01))
-		draw_colored_polygon(shadow, Color(0.42, 0.33, 0.42, 0.6 * alpha))
-		var eye := PackedVector2Array()
-		for i in 16:
-			var a := TAU * i / 16.0
-			eye.append(c + Vector2(cos(a) * hr * 0.15, sin(a) * hr * 0.065))
+			var x := lerpf(-1.0, 1.0, i / 12.0)
+			top.append(c + Vector2(x * w, -eh * (1.0 - x * x) + side * x * eh * 0.15))
+			bot.append(c + Vector2(x * w, eh * 0.75 * (1.0 - x * x) + side * x * eh * 0.15))
+		var lid := PackedVector2Array()   # eyeshadow: a soft band over the lid
+		for q in top:
+			lid.append(q)
+		for i in range(top.size() - 1, -1, -1):
+			lid.append(top[i] + Vector2(0, -eh * 1.3 * (1.0 - pow(lerpf(-1.0, 1.0, i / 12.0), 2.0))))
+		draw_colored_polygon(lid, Color(0.45, 0.36, 0.45, 0.45 * alpha))
+		var eye := top.duplicate()
+		for i in range(bot.size() - 1, -1, -1):
+			eye.append(bot[i])
 		draw_colored_polygon(eye, Color(0.97, 0.96, 0.94, alpha))
-		var liner := PackedVector2Array()   # upper lid line, flicking out at the outer corner
-		for i in 9:
-			var a := lerpf(PI, TAU, i / 8.0)
-			liner.append(c + Vector2(cos(a) * hr * 0.155, sin(a) * hr * 0.07))
-		liner.append(c + Vector2(side * hr * 0.24, -hr * 0.07))
-		draw_polyline(liner, Color(0.08, 0.06, 0.07, alpha), maxf(1.4, s * 0.035), true)
-		draw_line(c + Vector2(-side * hr * 0.1, -hr * 0.3), c + Vector2(side * hr * 0.18, -hr * 0.22), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.035), true)   # inner end raised: sorrow
+		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.7, Color(0.5, 0.52, 0.58, alpha))   # iris
+		draw_circle(c + look * 0.5 + Vector2(0, eh * 0.05), eh * 0.32, Color(0.12, 0.11, 0.13, alpha))
+		draw_circle(c + look * 0.5 + Vector2(-eh * 0.25, -eh * 0.2), eh * 0.15, Color(1, 1, 1, 0.9 * alpha))   # catchlight
+		var liner := top.duplicate()
+		liner.append(c + Vector2(side * w * 1.4, -eh * 0.75))   # the wing
+		draw_polyline(liner, Color(0.08, 0.06, 0.07, alpha), maxf(1.4, s * 0.032), true)
+		draw_polyline(bot, Color(0.2, 0.18, 0.2, 0.5 * alpha), maxf(0.8, s * 0.015), true)
+		draw_line(c + Vector2(-side * hr * 0.1, -hr * 0.3), c + Vector2(side * hr * 0.18, -hr * 0.23), Color(0.12, 0.1, 0.1, alpha), maxf(1.4, s * 0.035), true)   # inner end raised: sorrow
 	# Crown: a circlet of charred branches round her brow, its tines fanning out
 	# (tallest in the middle, forked, with side thorns), the tips glowing like embers.
 	var bandc := hc + Vector2(0, -hr * 0.58)
