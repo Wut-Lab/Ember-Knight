@@ -1169,141 +1169,157 @@ func _draw_helio() -> void:
 ## angry eyes behind the spectacle guard of an iron Gjermundbu helmet, and a round
 ## wooden buckler with an iron boss orbiting him. In Shield Wall the buckler swings
 ## in front of him, larger; a block flashes it white with a burst of sparks.
-## Sheldon, the Iron Cowl: a slate-blue ball with a dull bronze core, a peaked
-## iron cowl over the top (heavy-lidded eyes peering out of its shadow), and a
-## thick riveted shell wrapped round his front half, turned toward the fire.
+## Sheldon, the Iron Cowl: a slate-blue ball with a soft bronze core under a
+## chainmail coif: a rounded mail hood that drapes into an aventail over his
+## lower half, ending in a scalloped hem, with an oval face opening edged in
+## leather. Tired, heavy-lidded bronze eyes look out of it.
+var _mail: Array = []   ## coif ring centres (local, in units of s) and row index, built once
+
 func _draw_sheldon() -> void:
 	var s: float = 15.0 * size_k * board.view_scale
 	var alpha := _fade_in * (1.0 - _death / 0.35)
 	var bob: float = sin(_t * 1.1) * 2.0 * board.view_scale
-	_oval(Vector2(0, 2), s * 0.8, s * 0.24, Color(0, 0, 0, 0.32 * alpha))
+	_oval(Vector2(0, 2), s * 0.85, s * 0.25, Color(0, 0, 0, 0.32 * alpha))
 	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
 	var gr: float = s * 2.6 * (1.0 + sin(_t * 1.5) * 0.05)
-	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.79, 0.54, 0.23, 0.42 * alpha))
-	# Which way is "front": toward the fire, squashed like the ground.
-	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
-	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector2(0.55, 0.83)
-	var fa := atan2(fwd.y * 0.6, fwd.x)
-	var shell_behind := sin(fa) < -0.15   # front faces away from us: the shell sits behind the body
-	if shell_behind:
-		_draw_shell(s, fa, alpha)
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(0.79, 0.54, 0.23, 0.4 * alpha))
 	var col := base_color
 	if _flash > 0.0:
 		col = col.lerp(Color.WHITE, 0.7)
 	draw_circle(Vector2.ZERO, s, Color(col, 0.98 * alpha))
-	# Dull bronze core glowing low inside him, and a soft shade on the lower side.
-	var core := s * 0.62 * (1.0 + sin(_t * 1.5) * 0.04)
-	draw_texture_rect(_glow_tex(), Rect2(-core, s * 0.42 - core, core * 2.0, core * 2.0), false, Color(0.95, 0.66, 0.3, 0.45 * alpha))
-	draw_circle(Vector2(-s * 0.3, -s * 0.1), s * 0.55, Color(1, 1, 1, 0.07 * alpha))
-	# The cowl: a peaked iron hood over the top half, with a shadowed opening.
-	var iron := Color(0.47, 0.49, 0.53, alpha)
-	var iron_d := Color(0.3, 0.31, 0.35, alpha)
-	var edge := Color(0.16, 0.16, 0.19, alpha)
-	var hood := PackedVector2Array()
-	for j in 25:   # outer line: from the left cheek, up to a soft peak, down to the right
-		var f := j / 24.0
-		var a := lerpf(PI * 0.92, PI * 2.08, f)
-		var r := s * (1.1 + 0.32 * pow(maxf(0.0, -sin(a)), 6.0))   # the peak pokes up
-		hood.append(Vector2(cos(a) * r * 1.02, sin(a) * r - s * 0.04))
-	for j in 25:   # inner line (the opening's rim), back from right to left
-		var f := 1.0 - j / 24.0
-		var a := lerpf(PI * 0.97, PI * 2.03, f)
-		hood.append(Vector2(cos(a) * s * 0.78, sin(a) * s * 0.52 + s * 0.12))
-	draw_colored_polygon(hood, iron)
-	# Shadow inside the opening, over the upper face.
-	var shade := PackedVector2Array()
-	for j in 21:
-		var a := lerpf(PI * 0.97, PI * 2.03, j / 20.0)
-		shade.append(Vector2(cos(a) * s * 0.78, sin(a) * s * 0.52 + s * 0.12))
-	for j in 21:
-		var a := lerpf(PI * 2.03, PI * 0.97, j / 20.0)
-		shade.append(Vector2(cos(a) * s * 0.7, sin(a) * s * 0.12 + s * 0.2))
-	draw_colored_polygon(shade, Color(0.06, 0.07, 0.1, 0.55 * alpha))
-	draw_polyline(hood, edge, maxf(1.5, s * 0.045), true)
-	# Plate seams and rivets along the hood's rim, and a cold highlight.
-	for k in [-1.0, 1.0]:
-		var p0 := Vector2(k * s * 0.42, -s * 0.66)
-		draw_line(p0, Vector2(k * s * 0.62, -s * 1.02), iron_d, maxf(1.2, s * 0.035), true)
-	for j in 9:
-		var a := lerpf(PI * 1.02, PI * 1.98, j / 8.0)
-		var p := Vector2(cos(a) * s * 0.9, sin(a) * s * 0.66 + s * 0.05)
-		draw_circle(p, s * 0.045, Color(0.62, 0.64, 0.68, alpha))
-		draw_circle(p + Vector2(s * 0.01, s * 0.012), s * 0.03, iron_d)
-	draw_arc(Vector2(-s * 0.1, -s * 0.2), s * 1.0, PI * 1.18, PI * 1.42, 10, Color(1, 1, 1, 0.28 * alpha), maxf(1.5, s * 0.06), true)
-	# Tired eyes in the shadow: pale bronze, heavy lids cutting the tops flat.
-	var look: Vector2 = fwd * s * 0.05
+	# The coif's outline: a rounded hood over the top, falling straight down the
+	# sides into a flared aventail with a scalloped hem.
+	var coif := _coif_outline(s)
+	draw_colored_polygon(coif, Color(0.06, 0.06, 0.08, alpha))   # dark between the rings
+	_draw_mail(s, coif, alpha)
+	draw_polyline(coif + PackedVector2Array([coif[0]]), Color(0.05, 0.05, 0.07, alpha), maxf(1.2, s * 0.025), true)
+	# Face opening: his slate-blue face, the bronze core glowing up from below.
+	var fc := Vector2(0, s * 0.02)
+	var face := PackedVector2Array()
+	for i in 36:
+		var t := TAU * i / 36.0
+		face.append(fc + Vector2(cos(t) * s * 0.54, sin(t) * s * 0.42))
+	draw_colored_polygon(face, Color(col, alpha))
+	var core := s * 0.55 * (1.0 + sin(_t * 1.5) * 0.04)
+	draw_texture_rect(_glow_tex(), Rect2(-core, s * 0.72 - core, core * 2.0, core * 2.0), false, Color(0.95, 0.66, 0.3, 0.4 * alpha))
+	# Shadow cast by the hood onto the top of his face.
+	var sh := PackedVector2Array()
+	for i in 19:
+		var t := lerpf(PI, TAU, i / 18.0)
+		sh.append(fc + Vector2(cos(t) * s * 0.54, sin(t) * s * 0.42))
+	for i in 19:
+		var t := lerpf(TAU, PI, i / 18.0)
+		sh.append(fc + Vector2(cos(t) * s * 0.5, sin(t) * s * 0.12 - s * 0.14))
+	draw_colored_polygon(sh, Color(0.05, 0.06, 0.09, 0.5 * alpha))
+	# A thin leather edge round the opening, where the mail is laced on.
+	draw_polyline(face + PackedVector2Array([face[0]]), Color(0.3, 0.19, 0.11, alpha), maxf(1.6, s * 0.05), true)
+	draw_polyline(face + PackedVector2Array([face[0]]), Color(0.48, 0.32, 0.18, 0.6 * alpha), maxf(0.8, s * 0.018), true)
+	# Tired eyes: pale bronze, heavy lids cutting the tops flat.
+	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector2(0.4, 0.9)
+	var look: Vector2 = fwd * s * 0.04
 	for side in [-1.0, 1.0]:
-		var c := Vector2(side * s * 0.3, s * 0.2) + look
+		var c := Vector2(side * s * 0.23, s * 0.04) + look
 		var pts := PackedVector2Array()
 		for i in 24:
 			var t := TAU * i / 24.0
-			var p := Vector2(cos(t) * s * 0.18, sin(t) * s * 0.15)
-			p.y = maxf(p.y, -s * 0.015 + side * p.x * 0.12)   # heavy lid, drooping outward
+			var p := Vector2(cos(t) * s * 0.15, sin(t) * s * 0.13)
+			p.y = maxf(p.y, -s * 0.01 + side * p.x * 0.12)   # heavy lid, drooping outward
 			pts.append(c + p)
 		draw_colored_polygon(pts, Color(1.0, 0.84, 0.55, 0.95 * alpha))
-		draw_circle(c + Vector2(0, s * 0.05), s * 0.055, Color(0.15, 0.08, 0.03, alpha))
-		draw_line(c + Vector2(-s * 0.17, -s * 0.02 - side * s * 0.02), c + Vector2(s * 0.17, -s * 0.02 + side * s * 0.02), Color(0.06, 0.07, 0.1, alpha), maxf(1.5, s * 0.05), true)
-	if not shell_behind:
-		_draw_shell(s, fa, alpha)
+		draw_circle(c + Vector2(0, s * 0.045), s * 0.05, Color(0.15, 0.08, 0.03, alpha))
+		draw_line(c + Vector2(-s * 0.15, -s * 0.015 - side * s * 0.018), c + Vector2(s * 0.15, -s * 0.015 + side * s * 0.018), Color(0.06, 0.07, 0.1, alpha), maxf(1.5, s * 0.045), true)
 	draw_set_transform(Vector2.ZERO)
 
 
-## Sheldon's shell: a thick band of riveted iron plates wrapped round his front
-## half (±75° about `fa`), drawn as a squashed arc so it reads as going round him.
-func _draw_shell(s: float, fa: float, alpha: float) -> void:
-	# A solid crescent: the outer edge stands a little proud of his body on the
-	# front side; the inner edge is a shallower curve across his middle, so the
-	# plate visibly wraps over the front half of the ball.
-	var span := deg_to_rad(88.0)
-	var n := 30
-	var dir := Vector2(cos(fa), sin(fa))
-	var c0 := Vector2(0, s * 0.2)
-	var outer := PackedVector2Array()
-	var inner := PackedVector2Array()
-	for j in n + 1:
-		var f := float(j) / n
-		var a := fa - span + 2.0 * span * f
-		var bulge := sin(f * PI)   # 0 at the ends, 1 in the middle
-		outer.append(c0 + Vector2(cos(a), sin(a) * 0.68) * s * (1.0 + 0.2 * bulge))
-		# inner edge: from the same end points, sagging toward the middle of his body
-		var e: Vector2 = c0 + Vector2(cos(a), sin(a) * 0.68) * s * (1.0 - 0.5 * bulge)
-		inner.append(e)
-	var plate := outer.duplicate()
-	var back := inner.duplicate()
-	back.reverse()
-	plate.append_array(back)
-	draw_colored_polygon(plate, Color(0.43, 0.45, 0.5, alpha))
-	# Shading: darker toward the inner edge, a lit band along the outer rim.
-	var lip := PackedVector2Array()
-	for j in n + 1:
-		lip.append(outer[j].lerp(inner[j], 0.22))
-	var lipb := lip.duplicate()
-	lipb.reverse()
-	var rimband := outer.duplicate()
-	rimband.append_array(lipb)
-	draw_colored_polygon(rimband, Color(0.58, 0.6, 0.65, alpha))
-	var lo := PackedVector2Array()
-	for j in n + 1:
-		lo.append(outer[j].lerp(inner[j], 0.75))
-	var inb := inner.duplicate()
-	inb.reverse()
-	var lowband := lo.duplicate()
-	lowband.append_array(inb)
-	draw_colored_polygon(lowband, Color(0.3, 0.31, 0.36, alpha))
-	# Plate seams across the shell, and two rows of rivets.
-	for k in range(1, 4):
-		var j := int(n * k / 4.0)
-		draw_line(inner[j], outer[j], Color(0.2, 0.21, 0.25, alpha), maxf(1.3, s * 0.04), true)
-	for row in [0.12, 0.6]:
-		for k in 7:
-			var j := int(n * (k + 0.5) / 7.0)
-			var p: Vector2 = outer[j].lerp(inner[j], row)
-			draw_circle(p, s * 0.045, Color(0.74, 0.76, 0.8, alpha))
-			draw_circle(p + Vector2(s * 0.012, s * 0.014), s * 0.028, Color(0.26, 0.27, 0.31, alpha))
-	draw_polyline(plate + PackedVector2Array([plate[0]]), Color(0.12, 0.12, 0.15, alpha), maxf(1.4, s * 0.04), true)
-	# A few dents and scratches: an old, much-hit shell.
-	var mid: Vector2 = outer[n / 2].lerp(inner[n / 2], 0.4)
-	draw_line(mid + dir.orthogonal() * s * 0.12, mid + dir.orthogonal() * s * -0.02 + dir * s * 0.05, Color(0.75, 0.77, 0.8, 0.5 * alpha), maxf(1.0, s * 0.025), true)
+## The coif's outline (local to his centre): a hood over the top of his head,
+## falling down his sides into a short shoulder cape (the aventail) that flares
+## out past him, with a scalloped hem across his middle.
+func _coif_outline(s: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for j in 29:   # hood: from the left side over the crown to the right side
+		var a := lerpf(PI * 0.95, PI * 2.05, j / 28.0)
+		pts.append(Vector2(cos(a) * s * 1.08, sin(a) * s * 1.1 - s * 0.06))
+	pts.append(Vector2(s * 1.12, s * 0.3))    # the right side drapes down and out
+	pts.append(Vector2(s * 1.22, s * 0.56))
+	var n := 8
+	for k in n:   # scalloped hem, right to left: each section sags a little
+		var x0 := lerpf(1.22, -1.22, float(k) / n) * s
+		var x1 := lerpf(1.22, -1.22, float(k + 1) / n) * s
+		for m in range(1, 5):
+			var f := m / 4.0
+			var x := lerpf(x0, x1, f)
+			var curve := s * (0.56 + 0.12 * (1.0 - pow(x / (s * 1.22), 2.0)))   # hem bows down in the middle
+			pts.append(Vector2(x, curve + sin(f * PI) * s * 0.06))
+	pts.append(Vector2(-s * 1.12, s * 0.3))
+	return pts
+
+
+## Mail: staggered rows of small interlocking rings, each row tilted the other
+## way from the one above (so the rows weave like 4-in-1 mail), each ring lit by
+## how its patch of the rounded hood faces the light (upper left): a bright
+## glint on its upper rim, the lower rim tucked in shadow under the next row,
+## dark showing through the middle. Rows bend with the hood.
+func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
+	if _mail.is_empty():
+		var dy := 0.072
+		var dx := 0.1
+		var row := 0
+		var y := -1.2
+		while y < 0.8:
+			var x := -1.3 + (dx * 0.5 if row % 2 == 1 else 0.0)
+			while x < 1.3:
+				var p := Vector2(x, y + 0.07 * x * x)   # rows sag toward the sides (the hood curves away)
+				var inface := pow(p.x / 0.56, 2.0) + pow((p.y - 0.02) / 0.44, 2.0) < 1.0
+				var inside := true
+				for o in [Vector2(0.06, 0), Vector2(-0.06, 0), Vector2(0, 0.05), Vector2(0, -0.05)]:
+					inside = inside and Geometry2D.is_point_in_polygon((p + o) * s, coif)
+				if not inface and inside:
+					_mail.append([p, row])
+				x += dx
+			y += dy
+			row += 1
+	var light := Vector2(-0.5, -0.86)
+	var w := maxf(1.0, s * 0.017)
+	for m in _mail:
+		var p: Vector2 = m[0]
+		var n := Vector2(p.x / 1.15, clampf(p.y, -1.15, 0.2) / 1.15)
+		var lit := clampf(0.4 + 0.65 * n.dot(light), 0.05, 1.0)
+		if p.y > 0.25:   # the cape hangs straight down: lit from above, darker as it falls
+			lit *= lerpf(1.0, 0.6, clampf((p.y - 0.25) / 0.5, 0.0, 1.0))
+		var edge := clampf(1.0 - pow(absf(p.x) / 1.25, 4.0), 0.4, 1.0)   # side-on near the hood's edge
+		var tilt := 0.45 if int(m[1]) % 2 == 0 else -0.45
+		var c := p * s
+		var rx := s * 0.056 * edge
+		var ry := s * 0.042
+		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
+		var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
+		# A solid steel ring with its hole punched through (dark), the hole set a
+		# little low so the ring's upper wire looks thicker (seen from above).
+		var outer := PackedVector2Array()
+		var hole := PackedVector2Array()
+		for i in 12:
+			var t := TAU * i / 12.0
+			outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
+			hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
+		draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
+		var upper := PackedVector2Array()   # the lit upper half of the wire
+		for i in 7:
+			var t := lerpf(PI, TAU, i / 6.0)
+			upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
+		draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
+		draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
+		var lower := PackedVector2Array()   # the wire's underside, in shadow
+		for i in 7:
+			var t := lerpf(0.0, PI, i / 6.0)
+			lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
+		draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
+		draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
+		var hi := PackedVector2Array()   # a glint on the upper-left of the wire
+		for i in 4:
+			var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
+			hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
+		draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
 
 
 func _draw_boris() -> void:

@@ -1195,9 +1195,8 @@ const SPIRITS := {
 	## Every shield_every s he raises it in front for shield_time s (Shield Wall):
 	## it blocks every such hit, and he moves shield_slow x as fast until he lowers it.
 	## Lingering damage (Vent steam, burning, Ember Walls, the dryad) gets through.
-	## Boss (leg 1): Sheldon, the Iron Cowl. A big slate-blue Wisp with a dull bronze
-	## core, a peaked iron cowl over his head (tired eyes peering from its shadow) and
-	## a riveted iron shell wrapped round his front half, always turned toward the fire.
+	## Boss (leg 1): Sheldon, the Iron Cowl. A big slate-blue Wisp with a soft bronze
+	## core in a chainmail coif (hood and aventail), tired eyes looking out of it.
 	"sheldon": {"name": "Sheldon, the Iron Cowl", "boss": true, "hp": 190.0, "speed": 20.0, "damage": 40.0,
 		"size": 2.4, "color": Color("#5f7186"), "bar_color": Color("#c98a3a"),
 		"hint": ["Iron guards his front.", "Look for where the trail bends."],
