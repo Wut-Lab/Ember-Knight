@@ -1662,6 +1662,15 @@ const FOG_VENT_RANGE := 1.4      ## Endless Fog: Steam Vent reach
 const FOG_TORCH_RANGE := 0.85    ## ... and Torch reach
 
 
+## Moira's fight, wave 1: half a Fog Cloud ambush, so the fight is two waves
+## that together weigh about what the ambush plus a boss wave would.
+static func moira_wave1(night: int) -> Array:
+	var out := []
+	for i in ceili((3 + night * 2) / 2.0):
+		out.append("mist_wisp")
+	return out
+
+
 ## Moira's fight, wave 2: Moira and a few Mist Wisps.
 static func moira_spirits(night: int) -> Array:
 	var out := ["moira"]
