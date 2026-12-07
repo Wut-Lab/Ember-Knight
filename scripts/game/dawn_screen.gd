@@ -31,8 +31,8 @@ func _ready() -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_font_override("font", Style.display_font())
 	h.add_theme_font_size_override("font_size", 92)
-	h.add_theme_color_override("font_color", DAWN)
-	h.add_theme_color_override("font_outline_color", Color("#c2410c"))
+	h.add_theme_color_override("font_color", Color("#cfe0ff") if mist else DAWN)
+	h.add_theme_color_override("font_outline_color", Color("#3a4f8a") if mist else Color("#c2410c"))
 	h.add_theme_constant_override("outline_size", 10)
 	var glow := DrawProxy.new()   # a faint gold glow behind the word
 	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -43,7 +43,7 @@ func _ready() -> void:
 		ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
 		for i in 40:   # many faint, widening layers: a soft falloff, no edge
 			var k := 1.0 - i / 40.0
-			ci.draw_circle(Vector2.ZERO, 30.0 + k * k * 260.0, Color(DAWN, 0.009))
+			ci.draw_circle(Vector2.ZERO, 30.0 + k * k * 260.0, Color(Color("#a9c4ee") if mist else DAWN, 0.009))
 		ci.draw_set_transform(Vector2.ZERO)
 	h.add_child(glow)
 	root.add_child(h)
@@ -56,8 +56,9 @@ func _ready() -> void:
 		ms.text = "Moira fades into the morning fog, and leaves her gifts behind. Char's flame recovers (+%d)." % roundi(Defs.MIST_HEAL)
 		ms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ms.add_theme_font_size_override("font_size", 26)
-		ms.add_theme_color_override("font_color", Color.BLACK)
-		_ink(ms)
+		ms.add_theme_color_override("font_color", Color("#dbe6ff"))
+		ms.add_theme_color_override("font_outline_color", Color("#0d1226"))
+		ms.add_theme_constant_override("outline_size", 6)
 		ms.add_theme_font_override("font", _bold())
 		root.add_child(ms)
 		_row("A MIST DIE  ·  TAKE ONE", "die", Defs.mist_offer(Run.rng, "die"))
