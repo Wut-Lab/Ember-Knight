@@ -1273,6 +1273,12 @@ const SPIRITS := {
 		"hint": ["Red Altars rise the wave before he comes, sealed until he arrives. His worshippers' stones guard him.", "Break them, and a god can bleed."],
 		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
 		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
+	## Ana, Queen of Ash: art only so far (not in a boss pool yet).
+	"ana": {"name": "Ana, Queen of Ash", "boss": true, "hp": 280.0, "speed": 16.0, "damage": 50.0,
+		"size": 2.8, "color": Color("#8f8a84"), "bar_color": Color("#d9d2c8"),
+		"hint": ["She never walks alone for long.", "Ash scatters. Be ready for many."],
+		"brief": ["Work in progress."],
+		"blurb": "sheds her ash as spirits", "arrive_sfx": "charge_hum"},
 	## Robert's altar: a crimson-and-gold statue of him on a stone plinth. Doesn't move;
 	## defenses fire on it only when no spirit is in reach.
 	"red_altar": {"hp": 46.8, "speed": 0.0, "damage": 0.0, "size": 1.0, "color": Color("#c0303a")},
