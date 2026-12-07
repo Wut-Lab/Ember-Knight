@@ -1695,16 +1695,17 @@ func _draw_monty() -> void:
 		col = col.lerp(Color.WHITE, 0.7)
 	var core := s * 1.15
 	draw_texture_rect(_glow_tex(), Rect2(-core, -core, core * 2.0, core * 2.0), false, Color(1.0, 0.9, 0.7, 0.35 * a2))
-	draw_circle(Vector2.ZERO, s * 1.04, Color(0.12, 0.09, 0.06, a2))   # dark outline
-	draw_circle(Vector2.ZERO, s, Color(col.darkened(0.3), a2))
-	draw_circle(Vector2(-f * s * 0.08, -s * 0.1), s * 0.88, Color(col, a2))
-	draw_circle(Vector2(-f * s * 0.3, -s * 0.3), s * 0.45, Color(col.lightened(0.2), 0.8 * a2))
-	draw_arc(Vector2.ZERO, s * 0.96, PI * 1.05, PI * 1.6, 16, Color(0.95, 0.85, 0.62, 0.7 * a2), maxf(1.5, s * 0.06))   # tan rim light
-	for st in [[-0.55, 0.55, 0.2], [0.45, 0.7, 0.15], [0.05, 0.82, 0.12], [-0.8, 0.15, 0.13]]:
+	var bc := Vector2(0, s * 0.18)
+	draw_circle(bc, s * 1.16, Color(0.12, 0.09, 0.06, a2))   # dark outline
+	draw_circle(bc, s * 1.12, Color(col.darkened(0.3), a2))
+	draw_circle(bc + Vector2(-f * s * 0.08, -s * 0.1), s * 0.98, Color(col, a2))
+	draw_circle(bc + Vector2(f * s * 0.35, s * 0.25), s * 0.4, Color(col.lightened(0.15), 0.7 * a2))
+	draw_arc(bc, s * 1.07, PI * 1.05, PI * 1.6, 16, Color(0.95, 0.85, 0.62, 0.7 * a2), maxf(1.5, s * 0.06))   # tan rim light
+	for st in [[-0.5, 0.95, 0.17], [0.45, 0.98, 0.14], [0.0, 1.12, 0.11], [-0.92, 0.62, 0.12]]:
 		var c := Vector2(st[0] * f * s, st[1] * s)
 		_oval(c, st[2] * s, st[2] * s * 0.7, Color(0.48, 0.47, 0.45, a2))
 		_oval(c - Vector2(0, st[2] * s * 0.2), st[2] * s * 0.7, st[2] * s * 0.4, Color(0.62, 0.61, 0.58, a2))
-	for m in [[0.7, 0.35, 0.22], [-0.3, 0.75, 0.2], [0.25, 0.55, 0.14], [-0.75, 0.5, 0.15]]:
+	for m in [[0.78, 0.72, 0.18], [-0.25, 1.02, 0.16], [0.25, 0.9, 0.13], [-0.8, 0.82, 0.14]]:
 		var c := Vector2(m[0] * f * s, m[1] * s)
 		for k in 5:
 			var o := Vector2(cos(k * 2.4) * m[2] * 0.6, sin(k * 2.4) * m[2] * 0.4) * s
@@ -1740,8 +1741,8 @@ func _cr(ctrl: Array, per := 6) -> PackedVector2Array:
 ## lower edge and a mail aventail hanging from them. Seen three-quarter, the
 ## snout pointing toward the fire (f = +1 right, -1 left).
 func _draw_hounskull(s: float, f: float, alpha: float) -> void:
-	var h := s * 0.64
-	var o := Vector2(f * s * 0.06, -s * 0.6)
+	var h := s * 0.84
+	var o := Vector2(f * s * 0.04, -s * 0.5)
 	var H := func(x: float, y: float) -> Vector2: return o + Vector2(x * f * h, y * h)
 	var steel := Color(0.56, 0.58, 0.62, alpha)
 	var steel_dk := Color(0.3, 0.31, 0.35, alpha)
@@ -1749,13 +1750,19 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 	var ink := Color(0.06, 0.06, 0.08, alpha)
 	# Aventail: mail hanging from the helm's lower edge over the shoulders.
 	var av := _cr([H.call(-0.92, 0.2), H.call(-0.5, 0.42), H.call(0.1, 0.48), H.call(0.62, 0.38),
-		H.call(0.78, 0.7), H.call(0.45, 1.02), H.call(-0.1, 1.08), H.call(-0.7, 0.98), H.call(-1.05, 0.62)], 5)
+		H.call(0.98, 0.66), H.call(0.9, 0.88), H.call(0.5, 0.97), H.call(-0.1, 1.0), H.call(-0.7, 0.95),
+		H.call(-1.16, 0.82), H.call(-1.14, 0.5)], 5)
+	# Its shadow on his body just below the hem, so it sits on him rather than over him.
+	var sh := PackedVector2Array()
+	for p in av:
+		sh.append(p + Vector2(0, h * 0.1))
+	draw_colored_polygon(sh, Color(0.1, 0.07, 0.04, 0.45 * alpha))
 	draw_colored_polygon(av, Color(0.08, 0.08, 0.1, alpha))
 	var ry := 0.24
 	var row := 0
-	while ry < 1.1:
+	while ry < 1.2:
 		var rx := -1.1 + (0.045 if row % 2 else 0.0)
-		while rx < 0.85:
+		while rx < 1.05:
 			var p: Vector2 = H.call(rx, ry)
 			if Geometry2D.is_point_in_polygon(p, av):
 				draw_arc(p, h * 0.04, 0.0, TAU, 8, Color(0.5, 0.52, 0.56, alpha), maxf(1.0, h * 0.022))
@@ -1808,6 +1815,7 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 		for k in 5 - rr:
 			var p: Vector2 = H.call(0.55 + k * 0.17 + rr * 0.08, 0.1 + rr * 0.1 - k * 0.025)
 			draw_circle(p, h * 0.03, Color(0.04, 0.04, 0.05, alpha))
+			draw_circle(p, h * 0.018, Color(0.85, 0.95, 0.45, (0.55 + 0.25 * sin(_t * 2.0 + k)) * alpha))   # his light, seen through the holes
 			draw_arc(p, h * 0.03, 0.2, PI - 0.2, 5, Color(0.8, 0.82, 0.86, 0.6 * alpha), maxf(0.6, h * 0.01))
 	draw_polyline(visor + PackedVector2Array([visor[0]]), ink, maxf(1.2, h * 0.03), true)
 	# Side pivot: a domed rivet on a little hinge plate, and the lifting peg.
