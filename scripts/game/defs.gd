@@ -1280,6 +1280,12 @@ const SPIRITS := {
 		"brief": ["Three Red Altars rise beside the trails in wave 2 of his night, sealed until his wave: build near them.", "While any stand he is Exalted: up to 50% less damage, a third less protection per altar broken.", "Break all three and he becomes a Fallen God: he takes 15% more damage. Defenses only fire at altars when no spirit is in reach."],
 		"blurb": "is shielded by his Red Altars: break them, from the wave before, to bring him down", "arrive_sfx": "robert_arrive"},
 	## Ana, Queen of Ash: art only so far (not in a boss pool yet).
+	## Moira: a sub-boss, met only through the Weeping in the Mist road event.
+	"moira": {"name": "Moira, the Mist Mother", "boss": true, "sub_boss": true, "hp": 160.0, "speed": 24.0, "damage": 30.0,
+		"size": 2.3, "color": Color("#a9c4ee"), "bar_color": Color("#cfe0ff"),
+		"hint": ["Someone is weeping in the fog.", "Where she passes, the mist stays."],
+		"brief": ["Work in progress."],
+		"blurb": "leaves her fog on the tiles she passes", "arrive_sfx": "charge_hum"},
 	"ana": {"name": "Ana, Queen of Ash", "boss": true, "hp": 280.0, "speed": 16.0, "damage": 50.0,
 		"size": 2.8, "color": Color("#8f8a84"), "bar_color": Color("#d9d2c8"),
 		"hint": ["She never walks alone for long.", "Ash scatters. Be ready for many."],

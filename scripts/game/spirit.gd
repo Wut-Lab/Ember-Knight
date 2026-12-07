@@ -885,6 +885,9 @@ func _draw() -> void:
 	if kind == "monty":
 		_draw_monty()
 		return
+	if kind == "moira":
+		_draw_moira()
+		return
 	if kind == "ana":
 		_draw_ana()
 		return
@@ -1997,6 +2000,139 @@ func _draw_clods(vs: float, alpha: float) -> void:
 ## crown of charred thorned branches with ember tips, pale sorrowful eyes, and
 ## an iron thurible swinging on a chain, pouring ash smoke. Ash drifts up off
 ## her all the time.
+## Moira, the Mist Mother: a tall, see-through mist-blue Wisp under a long
+## mourning veil of mist that falls past her and frays into fog. A thin silver
+## circlet with a teardrop moonstone; closed, downcast eyes with long lashes and
+## glowing tear trails, drops falling now and then; two little Mist Wisps, her
+## children, drifting in her haze; fog pouring off her hem.
+func _draw_moira() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var t := _t
+	var bob: float = sin(t * 1.4) * s * 0.06
+	var col := base_color
+	if _flash > 0.0:
+		col = col.lerp(Color.WHITE, 0.7)
+	var deep := Color("#5d78b8")
+	var pale := Color("#e4eeff")
+	var silver := Color("#d8dde8")
+	_oval(Vector2(0, 2), s * 1.0, s * 0.28, Color(0, 0, 0, 0.25 * alpha))
+	# Fog pouring off her, along the ground.
+	for i in 7:
+		var u := fposmod(t * 0.25 + i / 7.0, 1.0)
+		var x := (i - 3) * s * 0.32 + sin(t * 0.8 + i) * s * 0.15
+		var pr := s * (0.6 + 0.9 * u)
+		draw_texture_rect(_glow_tex(), Rect2(x - pr, -s * 0.5 - pr * 0.6 + u * s * 0.4, pr * 2.0, pr * 1.2), false, Color(pale, 0.3 * (1.0 - u) * alpha))
+	draw_set_transform(Vector2(0, -s * 1.8 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
+	var gr := s * 3.4 * (1.0 + sin(t * 1.1) * 0.05)
+	draw_texture_rect(_glow_tex(), Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(col, 0.38 * alpha))
+	for i in 6:   # haze drifting round her
+		var a := t * 0.45 + TAU * i / 6.0
+		var off := Vector2(cos(a) * 1.3, sin(a) * 0.7) * s
+		var pr := s * (0.95 + 0.2 * sin(t * 1.7 + i))
+		draw_texture_rect(_glow_tex(), Rect2(off.x - pr, off.y - pr, pr * 2.0, pr * 2.0), false, Color(pale, 0.22 * alpha))
+	# The veil behind her: from the crown, falling wide past her sides to a
+	# long hem that frays into fog.
+	var back := []
+	back.append(Vector2(0, -1.22))
+	for k in [[-0.72, -1.05], [-1.12, -0.5], [-1.26, 0.3], [-1.34, 1.1]]:
+		back.append(Vector2(k[0], k[1]))
+	var nh := 8
+	for i in nh + 1:
+		var u := float(i) / nh
+		var x := lerpf(-1.34, 1.34, u)
+		var y := 1.55 - 0.25 * x * x + (0.14 if i % 2 == 0 else -0.02) + 0.05 * sin(t * 1.8 + i * 1.3)
+		back.append(Vector2(x, y))
+	for k in [[1.26, 0.3], [1.12, -0.5], [0.72, -1.05]]:
+		back.append(Vector2(k[0], k[1]))
+	var vb := PackedVector2Array()
+	for v in back:
+		vb.append(v * s + Vector2(sin(t * 1.2 + v.y * 2.0) * s * 0.04 * maxf(0.0, v.y), 0))
+	draw_colored_polygon(vb, Color(deep.lerp(col, 0.35), 0.55 * alpha))
+	var vb2 := vb.duplicate()
+	vb2.append(vb[0])
+	draw_polyline(vb2, Color(pale, 0.35 * alpha), maxf(1.0, s * 0.03), true)
+	for i in range(6, 6 + nh + 1, 2):   # the hem dissolving into fog
+		var pr := s * 0.32
+		draw_texture_rect(_glow_tex(), Rect2(vb[i].x - pr, vb[i].y - pr * 0.6, pr * 2.0, pr * 2.0), false, Color(pale, 0.4 * alpha))
+	for k in 4:   # long soft folds down the veil
+		var x0: float = [-1.0, -0.82, 0.82, 1.0][k]
+		draw_line(Vector2(x0 * 0.7, -0.6) * s, Vector2(x0 * 1.15, 1.3) * s, Color(deep, 0.35 * alpha), maxf(1.0, s * 0.035), true)
+	# Her body: a big see-through ball of mist, brighter at its heart.
+	draw_circle(Vector2.ZERO, s, Color(col, 0.78 * alpha))
+	draw_circle(Vector2(0, s * 0.1), s * 0.75, Color(pale, 0.22 * alpha))
+	draw_arc(Vector2.ZERO, s, 0.0, TAU, 48, Color(deep, 0.55 * alpha), maxf(1.0, s * 0.03), true)
+	# The hood of the veil over her brow, framing her face.
+	var hood := PackedVector2Array()
+	for i in 21:
+		var a := lerpf(PI + 0.15, TAU - 0.15, i / 20.0)
+		hood.append(Vector2(cos(a) * s * 1.08, sin(a) * s * 1.12 - s * 0.02))
+	for i in 21:
+		var u := i / 20.0
+		var x := lerpf(0.98, -0.98, u)
+		hood.append(Vector2(x * s, (-0.36 - 0.12 * (1.0 - x * x) + 0.5 * pow(absf(x), 3.0)) * s))
+	draw_colored_polygon(hood, Color(deep.lerp(col, 0.25), 0.88 * alpha))
+	var he := PackedVector2Array()
+	for i in range(21, 42):
+		he.append(hood[i])
+	draw_polyline(he, Color(pale, 0.6 * alpha), maxf(1.0, s * 0.04), true)
+	for k in 3:   # folds in the hood
+		var x0: float = [-0.45, 0.0, 0.45][k]
+		draw_line(Vector2(x0 * 0.5, -1.0) * s, Vector2(x0, -0.5) * s, Color(deep.darkened(0.2), 0.45 * alpha), maxf(1.0, s * 0.03), true)
+	# A thin silver circlet across the hood, a teardrop moonstone at its heart.
+	var circ := PackedVector2Array()
+	for i in 17:
+		var x := lerpf(-0.9, 0.9, i / 16.0)
+		circ.append(Vector2(x, -0.55 - 0.1 * (1.0 - x * x) + 0.45 * pow(absf(x), 3.0)) * s)
+	draw_polyline(circ, Color(silver.darkened(0.4), alpha), maxf(1.6, s * 0.07), true)
+	draw_polyline(circ, Color(silver, alpha), maxf(1.0, s * 0.035), true)
+	var ms := Vector2(0, -0.6) * s
+	var tear := PackedVector2Array([ms + Vector2(0, -0.14) * s, ms + Vector2(0.08, 0.02) * s, ms + Vector2(0, 0.1) * s, ms + Vector2(-0.08, 0.02) * s])
+	var mg := 0.7 + 0.3 * sin(t * 2.0)
+	draw_texture_rect(_glow_tex(), Rect2(ms - Vector2.ONE * s * 0.3, Vector2.ONE * s * 0.6), false, Color(pale, 0.7 * mg * alpha))
+	draw_colored_polygon(tear, Color(Color("#cfe8ff"), alpha))
+	draw_polyline(PackedVector2Array([tear[0], tear[1], tear[2], tear[3], tear[0]]), Color(silver.darkened(0.3), alpha), maxf(1.0, s * 0.025), true)
+	draw_circle(ms + Vector2(-0.025, -0.03) * s, s * 0.025, Color(1, 1, 1, alpha))
+	# Closed, downcast eyes: soft curved lids with long lashes, and tear trails.
+	var ink := Color("#1c2440")
+	for side in [-1.0, 1.0]:
+		var c := Vector2(side * 0.32, 0.02) * s
+		var lid := PackedVector2Array()
+		for i in 9:
+			var u := lerpf(-1.0, 1.0, i / 8.0)
+			lid.append(c + Vector2(u * 0.15, 0.05 * (1.0 - u * u)) * s)
+		draw_polyline(lid, Color(ink, alpha), maxf(1.4, s * 0.045), true)
+		for k in 4:   # lashes, sweeping down and out
+			var u: float = lerpf(-0.4, 0.95, k / 3.0) * side
+			var p0 := c + Vector2(u * 0.15, 0.05 * (1.0 - u * u)) * s
+			draw_line(p0, p0 + Vector2(side * 0.03 + u * 0.03, 0.07) * s, Color(ink, alpha), maxf(1.0, s * 0.022), true)
+		var brow := PackedVector2Array([c + Vector2(side * 0.19, -0.07) * s, c + Vector2(side * 0.05, -0.15) * s, c + Vector2(-side * 0.08, -0.23) * s])
+		draw_polyline(brow, Color(ink, 0.7 * alpha), maxf(1.0, s * 0.022), true)   # thin brows, lifted at the middle: sorrow
+		var tp := c + Vector2(side * 0.1, 0.1) * s   # the tear trail
+		var tr := PackedVector2Array([tp, tp + Vector2(side * 0.02, 0.15) * s, tp + Vector2(0, 0.32) * s])
+		draw_polyline(tr, Color(pale, 0.55 * alpha), maxf(1.4, s * 0.05), true)
+		draw_polyline(tr, Color(1, 1, 1, 0.8 * alpha), maxf(0.8, s * 0.018), true)
+		var dk := fposmod(t * 0.5 + (0.5 if side > 0 else 0.0), 1.0)   # a drop slides down and falls
+		var dp := tp + Vector2(side * 0.01, 0.32 + dk * 0.7) * s
+		draw_circle(dp, s * 0.035 * (1.0 - dk * 0.5), Color(Color("#dff0ff"), (1.0 - dk) * alpha))
+	# Her little ones: two tiny Mist Wisps drifting in her haze.
+	for i in 2:
+		var a := t * 0.6 + PI * i
+		var p := Vector2(cos(a) * 1.5, 0.5 + sin(a) * 0.35) * s
+		var r := s * 0.2
+		draw_texture_rect(_glow_tex(), Rect2(p - Vector2.ONE * r * 2.5, Vector2.ONE * r * 5.0), false, Color(Color("#8fb8ff"), 0.4 * alpha))
+		draw_circle(p, r, Color(Color("#8fb8ff"), 0.85 * alpha))
+		draw_circle(p + Vector2(-0.35, -0.4) * r, r * 0.22, Color(1, 1, 1, 0.7 * alpha))
+		for e in [-1.0, 1.0]:
+			draw_circle(p + Vector2(e * 0.33, 0.1) * r, r * 0.13, Color(ink, alpha))
+	draw_set_transform(Vector2.ZERO)
+	if hp < max_hp and not dead:
+		var w := s * 2.2
+		var y := -s * 3.6
+		draw_rect(Rect2(-w / 2, y, w, 4), Color(0, 0, 0, 0.5 * alpha))
+		draw_rect(Rect2(-w / 2, y, w * clampf(hp / max_hp, 0, 1), 4), Color(pale, alpha))
+
+
 func _draw_ana() -> void:
 	var s: float = 15.0 * size_k * board.view_scale
 	var alpha := _fade_in * (1.0 - _death / 0.35)
