@@ -9,6 +9,8 @@ signal downed(sp)   ## Mud Wisp went down and will get back up
 signal reached_fire(spirit)
 signal zapped(spirit)
 signal tricked(spirit, link)   ## a Trickster Wisp flipped a gate
+signal sniped(spirit)          ## Sheldon's bolt hits the fire
+signal dozed_off(spirit)       ## Sheldon fell asleep and drifted away (not banished)
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
@@ -48,6 +50,14 @@ var gnaw_time := 0.0
 var gnaw_t := 0.0          ## time left chewing (set by the battle)
 var gnawed := false        ## has had its chew
 var gnaw_def = null        ## the defense it's chewing
+var snipe_every := 0.0     ## >0 (Sheldon): a bolt this often once on station
+var snipe_at := 0.0        ## distance along his lane where he stops (set by the battle)
+var aim_time := 1.5
+var _snipe_t := 0.0        ## time to the next shot (counting down)
+var _aim := -1.0           ## time into the current aim (-1: not aiming)
+var _shots_left := 0
+var _since_shot := 9.0     ## time since his last bolt (string slack, then reloaded)
+var _doze_out := -1.0      ## time into his final doze (-1: still awake)
 var shimmer_at: Array = []  ## Glitchy Wisp: shares of its trail where it stops to shimmer
 var shimmer_time := 0.0
 var _shim_i := 0
@@ -177,6 +187,10 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	zap_range = d.get("zap_range", 0.0)
 	gnaw_reach = d.get("gnaw_reach", 0.0)
 	trick_pause = d.get("trick_pause", 0.0)
+	snipe_every = d.get("snipe_every", 0.0)
+	aim_time = d.get("aim_time", 1.5)
+	_shots_left = d.get("snipe_shots", 0)
+	_snipe_t = snipe_every * 0.6
 	shimmer_at = d.get("shimmer_at", [])
 	shimmer_time = d.get("shimmer_time", 0.0)
 	gnaw_time = d.get("gnaw_time", 0.0)
@@ -255,6 +269,45 @@ func scared_to(lane: int) -> void:
 
 
 ## Start partway down a trail (Rays rise from Helio's spot).
+## Sheldon on station: dozing, then a slow aim (red line), then a bolt. After his
+## last bolt he nods off for good and fades away.
+func _snipe_tick(delta: float) -> void:
+	if _doze_out >= 0.0:
+		_doze_out += delta
+		if _doze_out >= Defs.SPIRITS[kind]["doze_fade"] and not dead:
+			dead = true
+			dozed_off.emit(self)
+			queue_free()
+		return
+	if _aim >= 0.0:
+		_aim += delta
+		if _aim >= aim_time:
+			_aim = -1.0
+			_snipe_t = snipe_every
+			_since_shot = 0.0
+			_shots_left -= 1
+			AudioDirector.play_sfx("crossbow_shot", -3.0)
+			sniped.emit(self)
+			if _shots_left <= 0:
+				_doze_out = 0.0
+		return
+	_snipe_t -= delta
+	if _snipe_t <= aim_time:   # wake up and take aim
+		_aim = 0.0
+		AudioDirector.play_sfx("crossbow_crank", -6.0)
+
+
+## Sheldon: 0 asleep (dozing between shots), 1 wide (well, half) awake and aiming.
+func _awake() -> float:
+	if _doze_out >= 0.0:
+		return 0.0
+	if _aim >= 0.0:
+		return clampf(_aim / 0.25, 0.0, 1.0)
+	if snipe_at <= 0.0 or dist < snipe_at:   # still plodding in: eyes half open
+		return 0.7
+	return clampf(1.0 - (_since_shot - 0.3) / 0.3, 0.0, 1.0)   # blinks awake at the shot, then nods off
+
+
 ## Glitchy Wisp tapped: hop to lane `to`, keeping its distance to the fire.
 func hop_to(to: int) -> void:
 	var left: float = board.path_lengths[path_idx] - dist
@@ -445,6 +498,11 @@ func _process(delta: float) -> void:
 			return
 	hop_cd = maxf(0.0, hop_cd - delta)
 	_hop_fx += delta
+	_since_shot += delta
+	if snipe_every > 0.0 and snipe_at > 0.0 and dist >= snipe_at:   # on station: doze, aim, shoot
+		_snipe_tick(delta)
+		queue_redraw()
+		return
 	if _shim_t > 0.0:   # Glitchy Wisp: frozen mid-glitch
 		_shim_t -= delta
 		queue_redraw()
@@ -518,7 +576,9 @@ func _process(delta: float) -> void:
 				position = board.proj(world)
 				queue_redraw()
 				return
-	if dais_at <= 0.0 and studied <= 0.0:   # the Ember King and Horace keep to their own roads
+	if snipe_every > 0.0 and snipe_at > 0.0 and dist > snipe_at:
+		dist = snipe_at
+	if dais_at <= 0.0 and studied <= 0.0 and snipe_every <= 0.0:   # the Ember King, Horace and Sheldon keep to their own roads
 		path_idx = board.route(path_idx, d0, dist)   # forks: pick a way (or the gate's)
 	if dist >= board.path_lengths[path_idx]:
 		if scare_fn.is_valid() and scare_fn.call(self):   # Hella chased it off
@@ -1169,15 +1229,19 @@ func _draw_helio() -> void:
 ## angry eyes behind the spectacle guard of an iron Gjermundbu helmet, and a round
 ## wooden buckler with an iron boss orbiting him. In Shield Wall the buckler swings
 ## in front of him, larger; a block flashes it white with a burst of sparks.
-## Sheldon, the Iron Cowl: a slate-blue ball with a soft bronze core under a
+## Sheldon, the Sleepy Sniper: a slate-blue ball with a soft bronze core under a
 ## chainmail coif: a rounded mail hood that drapes into an aventail over his
 ## lower half, ending in a scalloped hem, with an oval face opening edged in
-## leather. Tired, heavy-lidded bronze eyes look out of it.
+## leather. Tired, heavy-lidded bronze eyes look out of it; asleep they close and
+## z's drift up. A heavy crossbow hangs in front of him, raised toward the fire
+## to aim (a red line runs to the fire) and slung low while he dozes.
 var _mail: Array = []   ## coif ring centres (local, in units of s) and row index, built once
 
 func _draw_sheldon() -> void:
 	var s: float = 15.0 * size_k * board.view_scale
 	var alpha := _fade_in * (1.0 - _death / 0.35)
+	if _doze_out >= 0.0:   # asleep for good: fading into the dark
+		alpha *= clampf(1.0 - _doze_out / Defs.SPIRITS[kind]["doze_fade"], 0.0, 1.0)
 	var bob: float = sin(_t * 1.1) * 2.0 * board.view_scale
 	_oval(Vector2(0, 2), s * 0.85, s * 0.25, Color(0, 0, 0, 0.32 * alpha))
 	draw_set_transform(Vector2(0, -s * 1.7 + bob), 0.0, Vector2.ONE * (1.0 + _death * 2.0))
@@ -1214,22 +1278,191 @@ func _draw_sheldon() -> void:
 	# A thin leather edge round the opening, where the mail is laced on.
 	draw_polyline(face + PackedVector2Array([face[0]]), Color(0.3, 0.19, 0.11, alpha), maxf(1.6, s * 0.05), true)
 	draw_polyline(face + PackedVector2Array([face[0]]), Color(0.48, 0.32, 0.18, 0.6 * alpha), maxf(0.8, s * 0.018), true)
-	# Tired eyes: pale bronze, heavy lids cutting the tops flat.
+	# Eyes: pale bronze under heavy lids. Awake (aiming) they open to a sleepy
+	# squint; dozing they close to soft downturned curves.
 	var fwd: Vector2 = board.proj(Vector2.ZERO) - board.proj(world)
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector2(0.4, 0.9)
 	var look: Vector2 = fwd * s * 0.04
+	var awake := _awake()
+	var ink := Color(0.06, 0.07, 0.1, alpha)
 	for side in [-1.0, 1.0]:
-		var c := Vector2(side * s * 0.23, s * 0.04) + look
-		var pts := PackedVector2Array()
-		for i in 24:
-			var t := TAU * i / 24.0
-			var p := Vector2(cos(t) * s * 0.15, sin(t) * s * 0.13)
-			p.y = maxf(p.y, -s * 0.01 + side * p.x * 0.12)   # heavy lid, drooping outward
-			pts.append(c + p)
-		draw_colored_polygon(pts, Color(1.0, 0.84, 0.55, 0.95 * alpha))
-		draw_circle(c + Vector2(0, s * 0.045), s * 0.05, Color(0.15, 0.08, 0.03, alpha))
-		draw_line(c + Vector2(-s * 0.15, -s * 0.015 - side * s * 0.018), c + Vector2(s * 0.15, -s * 0.015 + side * s * 0.018), Color(0.06, 0.07, 0.1, alpha), maxf(1.5, s * 0.045), true)
+		var c := Vector2(side * s * 0.23, s * 0.04) + look * awake
+		if awake > 0.05:
+			var lid := lerpf(0.06, -0.01, awake)   # how far down the lid sits
+			var pts := PackedVector2Array()
+			for i in 24:
+				var t := TAU * i / 24.0
+				var p := Vector2(cos(t) * s * 0.15, sin(t) * s * 0.13)
+				p.y = maxf(p.y, s * lid + side * p.x * 0.12)   # heavy lid, drooping outward
+				pts.append(c + p)
+			draw_colored_polygon(pts, Color(1.0, 0.84, 0.55, 0.95 * alpha))
+			draw_circle(c + Vector2(0, s * 0.06), s * 0.05 * awake, Color(0.15, 0.08, 0.03, alpha))
+			draw_line(c + Vector2(-s * 0.15, s * lid - side * s * 0.018), c + Vector2(s * 0.15, s * lid + side * s * 0.018), ink, maxf(1.5, s * 0.045), true)
+		else:   # asleep: a closed lid line with lashes
+			var arc := PackedVector2Array()
+			for i in 9:
+				var t := lerpf(0.15 * PI, 0.85 * PI, i / 8.0)
+				arc.append(c + Vector2(cos(t) * s * 0.14, sin(t) * s * 0.05 + s * 0.02))
+			draw_polyline(arc, ink, maxf(1.5, s * 0.035), true)
+	# A yawn just before he wakes to aim; a small slack mouth while dozing.
+	var yawn := 0.0
+	if _aim < 0.0 and _doze_out < 0.0 and snipe_at > 0.0 and dist >= snipe_at and _snipe_t < aim_time + 0.8:
+		yawn = sin(clampf((aim_time + 0.8 - _snipe_t) / 0.8, 0.0, 1.0) * PI)
+	if _doze_out >= 0.0:
+		yawn = sin(clampf(_doze_out / 1.0, 0.0, 1.0) * PI) * 0.8
+	var mc := Vector2(0, s * 0.27)
+	if yawn > 0.05:
+		var m := PackedVector2Array()
+		for i in 18:
+			var t := TAU * i / 18.0
+			m.append(mc + Vector2(cos(t) * s * (0.07 + 0.03 * yawn), sin(t) * s * (0.03 + 0.09 * yawn)))
+		draw_colored_polygon(m, Color(0.12, 0.05, 0.06, alpha))
+	elif awake < 0.5:
+		draw_arc(mc + Vector2(0, -s * 0.02), s * 0.05, 0.2 * PI, 0.8 * PI, 8, Color(ink, 0.8 * alpha), maxf(1.0, s * 0.025), true)
 	draw_set_transform(Vector2.ZERO)
+	_draw_crossbow(s, bob, fwd, alpha)
+	_draw_zzz(s, bob, awake, alpha)
+
+
+## Sheldon's crossbow, hung in front of his lower half. It swings up to point at
+## the fire while he aims, and hangs slung low, tipped down, while he dozes.
+## Walnut tiller with grain and a rounded butt, a steel prod lashed on with cord,
+## an iron stirrup at the nose, a brass nut, a long trigger lever under the stock,
+## a twisted string, and a quarrel (iron head, red and bone fletching) when spanned.
+func _draw_crossbow(s: float, bob: float, fwd: Vector2, alpha: float) -> void:
+	var raise := 0.0
+	if _aim >= 0.0:
+		raise = clampf(_aim / 0.35, 0.0, 1.0)
+	elif _since_shot < 0.7:
+		raise = 1.0 - clampf((_since_shot - 0.35) / 0.35, 0.0, 1.0)
+	var aim_dir := fwd.angle()
+	# Slung: lying level across his lower half, nose dipped, pointing the way he faces.
+	var slung := (PI - 0.3) if fwd.x < 0.0 else 0.3
+	slung += sin(_t * 1.1) * 0.04
+	var ang := lerp_angle(slung, aim_dir, raise * raise * (3.0 - 2.0 * raise))
+	var L := s * 1.3
+	var base := Vector2(0, -s * 1.7 + bob) + Vector2(0, s * 0.9) + fwd * s * 0.2 * raise
+	var X := Vector2.RIGHT.rotated(ang)
+	var Y := X.orthogonal()
+	if Y.y < 0.0:   # keep the trigger side down on screen
+		Y = -Y
+	var P := func(u: float, v: float) -> Vector2:
+		return base + X * (u * L) + Y * (v * L)
+	var spanned := _since_shot > 0.6 or _aim >= 0.0   # reloaded between shots
+	# Stock: a tapered walnut beam, wide at the rounded butt.
+	var wood := Color(0.56, 0.35, 0.18, alpha)
+	var wood_lt := Color(0.78, 0.55, 0.3, alpha)
+	var wood_dk := Color(0.24, 0.14, 0.07, alpha)
+	var stock := PackedVector2Array()
+	for i in 9:   # top edge, butt to nose
+		var u := lerpf(-0.62, 0.48, i / 8.0)
+		stock.append(P.call(u, -lerpf(0.085, 0.045, (u + 0.62) / 1.1)))
+	for i in 9:   # bottom edge, nose back to the butt (it swells into a cheek)
+		var u := lerpf(0.48, -0.62, i / 8.0)
+		var swell := 0.045 + 0.06 * clampf((-u - 0.15) / 0.47, 0.0, 1.0)
+		stock.append(P.call(u, swell))
+	for i in 7:   # rounded butt
+		var t := lerpf(PI * 0.5, PI * 1.5, i / 6.0)
+		stock.append(P.call(-0.62 + cos(t) * 0.05, 0.01 + sin(t) * 0.085))
+	draw_colored_polygon(stock, wood)
+	draw_polyline(PackedVector2Array([P.call(-0.6, -0.06), P.call(0.47, -0.03)]), wood_lt, maxf(1.0, s * 0.03), true)   # lit top edge
+	for g in [0.0, 0.03]:   # grain
+		draw_polyline(PackedVector2Array([P.call(-0.55, 0.01 + g), P.call(-0.2, 0.0 + g), P.call(0.1, 0.008 + g), P.call(0.4, -0.002 + g)]), Color(wood_dk, 0.55 * alpha), maxf(0.8, s * 0.012), true)
+	draw_polyline(stock + PackedVector2Array([stock[0]]), Color(0.12, 0.07, 0.03, alpha), maxf(1.0, s * 0.018), true)
+	# Trigger lever: a long iron tickler hinged under the stock, swept back.
+	var iron := Color(0.36, 0.37, 0.41, alpha)
+	var iron_lt := Color(0.62, 0.64, 0.68, alpha)
+	var pull := 0.03 if _since_shot < 0.3 else 0.0
+	draw_polyline(PackedVector2Array([P.call(-0.08, 0.05), P.call(-0.22, 0.13 - pull), P.call(-0.42, 0.15 - pull)]), iron, maxf(1.5, s * 0.03), true)
+	draw_circle(P.call(-0.08, 0.05), s * 0.03, iron_lt)
+	# Prod: a steel bow lashed across the nose, the limbs swept forward; bent
+	# back hard while spanned, straighter once loosed.
+	var bend := 0.12 if spanned else 0.05
+	var span := 0.34
+	var tipL: Vector2 = P.call(0.4 - bend, -span)
+	var tipR: Vector2 = P.call(0.4 - bend, span)
+	for side in [-1.0, 1.0]:
+		var pts := PackedVector2Array()
+		for i in 9:
+			var f := i / 8.0
+			pts.append(P.call(0.42 - bend * f * f + 0.015 * sin(f * PI), side * span * f))
+		for i in range(pts.size() - 1):   # thick at the middle, tapering to the tips
+			var w := lerpf(0.09, 0.04, float(i) / (pts.size() - 1)) * L
+			draw_line(pts[i], pts[i + 1], Color(0.1, 0.1, 0.12, alpha), maxf(1.6, w + s * 0.03), true)   # dark outline
+			draw_line(pts[i], pts[i + 1], Color(0.5, 0.52, 0.57, alpha), maxf(1.2, w), true)
+			draw_line(pts[i] - Y * w * 0.15, pts[i + 1] - Y * w * 0.15, Color(0.85, 0.87, 0.9, 0.7 * alpha), maxf(0.8, w * 0.3), true)
+		draw_circle(pts[-1], maxf(1.2, s * 0.035), Color(0.2, 0.2, 0.23, alpha))   # horn nocks
+		draw_circle(pts[-1], maxf(0.8, s * 0.02), Color(0.55, 0.45, 0.32, alpha))
+	# Cord lashing binding the prod to the stock.
+	for k in 4:
+		var u := 0.37 + k * 0.025
+		draw_line(P.call(u, -0.06), P.call(u + 0.012, 0.06), Color(0.72, 0.62, 0.45, alpha), maxf(1.0, s * 0.018), true)
+	# Stirrup: an iron D-loop out past the prod, for the foot when spanning.
+	var stir := PackedVector2Array()
+	for i in 11:
+		var t := lerpf(-PI * 0.5, PI * 0.5, i / 10.0)
+		stir.append(P.call(0.48 + cos(t) * 0.12, sin(t) * 0.07))
+	draw_polyline(stir, Color(0.1, 0.1, 0.12, alpha), maxf(1.6, s * 0.05), true)
+	draw_polyline(stir, iron_lt, maxf(1.2, s * 0.028), true)
+	# Brass nut that holds the string, and the string itself.
+	var nut: Vector2 = P.call(-0.02, -0.01)
+	var string := Color(0.62, 0.56, 0.44, alpha)
+	if spanned:
+		draw_line(tipL, nut, string, maxf(1.0, s * 0.01), true)
+		draw_line(tipR, nut, string, maxf(1.0, s * 0.01), true)
+		# The quarrel in its groove: shaft, iron bodkin head, fletching at the nut.
+		var tail: Vector2 = P.call(-0.01, -0.04)
+		var tip: Vector2 = P.call(0.62, -0.04)
+		draw_line(tail, tip, Color(0.7, 0.55, 0.36, alpha), maxf(1.2, s * 0.022), true)
+		draw_colored_polygon(PackedVector2Array([tip + X * L * 0.07, tip + Y * L * 0.022, tip - X * L * 0.01, tip - Y * L * 0.022]), iron_lt)
+		for side in [-1.0, 1.0]:
+			draw_colored_polygon(PackedVector2Array([tail + X * L * 0.02, tail + X * L * 0.12, tail + X * L * 0.02 + Y * side * L * 0.04]), Color(0.75, 0.2, 0.15, alpha) if side < 0 else Color(0.92, 0.88, 0.78, alpha))
+	else:   # loosed: the string hums straight across
+		var hum := sin(_t * 60.0) * s * 0.02 * clampf(1.0 - _since_shot / 0.5, 0.0, 1.0)
+		draw_line(tipL, (tipL + tipR) * 0.5 + X * hum, string, maxf(1.0, s * 0.01), true)
+		draw_line((tipL + tipR) * 0.5 + X * hum, tipR, string, maxf(1.0, s * 0.01), true)
+	draw_circle(nut, s * 0.04, Color(0.78, 0.6, 0.28, alpha))
+	draw_circle(nut + Vector2(-s * 0.01, -s * 0.012), s * 0.015, Color(1, 0.9, 0.6, alpha))
+	# Aiming: a thin red line from the bolt's tip to the fire, brightening, with a
+	# shrinking red ring on the fire. Just loosed: a streak racing to the fire.
+	var muzzle: Vector2 = P.call(0.68, -0.04)
+	var fire: Vector2 = board.proj(Vector2.ZERO) - position
+	if _aim >= 0.0:
+		var k := clampf(_aim / aim_time, 0.0, 1.0)
+		var blink := 1.0 if k < 0.8 else (0.5 + 0.5 * sin(_t * 40.0))
+		var n := 26
+		for i in n:   # dashes creeping toward the fire
+			var f0 := (i + fmod(_t * 3.0, 1.0)) / n
+			var f1 := f0 + 0.5 / n
+			if f1 > 1.0:
+				continue
+			draw_line(muzzle.lerp(fire, f0), muzzle.lerp(fire, f1), Color(1.0, 0.2, 0.15, (0.15 + 0.6 * k) * blink * alpha), maxf(1.0, s * 0.025), true)
+		var rr := s * lerpf(1.2, 0.35, k)
+		draw_arc(fire, rr, 0, TAU, 32, Color(1.0, 0.25, 0.2, (0.2 + 0.6 * k) * blink * alpha), maxf(1.2, s * 0.03), true)
+		for q in 4:
+			var d := Vector2.RIGHT.rotated(q * PI * 0.5)
+			draw_line(fire + d * rr * 0.7, fire + d * rr * 1.25, Color(1.0, 0.25, 0.2, (0.2 + 0.6 * k) * blink * alpha), maxf(1.0, s * 0.025), true)
+	elif _since_shot < 0.22:
+		var f := _since_shot / 0.22
+		var head := muzzle.lerp(fire, f)
+		draw_line(muzzle.lerp(fire, maxf(0.0, f - 0.25)), head, Color(1.0, 0.85, 0.6, 0.9 * alpha), maxf(1.5, s * 0.04), true)
+		draw_circle(head, s * 0.05, Color(1, 0.95, 0.8, alpha))
+
+
+## Sheldon dozing: soft "z"s drifting up and away from his hood, growing and
+## fading; more of them once he's asleep for good.
+func _draw_zzz(s: float, bob: float, awake: float, alpha: float) -> void:
+	var on := 1.0 - awake
+	if on <= 0.02 or snipe_at <= 0.0 and not portrait:
+		return
+	var n := 4 if _doze_out >= 0.0 else 3
+	for i in n:
+		var f := fposmod(_t * 0.35 + float(i) / n, 1.0)
+		var p := Vector2(s * (0.7 + 0.9 * f) + sin(f * 6.0 + i) * s * 0.1, -s * (2.5 + 1.6 * f) + bob)
+		var z := s * (0.12 + 0.2 * f)
+		var a := sin(f * PI) * on * alpha
+		var pts := PackedVector2Array([p + Vector2(-z, -z), p + Vector2(z, -z), p + Vector2(-z, z), p + Vector2(z, z)])
+		draw_polyline(pts, Color(0.85, 0.9, 1.0, 0.85 * a), maxf(1.5, s * 0.05), true)
 
 
 ## The coif's outline (local to his centre): a hood over the top of his head,
