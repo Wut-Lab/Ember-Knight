@@ -140,6 +140,7 @@ var _fight_btn: Button
 var _speed_btn: Button
 var _pause_card: PanelContainer
 var _glitch_told := false   # the Glitchy hint shown this battle
+var _boss_slept := false   # the boss dozed off instead of being banished: no boss Essence
 var _trick_told := false   # the Trickster hint shown this battle
 var _gnaw_told := false   # the Shoo hint shown this battle
 var _brief_card: PanelContainer   # the boss briefing (first meeting, or tap the boss bar in prep)
@@ -533,7 +534,7 @@ func _wave_cleared() -> void:
 		if Run.loadout.count("crazy") >= 2:
 			Profile.add_stat("crazy_pair_nights")   # unlocks the Gambler's Set kit
 		char_unit.set_mood("happy")
-		var gained := Defs.essence_for_night(Run.flame, Run.night)
+		var gained := Defs.essence_for_night(Run.flame, Run.night, not _boss_slept)
 		if Run.current_stop() == "swamp":
 			gained *= Defs.SWAMP_ESSENCE
 			Profile.add_stat("swamp_nights_won")
@@ -1323,6 +1324,10 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	sp.scare_fn = _hella_scare
 	sp.zapped.connect(_on_zapped)
 	sp.tricked.connect(_on_tricked)
+	sp.sniped.connect(_on_sniped)
+	sp.dozed_off.connect(_on_dozed_off)
+	if Defs.SPIRITS[kind].has("snipe_every"):
+		sp.snipe_at = _snipe_spot(lane, Defs.SPIRITS[kind]["snipe_reach"])
 	sp.summoned.connect(_on_summoned)
 	if sp.zap_range > 0.0:
 		AudioDirector.play_sfx("charge_hum", -5.0)
@@ -2327,6 +2332,36 @@ func _autoplay_hop() -> void:
 					best = i
 			if best != sp.path_idx:
 				_hop(sp)
+
+
+## Sheldon's station: the point on his lane farthest from the fire that is still
+## within `reach` of some tile, so the outer tiles (or Mortars) can always hit him.
+## Never closer than 150 from the trail's end.
+func _snipe_spot(lane: int, reach: float) -> float:
+	var length: float = board.path_lengths[lane]
+	var d := 0.0
+	while d < length - 150.0:
+		var p: Vector2 = board.path_point(lane, d)
+		for t in board.tiles:
+			if p.distance_to(t) <= reach:
+				return d
+		d += 8.0
+	return length * 0.5
+
+
+## Sheldon's bolt lands: the fire takes his damage.
+func _on_sniped(sp) -> void:
+	_hurt_fire(sp)
+	_add_fx("ring", Vector2.ZERO, Color("#ff5a40"), 70.0)
+
+
+## Sheldon fell asleep and drifted off: gone, but not banished. The night still
+## counts; the boss's Essence bonus is lost.
+func _on_dozed_off(sp) -> void:
+	spirits.erase(sp)
+	_boss_slept = true
+	_add_fx("text", sp.world, Color("#c9d4ff"), 100.0, "Zzz…")
+	_hint.text = "%s dozed off and drifted away.  You keep the night, but not the boss's Essence." % Defs.SPIRITS[sp.kind]["name"].split(",")[0]
 
 
 ## A Trickster Wisp flipped a gate: a flash at the fork (and a hint the first time).

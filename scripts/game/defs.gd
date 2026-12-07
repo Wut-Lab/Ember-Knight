@@ -779,6 +779,7 @@ const BOSS_LORE2 := {
 	"ember_king": "His crown is made of the embers of every camp he snuffed out.",
 	"horace": "He keeps a ledger of every blow he's taken, in a hand nobody can read.",
 	"robert": "He was worshipped once, for a little while. He has never forgiven anyone for stopping.",
+	"sheldon": "He has never missed. He has also never stayed awake for a seventh shot.",
 }
 ## The Bosses tab: a line of lore each (what they do comes from their "brief").
 const BOSS_LORE := {
@@ -791,6 +792,7 @@ const BOSS_LORE := {
 	"ember_king": "Cinderhal was a fire once, too. He wants his crown back.",
 	"horace": "He learns from every wound. Never hit him the same way twice.",
 	"robert": "His altars still remember his name. Break them, and he bleeds.",
+	"sheldon": "Far out on the road, a crossbow creaks, and somebody yawns.",
 }
 ## Heavy Support Fire (unlockable lull reward): Char's wave-3 shots become mortar lobs.
 const LOCKED_QUICK := ["heavy_support"]
@@ -1195,6 +1197,20 @@ const SPIRITS := {
 	## Every shield_every s he raises it in front for shield_time s (Shield Wall):
 	## it blocks every such hit, and he moves shield_slow x as fast until he lowers it.
 	## Lingering damage (Vent steam, burning, Ember Walls, the dryad) gets through.
+	## Boss (leg 1): Sheldon, the Sleepy Sniper. A slate-blue Wisp with a soft bronze
+	## core in a chainmail coif, tired eyes looking out of it, and a heavy crossbow.
+	## He keeps to his lane and stops at its farthest point still within snipe_reach
+	## of a tile (so every board can reach him, but only from its outer tiles). There
+	## he dozes, then every snipe_every seconds he wakes, aims for aim_time (a red
+	## line to the fire) and looses a bolt for `damage` flame. After snipe_shots bolts
+	## he falls asleep for good and fades away: the night still counts, but the
+	## boss's Essence bonus is lost.
+	"sheldon": {"name": "Sheldon, the Sleepy Sniper", "boss": true, "hp": 160.0, "speed": 22.0, "damage": 8.0,
+		"size": 2.4, "color": Color("#5f7186"), "bar_color": Color("#c98a3a"),
+		"snipe_reach": 200.0, "snipe_every": 5.0, "aim_time": 1.5, "snipe_shots": 6, "doze_fade": 2.5,
+		"hint": ["He doesn't come close. He doesn't need to.", "Can your defenses reach the far end of a trail?"],
+		"brief": ["He stops far out on his trail, just inside reach of its outer tiles, and shoots the fire for 8 every 5 seconds.", "After 6 bolts he dozes off and drifts away: you keep the night, but lose the boss's Essence."],
+		"blurb": "snipes the fire from far out on his trail, then dozes off", "arrive_sfx": "sheldon_arrive"},
 	"boris": {"name": "Boris, the Beast", "boss": true, "hp": 230.0, "speed": 18.0, "damage": 40.0,
 		"size": 2.4, "color": Color("#b8282a"), "bar_color": Color("#4fd06a"),
 		"block_chance": 0.05, "shield_every": 6.0, "shield_time": 1.5, "shield_slow": 0.5,
@@ -1274,7 +1290,7 @@ const SPIRITS := {
 ## drawn from its own pool at the start of a run (Run.bosses). Each pool will
 ## hold three; leg 3 holds the final bosses.
 const BOSS_POOLS := [
-	["dark_wisp", "helio", "sierra"],   # leg 1: the basics
+	["dark_wisp", "helio", "sierra", "sheldon"],   # leg 1: the basics
 	["phantom", "lantern_thief", "boris"],   # leg 2
 	["ember_king", "horace", "robert"],   # leg 3: the final bosses
 ]
@@ -1415,9 +1431,9 @@ const ESSENCE_PER_FLAME := 20.0
 const ESSENCE_PER_BOSS := 5
 
 
-static func essence_for_night(flame: float, night_idx: int) -> int:
+static func essence_for_night(flame: float, night_idx: int, boss_bonus := true) -> int:
 	var leg := leg_of(night_idx) + 1
-	var boss := ESSENCE_PER_BOSS * leg if night_in_leg(night_idx) == NIGHTS_PER_LEG - 1 else 0
+	var boss := ESSENCE_PER_BOSS * leg if boss_bonus and night_in_leg(night_idx) == NIGHTS_PER_LEG - 1 else 0
 	return maxi(1, floori(flame / ESSENCE_PER_FLAME) + leg + boss)
 
 

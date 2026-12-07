@@ -1002,6 +1002,73 @@ def sfx_glitch():
     return fft_filter(out, lo=200, hi=7000) * 0.8
 
 
+def sfx_sheldon_arrive():
+    """Sheldon arrives: a long, low, sleepy yawn (a breathy vowel sliding down), a
+    jingle of chainmail and two heavy creaks of a crossbow being shouldered."""
+    dur = 2.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    # The yawn: a buzzy low voice-like tone sliding up then down, through a formant.
+    yd = 1.6
+    m = int(yd * SR)
+    ty = t[:m]
+    f0 = 140 + 70 * np.sin(np.pi * np.clip(ty / 0.5, 0, 1) * 0.5) - 90 * np.clip((ty - 0.5) / 1.1, 0, 1)
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    voice = sum(np.sin(ph * k) / k for k in range(1, 9))
+    breath = _noise(m, 300, 2500) * 0.35
+    env = np.minimum(1, ty / 0.25) * np.clip((yd - ty) / 0.5, 0, 1)
+    yawn = fft_filter((voice * 0.6 + breath) * env, lo=120, hi=1400)
+    _place(out, 0.8 * yawn / (np.abs(yawn).max() + 1e-9), 0.0)
+    # Chainmail jingle: many tiny bright metallic ticks.
+    for k in range(26):
+        at = 1.35 + rng.uniform(0, 0.45)
+        tick = _tone(rng.uniform(3500, 7000), rng.uniform(3000, 6000), 0.05, 0.012)
+        _place(out, 0.12 * tick, at)
+    # Two wooden creaks: the crossbow settling on his shoulder.
+    for at in (1.75, 2.05):
+        c = int(0.18 * SR)
+        tc = np.arange(c) / SR
+        fc = 220 + 60 * np.sin(np.pi * tc / 0.18)
+        cr = np.sign(np.sin(2 * np.pi * np.cumsum(fc) / SR)) * (0.5 + 0.5 * np.abs(smooth_noise(c, 60)))
+        _place(out, 0.25 * fft_filter(cr * np.sin(np.pi * tc / 0.18), lo=200, hi=2500), at)
+    return out
+
+
+def sfx_crossbow_crank():
+    """Spanning the crossbow: a quick run of ratchet clicks, slowing as the string comes back."""
+    out = np.zeros(int(0.7 * SR))
+    at = 0.0
+    gap = 0.045
+    for k in range(9):
+        m = int(0.02 * SR)
+        click = _noise(m, 1500, 7000) * _env(m, 0.0003, 0.004) * 5
+        knock = _tone(900, 600, 0.03, 0.008) * 0.5
+        _place(out, 0.4 * (click / (np.abs(click).max() + 1e-9)), at)
+        _place(out, 0.16 * knock, at)
+        at += gap
+        gap *= 1.12
+    return out
+
+
+def sfx_crossbow_shot():
+    """The bolt looses: a hard wooden thwack and the string's twang, then a short
+    whoosh as the quarrel flies."""
+    out = np.zeros(int(0.6 * SR))
+    m = int(0.05 * SR)
+    _place(out, 0.9 * _noise(m, 200, 3000) * _env(m, 0.0005, 0.012) * 3, 0.0)   # thwack
+    _place(out, 0.7 * _tone(180, 90, 0.12, 0.04), 0.0)
+    tw = int(0.35 * SR)
+    t = np.arange(tw) / SR
+    twang = sum(np.sin(2 * np.pi * 220 * k * t * (1 + 0.002 * np.sin(2 * np.pi * 30 * t))) / k for k in range(1, 6)) * np.exp(-t / 0.08)
+    _place(out, 0.35 * twang, 0.005)
+    w = int(0.3 * SR)
+    tw2 = np.arange(w) / SR
+    whoosh = fft_filter(_noise(w), lo=800, hi=5000) * np.sin(np.pi * tw2 / 0.3) ** 2
+    _place(out, 0.3 * whoosh / (np.abs(whoosh).max() + 1e-9), 0.08)
+    return out
+
+
 def sfx_snuff():
     """A defense is snuffed out: a breathy puff, like blowing out a candle, and a
     tiny falling sizzle."""
@@ -1115,7 +1182,8 @@ def write_sfx(only=None):
                      ("hound", sfx_hound), ("lamp", sfx_lamp), ("bell_toll", sfx_bell_toll),
                      ("king_arrive", sfx_king_arrive), ("coronation", sfx_coronation), ("crown_break", sfx_crown_break),
                      ("horace_arrive", sfx_horace_arrive), ("horace_leap", sfx_horace_leap), ("final_heart", sfx_final_heart), ("final_roar", sfx_final_roar), ("robert_arrive", sfx_robert_arrive), ("altar_break", sfx_altar_break),
-                     ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch)]:
+                     ("gate_creak", sfx_gate_creak), ("glitch", sfx_glitch),
+                     ("sheldon_arrive", sfx_sheldon_arrive), ("crossbow_crank", sfx_crossbow_crank), ("crossbow_shot", sfx_crossbow_shot)]:
         if only and name not in only:
             continue
         mono = fn()
