@@ -531,6 +531,8 @@ const UNLOCKS := {
 		"hint": "Survive night 8."},
 	"seraph_wings": {"type": "outfit", "ref": "angel", "stat": "night_12_won", "goal": 1,
 		"hint": "Survive night 12 and finish a run."},
+	"mist_veil": {"type": "outfit", "ref": "mist", "stat": "moira_banished", "goal": 1,
+		"hint": "Banish Moira, the Mist Mother."},
 }
 
 ## Caravan members: hired once with Essence (kept in Profile.members), then up
@@ -582,6 +584,10 @@ const OUTFITS := {
 		"flame": ["#e4f4ff", "#f4fbff", "#a8e0ff", "#6cc8ff", "#58b8ff", "#4aa8ff", "#2f80f0", "#2a76e8", "#1a4fc0"],
 		"armor": ["#5c5766", "#3e3a46", "#302e36", "#1b1a20", "#121116", "#08070a"],
 		"bolt": ["#e4f4ff", "#58b8ff"]},
+	"verdant": {"name": "Verdant Knight", "cost": 110, "desc": "A green woodfire flame in moss-dark bronze.",
+		"flame": ["#effff0", "#f8fff8", "#b8f5a8", "#7ee070", "#6ad860", "#5ccc52", "#38a83a", "#2f9c34", "#17682a"],
+		"armor": ["#a39a78", "#7c7458", "#655e46", "#47412f", "#332e21", "#211d14"],
+		"bolt": ["#effff0", "#6ad860"]},
 	"silver": {"name": "Silver Knight", "cost": 140, "desc": "A white-hot flame in polished silver.",
 		"flame": ["#ffffff", "#ffffff", "#ffffff", "#f2f4ff", "#e8ecff", "#dfe6ff", "#c4cce8", "#c0c8e8", "#98a0c0"],
 		"armor": ["#f6f8fb", "#dde2e9", "#b8bec8", "#9aa1ad", "#6a707c", "#4c515c"],
@@ -596,6 +602,11 @@ const OUTFITS := {
 		"desc": "White robes with a gold key hem, a blue mantle and a laurel wreath.",
 		"flame": [], "armor": ["#f0c987", "#c8924a", "#b07e3c", "#8a5a26", "#5e3a16", "#3a220c"],
 		"swap": {}, "bolt": ["#fffbe8", "#ffd27a"]},
+	"mist": {"name": "Mistwalker", "cost": 180, "unlock": "mist_veil",
+		"desc": "A pale ghost-flame in fog-grey armor.",
+		"flame": ["#ffffff", "#f6f8ff", "#dfe4f8", "#c4cdf0", "#b4bfea", "#a6b2e4", "#8290cc", "#7886c4", "#4c5690"],
+		"armor": ["#d4dbe8", "#a9b3c6", "#8c96aa", "#66708a", "#4c5570", "#343b52"],
+		"bolt": ["#ffffff", "#b4bfea"]},
 	"angel": {"name": "Seraph Knight", "cost": 220, "unlock": "seraph_wings", "wide": true,
 		"desc": "Gleaming armor and white wings whose feathers burn at the tips.",
 		"flame": [], "armor": ["#ffffff", "#e8ecf2", "#cdd3dc", "#aab1bd", "#7c8390", "#5a606c"],

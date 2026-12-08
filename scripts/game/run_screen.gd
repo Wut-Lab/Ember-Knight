@@ -225,6 +225,7 @@ func _on_ambush_over(survived: bool) -> void:
 		return
 	if _mist:   # Moira banished: a heal, then her gifts of the mist
 		_mist = false
+		Profile.add_stat("moira_banished")
 		Run.heal(Defs.MIST_HEAL)
 		var d := DawnScreen.new()
 		d.mist = true
