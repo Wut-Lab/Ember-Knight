@@ -192,7 +192,46 @@ const ANGEL := """
 <path d="M80 28.5 Q100 37 120 28.5" stroke="#fff6d0" stroke-width="1" fill="none" opacity=".8"/>
 """
 
-const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL}
+## Verdant Knight: a tattered leather loincloth (the checked cloth is hidden
+## by the outfit's "swap"), a plain leather belt with an iron ring buckle, and
+## a woody vine wound round his left arm (viewer's right, x 138..156).
+const VERDANT := """
+<defs>
+<linearGradient id="oHide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a3018"/><stop offset=".3" stop-color="#7a5532"/><stop offset=".55" stop-color="#6b4a2b"/><stop offset="1" stop-color="#3a2512"/></linearGradient>
+<linearGradient id="oStrap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e4c2c"/><stop offset="1" stop-color="#3e2814"/></linearGradient>
+<linearGradient id="oWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6a40"/><stop offset="1" stop-color="#4e3a1e"/></linearGradient>
+</defs>
+<path d="M86 194 Q100 199 114 194 Q117 212 119 229 L117 239 L113.5 232 L110 243 L106 234 L102 240 L98.5 233 L94 242 L90.5 234 L86 239 L83 232 L81 236 Q82 213 86 194Z" fill="url(#oHide)"/>
+<path d="M86 194 Q100 199 114 194 Q117 212 119 229 L117 239 L113.5 232 L110 243 L106 234 L102 240 L98.5 233 L94 242 L90.5 234 L86 239 L83 232 L81 236 Q82 213 86 194Z" fill="url(#vert)"/>
+<path d="M93 203 Q92 220 91 236 M106 203 Q108 220 109 238" stroke="#2e1d0e" stroke-width="1.4" fill="none" opacity=".5"/>
+<path d="M100 202 Q100 220 101 234" stroke="#a07548" stroke-width="1" fill="none" opacity=".4"/>
+<path d="M89 214 l3 1.5 M108 221 l3 -1 M96 227 l2.5 1" stroke="#2e1d0e" stroke-width="1" opacity=".6"/>
+<circle cx="103" cy="216" r="1.6" fill="#2e1d0e" opacity=".55"/>
+<path d="M64.8 183 Q100 198 135.2 183 L135.7 192 Q100 207 64.3 192Z" fill="url(#oStrap)"/>
+<path d="M64.8 183 Q100 198 135.2 183 L135.7 192 Q100 207 64.3 192Z" fill="url(#vert)"/>
+<path d="M65 183.6 Q100 198.6 135 183.6" stroke="#8a6440" stroke-width=".8" fill="none" opacity=".7"/>
+<ellipse cx="100" cy="195" rx="5" ry="5.5" fill="none" stroke="#3a3740" stroke-width="2.2"/>
+<ellipse cx="100" cy="195" rx="5" ry="5.5" fill="none" stroke="#6c6676" stroke-width=".8"/>
+<path d="M104.5 194.5 L111 197.5 L110 201.5 L103 198" fill="#5a3c20"/>
+<g fill="none" stroke-linecap="round">
+<path d="M134 141 Q140 144 141 148" stroke="#4e3a1e" stroke-width="3"/>
+<path d="M137.5 151 Q147 147 156.5 155" stroke="url(#oWood)" stroke-width="3.6"/>
+<path d="M137.5 163 Q147 159 156.5 167" stroke="url(#oWood)" stroke-width="3.6"/>
+<path d="M137.5 175 Q147 171 156.5 179" stroke="url(#oWood)" stroke-width="3.6"/>
+<path d="M137.5 151 Q147 147 156.5 155 M137.5 163 Q147 159 156.5 167 M137.5 175 Q147 171 156.5 179" stroke="#b08a58" stroke-width=".9" opacity=".6" transform="translate(0 -1)"/>
+<path d="M156.5 155 Q158 159 156.8 162 M156.5 167 Q158 171 156.8 174" stroke="#3a2a14" stroke-width="2.6"/>
+<path d="M141 148 Q138 150 137.5 151" stroke="#4e3a1e" stroke-width="3.2"/>
+</g>
+<g fill="#3f8a34" stroke="#235a1e" stroke-width=".6">
+<path d="M146 148 Q149 141 155 141 Q152 147 146 148Z"/>
+<path d="M139 162 Q132 159 131 153 Q137 155 139 162Z"/>
+<path d="M151 170 Q156 164 161 166 Q157 171 151 170Z"/>
+<path d="M140 176 Q134 180 133 185 Q139 182 140 176Z"/>
+</g>
+<g stroke="#6fbf5a" stroke-width=".6" fill="none" opacity=".8"><path d="M147 147.5 Q150 144 154 141.5"/><path d="M138.5 161 Q134.5 158 131.5 154"/><path d="M152 169.5 Q156 166.5 160 166.2"/><path d="M139.5 177 Q136 180 133.5 184.5"/></g>
+"""
+
+const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL, "verdant": VERDANT}
 ## Drawn just after </defs>, behind everything. RIGGED is the same without
 ## the parts char_unit.gd animates itself.
 const UNDERLAYS := {"angel": ANGEL_BACK + WINGS}
