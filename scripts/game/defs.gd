@@ -584,7 +584,7 @@ const OUTFITS := {
 		"flame": ["#e4f4ff", "#f4fbff", "#a8e0ff", "#6cc8ff", "#58b8ff", "#4aa8ff", "#2f80f0", "#2a76e8", "#1a4fc0"],
 		"armor": ["#5c5766", "#3e3a46", "#302e36", "#1b1a20", "#121116", "#08070a"],
 		"bolt": ["#e4f4ff", "#58b8ff"]},
-	"verdant": {"name": "Verdant Knight", "cost": 110, "desc": "A green woodfire flame in moss-dark bronze, a tattered leather cloth and a vine wound round one arm.",
+	"verdant": {"name": "Verdant Knight", "cost": 110, "desc": "A green woodfire flame in moss-dark bronze, a tattered leather cloth, a satchel and a vine wound round one arm.",
 		"flame": ["#effff0", "#f8fff8", "#b8f5a8", "#7ee070", "#6ad860", "#5ccc52", "#38a83a", "#2f9c34", "#17682a"],
 		"armor": ["#a39a78", "#7c7458", "#655e46", "#47412f", "#332e21", "#211d14"],
 		"swap": {'<g class=""><clipPath id="clothClip">': '<g class="" display="none"><clipPath id="clothClip">',

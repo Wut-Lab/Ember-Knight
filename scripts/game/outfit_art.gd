@@ -194,7 +194,9 @@ const ANGEL := """
 
 ## Verdant Knight: a tattered leather loincloth (the checked cloth is hidden
 ## by the outfit's "swap"), a plain leather belt with an iron ring buckle, and
-## a woody vine wound round his left arm (viewer's right, x 138..156).
+## a woody vine wound round his left arm (viewer's right, x 138..156) that
+## runs up under the pauldron, and a satchel slung across him to his right hip
+## (the vine and strap are masked by the pauldrons so they pass beneath them).
 const VERDANT := """
 <defs>
 <linearGradient id="oHide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a3018"/><stop offset=".3" stop-color="#7a5532"/><stop offset=".55" stop-color="#6b4a2b"/><stop offset="1" stop-color="#3a2512"/></linearGradient>
@@ -213,22 +215,35 @@ const VERDANT := """
 <ellipse cx="100" cy="195" rx="5" ry="5.5" fill="none" stroke="#3a3740" stroke-width="2.2"/>
 <ellipse cx="100" cy="195" rx="5" ry="5.5" fill="none" stroke="#6c6676" stroke-width=".8"/>
 <path d="M104.5 194.5 L111 197.5 L110 201.5 L103 198" fill="#5a3c20"/>
+<mask id="oUnder" maskUnits="userSpaceOnUse" x="20" y="100" width="160" height="152"><rect x="20" y="100" width="160" height="152" fill="#fff"/><ellipse cx="144" cy="143" rx="21" ry="15"/><path d="M124 150 Q144 140 163 150 Q161 158 144 158 Q126 158 124 150Z"/><ellipse cx="56" cy="143" rx="21" ry="15"/><path d="M76 150 Q56 140 37 150 Q39 158 56 158 Q74 158 76 150Z"/></mask>
+<g mask="url(#oUnder)">
+<path d="M130 146 Q118 188 80 189" stroke="#2e1d0e" stroke-width="5" fill="none"/>
+<path d="M130 145 Q118 187 80 188" stroke="url(#oStrap)" stroke-width="3.8" fill="none"/>
+<path d="M129.5 144 Q117.5 185.5 80 186.6" stroke="#9a7048" stroke-width=".7" fill="none" stroke-dasharray="1.6 1.6" opacity=".8"/>
 <g fill="none" stroke-linecap="round">
-<path d="M134 141 Q140 144 141 148" stroke="#4e3a1e" stroke-width="3"/>
-<path d="M137.5 151 Q147 147 156.5 155" stroke="url(#oWood)" stroke-width="3.6"/>
-<path d="M137.5 163 Q147 159 156.5 167" stroke="url(#oWood)" stroke-width="3.6"/>
-<path d="M137.5 175 Q147 171 156.5 179" stroke="url(#oWood)" stroke-width="3.6"/>
-<path d="M137.5 151 Q147 147 156.5 155 M137.5 163 Q147 159 156.5 167 M137.5 175 Q147 171 156.5 179" stroke="#b08a58" stroke-width=".9" opacity=".6" transform="translate(0 -1)"/>
-<path d="M156.5 155 Q158 159 156.8 162 M156.5 167 Q158 171 156.8 174" stroke="#3a2a14" stroke-width="2.6"/>
-<path d="M141 148 Q138 150 137.5 151" stroke="#4e3a1e" stroke-width="3.2"/>
+<path d="M146 148 Q140 152 137.5 159" stroke="#4e3a1e" stroke-width="3.2"/>
+<path d="M137.5 159 Q147 155 156.5 163" stroke="url(#oWood)" stroke-width="3.6"/>
+<path d="M137.5 171 Q147 167 156.5 175" stroke="url(#oWood)" stroke-width="3.6"/>
+<path d="M137.5 182 Q147 178 156.5 186" stroke="url(#oWood)" stroke-width="3.4"/>
+<path d="M137.5 159 Q147 155 156.5 163 M137.5 171 Q147 167 156.5 175 M137.5 182 Q147 178 156.5 186" stroke="#b08a58" stroke-width=".9" opacity=".6" transform="translate(0 -1)"/>
+<path d="M156.5 163 Q158 167 156.8 170 M156.5 175 Q158 179 156.8 181" stroke="#3a2a14" stroke-width="2.6"/>
 </g>
 <g fill="#3f8a34" stroke="#235a1e" stroke-width=".6">
-<path d="M146 148 Q149 141 155 141 Q152 147 146 148Z"/>
-<path d="M139 162 Q132 159 131 153 Q137 155 139 162Z"/>
-<path d="M151 170 Q156 164 161 166 Q157 171 151 170Z"/>
-<path d="M140 176 Q134 180 133 185 Q139 182 140 176Z"/>
+<path d="M139 170 Q132 167 131 161 Q137 163 139 170Z"/>
+<path d="M151 178 Q156 172 161 174 Q157 179 151 178Z"/>
+<path d="M140 183 Q134 187 133 192 Q139 189 140 183Z"/>
 </g>
-<g stroke="#6fbf5a" stroke-width=".6" fill="none" opacity=".8"><path d="M147 147.5 Q150 144 154 141.5"/><path d="M138.5 161 Q134.5 158 131.5 154"/><path d="M152 169.5 Q156 166.5 160 166.2"/><path d="M139.5 177 Q136 180 133.5 184.5"/></g>
+<g stroke="#6fbf5a" stroke-width=".6" fill="none" opacity=".8"><path d="M138.5 169 Q134.5 166 131.5 162"/><path d="M152 177.5 Q156 174.5 160 174.2"/><path d="M139.5 184 Q136 187 133.5 191.5"/></g>
+</g>
+<path d="M65 191 L89 191 L90.5 213 Q77 217 63.5 213Z" fill="url(#oHide)"/>
+<path d="M65 191 L89 191 L90.5 213 Q77 217 63.5 213Z" fill="url(#vert)"/>
+<path d="M66 193.5 L66 211 M88 193.5 L89 211" stroke="#2e1d0e" stroke-width=".7" stroke-dasharray="1.6 1.4" opacity=".7"/>
+<path d="M64 189.5 Q77 186 90 189.5 L89.5 202 Q77 206 64.5 202Z" fill="url(#oStrap)"/>
+<path d="M64 189.5 Q77 186 90 189.5" stroke="#8a6440" stroke-width=".8" fill="none"/>
+<path d="M64.5 202 Q77 206 89.5 202" stroke="#2e1d0e" stroke-width="1" fill="none" opacity=".7"/>
+<rect x="74.5" y="200" width="5" height="6.5" rx="1" fill="none" stroke="#3a3740" stroke-width="1.6"/>
+<path d="M77 196 L77 206" stroke="#4a3018" stroke-width="2.2"/>
+<circle cx="88" cy="189.5" r="2" fill="none" stroke="#3a3740" stroke-width="1.4"/>
 """
 
 const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL, "verdant": VERDANT}
