@@ -12,6 +12,7 @@ A tower defense roguelike. You play as **Char**, the spirit of a campfire, who d
 <br>
 <br>
 
+<p align="center"><img src="gameplay.gif" alt="Gameplay: Char defending the campfire on the first night" width="400"></p>
 <p align="center">A ⭐ on this repo helps other people find it!</p>
 <br>
 <br>
