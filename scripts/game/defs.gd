@@ -605,7 +605,7 @@ const OUTFITS := {
 		"flame": [], "armor": ["#f0c987", "#c8924a", "#b07e3c", "#8a5a26", "#5e3a16", "#3a220c"],
 		"swap": {}, "bolt": ["#fffbe8", "#ffd27a"]},
 	"mist": {"name": "Mistwalker", "cost": 180, "unlock": "mist_veil",
-		"desc": "A pale ghost-flame and a flowing cloak of mist-grey wool.",
+		"desc": "A pale ghost-flame, a flowing cloak of mist-grey wool, and a little Mist Wisp for company.",
 		"flame": ["#ffffff", "#f6f8ff", "#dfe4f8", "#c4cdf0", "#b4bfea", "#a6b2e4", "#8290cc", "#7886c4", "#4c5690"],
 		"armor": ["#d4dbe8", "#a9b3c6", "#8c96aa", "#66708a", "#4c5570", "#343b52"],
 		"swap": {'<g class=""><clipPath id="clothClip">': '<g class="" display="none"><clipPath id="clothClip">',
@@ -640,7 +640,7 @@ static func outfit_svg(svg: String, id: String, rigged := false) -> String:
 		svg = svg.substr(0, at) + back + svg.substr(at)
 	if o.get("wide", false):   # 60 more each side, for wings; still centred on x = 100
 		svg = svg.replace('width="160" height="252" viewBox="20 0 160 252"', 'width="280" height="252" viewBox="-40 0 280 252"')
-	var extra: String = OutfitArt.OVERLAYS.get(id, "")
+	var extra: String = (OutfitArt.RIGGED_OVER if rigged and OutfitArt.RIGGED_OVER.has(id) else OutfitArt.OVERLAYS).get(id, "")
 	if extra != "":
 		var at := svg.rfind("</svg>")
 		svg = svg.substr(0, at) + extra + svg.substr(at)

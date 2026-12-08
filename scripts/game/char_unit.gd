@@ -19,6 +19,7 @@ var _sprite := Sprite2D.new()
 var _wings: Array = []            ## [shoulder, wrist] Node2D pairs, left then mirrored right
 var _cape: Node2D = null          ## Mistwalker: the cape, pivoting at his shoulders
 const CAPE_TOP := Vector2(100, 132)   ## where the cape hangs from (viewBox)
+var _wisp: Sprite2D = null        ## Mistwalker: the Mist Wisp on his shoulder
 var _fold := 1.0                  ## 0 spread (fighting) .. 1 folded (between waves)
 const FOLD_SHOULDER := 0.08       ## radians the forearm swings up and in when folded
 const FOLD_WRIST := -1.25         ## radians the hand swings down along the body
@@ -84,8 +85,8 @@ func _build_wings() -> void:
 		_wings.append([shoulder, wrist])
 
 
-## The Mistwalker's cape: its own sprite behind him, skewed from the shoulders
-## so the hem blows from side to side.
+## The Mistwalker's cape (its own sprite behind him, skewed from the shoulders
+## so the hem blows from side to side) and his Mist Wisp (in front, floating).
 func _build_cape() -> void:
 	var img := Image.new()
 	img.load_svg_from_string(OutfitArt.cape_piece(), ART_SCALE)
@@ -97,6 +98,12 @@ func _build_cape() -> void:
 	sp.centered = false
 	sp.position = -_cape.position
 	_cape.add_child(sp)
+	var wimg := Image.new()
+	wimg.load_svg_from_string(OutfitArt.wisp_piece(), ART_SCALE)
+	_wisp = Sprite2D.new()
+	_wisp.texture = ImageTexture.create_from_image(wimg)
+	_wisp.centered = false
+	_sprite.add_child(_wisp)   # in front of the body
 
 
 func stats() -> Dictionary:
@@ -164,6 +171,7 @@ func _process(delta: float) -> void:
 		var gust := 0.07 if battle.fighting else 0.04
 		_cape.skew = 0.05 + gust * sin(_t * 1.3) + 0.02 * sin(_t * 3.1 + 1.0)
 		_cape.scale = Vector2(1.0 + 0.03 * sin(_t * 1.7 + 0.5), 1.0)
+		_wisp.position = Vector2(1.5 * sin(_t * 1.1), -2.5 - 2.5 * sin(_t * 2.0)) * ART_SCALE   # floats over the pauldron
 	var hue := Color(1, 1, 1)
 	if chill > 0.0:
 		hue = hue.lerp(Color(0.7, 0.85, 1.25), 0.6)

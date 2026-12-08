@@ -292,7 +292,28 @@ const MIST := """
 <path d="M89 224 l-1.6 4 M89 224 l0 4.5 M89 224 l1.6 4 M94 228 l-1.6 4 M94 228 l0 4.5 M94 228 l1.6 4" stroke="#4a5aa0" stroke-width="1" stroke-linecap="round"/>
 """
 
-const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL, "verdant": VERDANT, "mist": MIST}
+## A small, friendly Mist Wisp perched on his left pauldron (viewer's right).
+## In battle char_unit.gd draws it as its own sprite so it bobs (wisp_piece).
+const MIST_WISP := """
+<defs>
+<radialGradient id="oWispGlow"><stop offset="0" stop-color="#8fb8ff" stop-opacity=".55"/><stop offset=".5" stop-color="#8fb8ff" stop-opacity=".2"/><stop offset="1" stop-color="#8fb8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="oWispPuff"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".5"/><stop offset="1" stop-color="#8fb8ff" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="148" cy="119" r="20" fill="url(#oWispGlow)"/>
+<circle cx="141" cy="116" r="6" fill="url(#oWispPuff)"/>
+<circle cx="155" cy="117" r="6.5" fill="url(#oWispPuff)"/>
+<circle cx="148" cy="125" r="6" fill="url(#oWispPuff)"/>
+<circle cx="148" cy="119" r="7" fill="#8fb8ff" fill-opacity=".75"/>
+<circle cx="147.6" cy="118.6" r="5.5" fill="#fff" fill-opacity=".25"/>
+<circle cx="145" cy="115.6" r="1.4" fill="#fff" fill-opacity=".75"/>
+<ellipse cx="145.6" cy="119.6" rx="1.1" ry="1.6" fill="#0a0812"/>
+<ellipse cx="150.4" cy="119.6" rx="1.1" ry="1.6" fill="#0a0812"/>
+<path d="M146.6 122.6 Q148 123.8 149.4 122.6" stroke="#0a0812" stroke-width=".7" fill="none" stroke-linecap="round"/>
+"""
+
+const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL, "verdant": VERDANT, "mist": MIST + MIST_WISP}
+## Overlays for char_unit.gd's rigged art (parts it draws and moves itself left out).
+const RIGGED_OVER := {"mist": MIST}
 ## Drawn just after </defs>, behind everything. RIGGED is the same without
 ## the parts char_unit.gd animates itself.
 const UNDERLAYS := {"angel": ANGEL_BACK + WINGS, "mist": MIST_CAPE + MIST_HOOD}
@@ -307,3 +328,8 @@ static func wing_piece(part: String) -> String:
 ## The Mistwalker's cape on Char's own canvas, for char_unit.gd to sway.
 static func cape_piece() -> String:
 	return '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="252" viewBox="20 0 160 252">' + MIST_CAPE + "</svg>"
+
+
+## The Mistwalker's Mist Wisp on Char's own canvas, for char_unit.gd to bob.
+static func wisp_piece() -> String:
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="252" viewBox="20 0 160 252">' + MIST_WISP + "</svg>"
