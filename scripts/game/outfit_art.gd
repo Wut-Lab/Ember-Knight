@@ -246,54 +246,44 @@ const VERDANT := """
 <circle cx="88" cy="189.5" r="2" fill="none" stroke="#3a3740" stroke-width="1.4"/>
 """
 
-## Mistwalker: a pale wool hooded cloak over his armour. The hood (with a
-## hole for his face; dark inside, MIST_BACK, with only the flame's core
-## glowing in it, as the outer flame is hidden by "swap") and a mantle cover the head flame and shoulders, robe
-## panels hang either side of the chest grille down past the knees, cinched
-## with a blue cord; the cloak's back shows behind him (MIST_BACK). The
-## mantle and robe are masked by the pauldrons so they pass beneath them; the
+## Mistwalker: a flowing pale wool cloak over his armour, its hood down and
+## bunched behind his neck (MIST_BACK, with the cloak's back sweeping out
+## behind him). A cowl drapes over the shoulders, robe panels hang either side
+## of the chest grille with blown, uneven hems, cinched with a blue cord. The
+## cowl and robe are masked by the pauldrons so they pass beneath them; the
 ## checked cloth and brass buckle are hidden by the outfit's "swap".
 const MIST_BACK := """
 <defs><linearGradient id="oCloakB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa2bc"/><stop offset="1" stop-color="#4f5772"/></linearGradient>
-<radialGradient id="oHaze" cx="100" cy="100" r="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b4bfea" stop-opacity=".7"/><stop offset=".55" stop-color="#7886c4" stop-opacity=".3"/><stop offset="1" stop-color="#4c5690" stop-opacity="0"/></radialGradient>
-<radialGradient id="oGhost" cx=".5" cy=".75" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#dfe4f8"/><stop offset="1" stop-color="#a6b2e4" stop-opacity=".6"/></radialGradient></defs>
-<path d="M100 48 C123 48 134 70 134 94 C134 114 122 128 100 128 C78 128 66 114 66 94 C66 70 77 48 100 48Z" fill="#141a2e"/>
-<ellipse cx="100" cy="100" rx="34" ry="30" fill="url(#oHaze)"/>
-<path d="M56 132 Q34 160 32 200 Q30 230 24 248 Q44 244 62 249 Q80 244 100 249 Q120 244 138 249 Q156 244 176 248 Q170 230 168 200 Q166 160 144 132Z" fill="url(#oCloakB)"/>
-<path d="M44 170 Q38 210 34 244 M156 170 Q162 210 166 244" stroke="#3e4560" stroke-width="1.4" fill="none" opacity=".5"/>
+<linearGradient id="oHoodB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d86a0"/><stop offset=".3" stop-color="#d4d9e6"/><stop offset=".7" stop-color="#c2c8d8"/><stop offset="1" stop-color="#6a7290"/></linearGradient></defs>
+<path d="M58 130 Q40 150 34 178 Q28 206 22 230 Q20 240 24 248 Q36 240 48 247 Q62 241 76 249 Q90 242 104 249 Q118 242 132 248 Q146 241 160 247 Q170 243 178 234 Q172 214 168 190 Q164 156 142 130Z" fill="url(#oCloakB)"/>
+<path d="M46 160 Q36 200 40 244 M60 172 Q52 210 60 246 M154 160 Q166 198 162 242 M142 172 Q150 210 144 246" stroke="#3e4560" stroke-width="1.4" fill="none" opacity=".5"/>
+<path d="M48 144 Q44 116 64 103 Q100 90 136 103 Q156 116 152 144 Q100 134 48 144Z" fill="url(#oHoodB)"/>
+<path d="M54 134 Q56 116 72 108 M146 134 Q144 116 128 108 M62 138 Q64 124 76 116 M138 138 Q136 124 124 116" stroke="#6a7290" stroke-width="1.4" fill="none" opacity=".7"/>
 """
 
 const MIST := """
 <defs>
 <linearGradient id="oWool" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d95ad"/><stop offset=".2" stop-color="#c9cfdd"/><stop offset=".45" stop-color="#eef1f7"/><stop offset=".75" stop-color="#c2c8d8"/><stop offset="1" stop-color="#7d86a0"/></linearGradient>
-<radialGradient id="oHoodIn" cx="100" cy="96" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1c2238" stop-opacity="0"/><stop offset=".6" stop-color="#1c2238" stop-opacity="0"/><stop offset="1" stop-color="#0c1020" stop-opacity=".85"/></radialGradient>
-<linearGradient id="oNeck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a2e" stop-opacity="0"/><stop offset=".45" stop-color="#141a2e" stop-opacity=".9"/><stop offset="1" stop-color="#141a2e"/></linearGradient>
 <linearGradient id="oCord" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f80c8"/><stop offset="1" stop-color="#2e3870"/></linearGradient>
 <mask id="oMistUnder" maskUnits="userSpaceOnUse" x="20" y="100" width="160" height="152"><rect x="20" y="100" width="160" height="152" fill="#fff"/><ellipse cx="144" cy="143" rx="21" ry="15"/><path d="M124 150 Q144 140 163 150 Q161 158 144 158 Q126 158 124 150Z"/><ellipse cx="56" cy="143" rx="21" ry="15"/><path d="M76 150 Q56 140 37 150 Q39 158 56 158 Q74 158 76 150Z"/></mask>
 </defs>
 <g mask="url(#oMistUnder)">
-<path d="M62 146 Q74 152 87 150 L89 188 L96 196 Q96 222 95 245 Q86 248 78 245 Q69 249 60 246 Q59 216 64 194 Q61 168 62 146Z" fill="url(#oWool)"/><path d="M62 146 Q74 152 87 150 L89 188 L96 196 Q96 222 95 245 Q86 248 78 245 Q69 249 60 246 Q59 216 64 194 Q61 168 62 146Z" fill="url(#vert)"/>
-<path d="M138 146 Q126 152 113 150 L111 188 L104 196 Q104 222 105 245 Q114 248 122 245 Q131 249 140 246 Q141 216 136 194 Q139 168 138 146Z" fill="url(#oWool)"/><path d="M138 146 Q126 152 113 150 L111 188 L104 196 Q104 222 105 245 Q114 248 122 245 Q131 249 140 246 Q141 216 136 194 Q139 168 138 146Z" fill="url(#vert)"/>
-<path d="M87 150 L89 188 L96 196 Q96 222 95 245 M113 150 L111 188 L104 196 Q104 222 105 245" stroke="#6a7290" stroke-width="1.2" fill="none" opacity=".7"/>
-<path d="M74 200 Q73 222 71 246 M84 200 Q85 222 86 246 M126 200 Q127 222 129 246 M116 200 Q115 222 114 246" stroke="#7d86a0" stroke-width="1.6" fill="none" opacity=".55"/>
-<path d="M70 156 Q72 172 74 186 M130 156 Q128 172 126 186" stroke="#7d86a0" stroke-width="1.4" fill="none" opacity=".5"/>
-<path d="M56 132 Q100 144 144 132 Q158 140 162 158 Q136 164 118 152 Q100 146 82 152 Q64 164 38 158 Q42 140 56 132Z" fill="url(#oWool)"/><path d="M56 132 Q100 144 144 132 Q158 140 162 158 Q136 164 118 152 Q100 146 82 152 Q64 164 38 158 Q42 140 56 132Z" fill="url(#vert)"/>
-<path d="M82 152 Q100 146 118 152" stroke="#6a7290" stroke-width="1.2" fill="none" opacity=".6"/>
+<path d="M62 146 Q74 152 87 150 L89 188 L96 196 Q98 220 97 238 Q92 246 84 244 Q76 250 68 245 Q60 249 54 242 Q58 220 63 196 Q60 170 62 146Z" fill="url(#oWool)"/><path d="M62 146 Q74 152 87 150 L89 188 L96 196 Q98 220 97 238 Q92 246 84 244 Q76 250 68 245 Q60 249 54 242 Q58 220 63 196 Q60 170 62 146Z" fill="url(#vert)"/>
+<path d="M138 146 Q126 152 113 150 L111 188 L104 196 Q103 220 106 240 Q114 247 124 244 Q134 250 142 244 Q150 246 156 237 Q146 218 137 196 Q140 170 138 146Z" fill="url(#oWool)"/><path d="M138 146 Q126 152 113 150 L111 188 L104 196 Q103 220 106 240 Q114 247 124 244 Q134 250 142 244 Q150 246 156 237 Q146 218 137 196 Q140 170 138 146Z" fill="url(#vert)"/>
+<path d="M87 150 L89 188 L96 196 Q98 220 97 238 M113 150 L111 188 L104 196 Q103 220 106 240" stroke="#6a7290" stroke-width="1.2" fill="none" opacity=".7"/>
+<path d="M72 198 Q66 218 72 232 Q76 240 70 246 M84 198 Q88 216 84 230 Q82 238 86 244 M120 198 Q116 216 122 230 Q126 238 122 245 M130 198 Q136 216 136 228 Q138 238 146 245" stroke="#7d86a0" stroke-width="1.6" fill="none" opacity=".55"/>
+<path d="M70 156 Q74 172 72 186 M130 156 Q126 172 128 186" stroke="#7d86a0" stroke-width="1.4" fill="none" opacity=".5"/>
+<path d="M52 130 Q74 124 86 136 Q100 146 114 136 Q126 124 148 130 Q160 138 160 152 Q136 156 120 150 Q100 156 80 150 Q64 156 40 152 Q40 138 52 130Z" fill="url(#oWool)"/><path d="M52 130 Q74 124 86 136 Q100 146 114 136 Q126 124 148 130 Q160 138 160 152 Q136 156 120 150 Q100 156 80 150 Q64 156 40 152 Q40 138 52 130Z" fill="url(#vert)"/>
+<path d="M54 132 Q76 127 87 139 Q100 149 113 139 Q124 127 146 132" stroke="#f4f6fb" stroke-width="2.4" fill="none" opacity=".8"/>
+<path d="M60 142 Q80 140 90 147 Q100 152 110 147 Q120 140 140 142" stroke="#6a7290" stroke-width="1.6" fill="none" opacity=".65"/>
+<path d="M74 132 Q80 140 78 148 M126 132 Q120 140 122 148 M96 146 Q100 150 104 146" stroke="#7d86a0" stroke-width="1.2" fill="none" opacity=".6"/>
 </g>
 <path d="M63 185 Q100 200 137 185" stroke="#1f2550" stroke-width="5.4" fill="none" stroke-linecap="round"/>
 <path d="M63 185 Q100 200 137 185" stroke="url(#oCord)" stroke-width="4" fill="none" stroke-linecap="round"/>
 <path d="M63 185 Q100 200 137 185" stroke="#a9b6ef" stroke-width="1.2" fill="none" stroke-dasharray="2 2.4" opacity=".7"/>
 <circle cx="90" cy="194" r="3.6" fill="url(#oCord)" stroke="#1f2550" stroke-width="1"/>
-<path d="M89 197 Q86 210 88 224 M92 197 Q94 212 92 228" stroke="url(#oCord)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-<path d="M88 224 l-1.6 4 M88 224 l0 4.5 M88 224 l1.6 4 M92 228 l-1.6 4 M92 228 l0 4.5 M92 228 l1.6 4" stroke="#4a5aa0" stroke-width="1" stroke-linecap="round"/>
-<path d="M108 14 C134 24 152 52 153 84 C154 110 148 128 136 138 Q122 144 100 144 Q78 144 64 138 C52 128 46 110 47 84 C48 52 72 20 108 14Z M100 48 C123 48 134 70 134 94 C134 114 122 128 100 128 C78 128 66 114 66 94 C66 70 77 48 100 48Z" fill="url(#oWool)" fill-rule="evenodd"/>
-<path d="M108 14 C134 24 152 52 153 84 C154 110 148 128 136 138 Q122 144 100 144 Q78 144 64 138 C52 128 46 110 47 84 C48 52 72 20 108 14Z M100 48 C123 48 134 70 134 94 C134 114 122 128 100 128 C78 128 66 114 66 94 C66 70 77 48 100 48Z" fill="url(#vert)" fill-rule="evenodd"/>
-<path d="M100 48 C123 48 134 70 134 94 C134 114 122 128 100 128 C78 128 66 114 66 94 C66 70 77 48 100 48Z" fill="url(#oHoodIn)"/>
-<path d="M66 106 Q100 118 134 106 L134 112 C130 122 118 128 100 128 C82 128 70 122 66 112Z" fill="url(#oNeck)"/>
-<path d="M100 48 C123 48 134 70 134 94 C134 114 122 128 100 128 C78 128 66 114 66 94 C66 70 77 48 100 48Z" stroke="#6a7290" stroke-width="2.4" fill="none"/>
-<path d="M100 45 C126 45 137 70 137 94 C137 116 124 131 100 131" stroke="#f4f6fb" stroke-width="2" fill="none" opacity=".7"/>
-<path d="M108 16 Q105 30 100 44" stroke="#8d95ad" stroke-width="1.4" fill="none" opacity=".7"/>
-<path d="M58 80 Q57 108 66 132 M142 76 Q146 106 136 134" stroke="#7d86a0" stroke-width="1.6" fill="none" opacity=".5"/>
+<path d="M89 197 Q85 210 89 224 M92 197 Q96 212 94 228" stroke="url(#oCord)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<path d="M89 224 l-1.6 4 M89 224 l0 4.5 M89 224 l1.6 4 M94 228 l-1.6 4 M94 228 l0 4.5 M94 228 l1.6 4" stroke="#4a5aa0" stroke-width="1" stroke-linecap="round"/>
 """
 
 const OVERLAYS := {"helm": HELM, "robes": ROBES, "angel": ANGEL, "verdant": VERDANT, "mist": MIST}
