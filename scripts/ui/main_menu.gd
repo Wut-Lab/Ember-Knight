@@ -85,8 +85,17 @@ func _ready() -> void:
 
 
 func _layout() -> void:
+	# Buttons sit under the title; on short screens (rotated phones) the gaps shrink to fit.
+	var title_bottom := size.y * 0.27
+	_column.add_theme_constant_override("separation", 16)
 	_column.reset_size()
-	_column.position = Vector2((size.x - _column.size.x) / 2, size.y * 0.53 - _column.size.y / 2)
+	var n := _column.get_child_count()
+	var spare := (size.y - 16.0 - title_bottom) - _column.size.y
+	if spare < 0.0 and n > 1:
+		_column.add_theme_constant_override("separation", maxi(4, 16 + floori(spare / (n - 1))))
+		_column.reset_size()
+	var col_top := maxf(title_bottom, size.y * 0.53 - _column.size.y / 2)
+	_column.position = Vector2((size.x - _column.size.x) / 2, col_top)
 	if _card:
 		_card.reset_size()
 		# Centred under the title, never above it.
