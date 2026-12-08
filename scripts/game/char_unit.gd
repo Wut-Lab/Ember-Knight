@@ -17,6 +17,8 @@ var _tex := {}
 var _rig := Node2D.new()          ## holds the body sprite (and wings), in art pixels
 var _sprite := Sprite2D.new()
 var _wings: Array = []            ## [shoulder, wrist] Node2D pairs, left then mirrored right
+var _cape: Node2D = null          ## Mistwalker: the cape, pivoting at his shoulders
+const CAPE_TOP := Vector2(100, 132)   ## where the cape hangs from (viewBox)
 var _fold := 1.0                  ## 0 spread (fighting) .. 1 folded (between waves)
 const FOLD_SHOULDER := 0.08       ## radians the forearm swings up and in when folded
 const FOLD_WRIST := -1.25         ## radians the hand swings down along the body
@@ -42,6 +44,8 @@ func _ready() -> void:
 	add_child(_rig)
 	if Profile.outfit == "angel":
 		_build_wings()
+	if Profile.outfit == "mist":
+		_build_cape()
 	_sprite.texture = _tex["open"]
 	_sprite.centered = false
 	_rig.add_child(_sprite)
@@ -78,6 +82,21 @@ func _build_wings() -> void:
 		inner.position = -px.call(OutfitArt.WING_SHOULDER)
 		shoulder.add_child(inner)
 		_wings.append([shoulder, wrist])
+
+
+## The Mistwalker's cape: its own sprite behind him, skewed from the shoulders
+## so the hem blows from side to side.
+func _build_cape() -> void:
+	var img := Image.new()
+	img.load_svg_from_string(OutfitArt.cape_piece(), ART_SCALE)
+	_cape = Node2D.new()
+	_cape.position = (CAPE_TOP - Vector2(20, 0)) * ART_SCALE   # canvas starts at x = 20
+	_rig.add_child(_cape)
+	var sp := Sprite2D.new()
+	sp.texture = ImageTexture.create_from_image(img)
+	sp.centered = false
+	sp.position = -_cape.position
+	_cape.add_child(sp)
 
 
 func stats() -> Dictionary:
@@ -141,6 +160,10 @@ func _process(delta: float) -> void:
 			w[0].rotation = FOLD_SHOULDER * f + flap
 			w[1].rotation = FOLD_WRIST * f - flap
 			w[1].scale.x = lerpf(1.0, 0.8, f)
+	if _cape:   # a slow breeze, a little stronger while he fights
+		var gust := 0.07 if battle.fighting else 0.04
+		_cape.skew = 0.05 + gust * sin(_t * 1.3) + 0.02 * sin(_t * 3.1 + 1.0)
+		_cape.scale = Vector2(1.0 + 0.03 * sin(_t * 1.7 + 0.5), 1.0)
 	var hue := Color(1, 1, 1)
 	if chill > 0.0:
 		hue = hue.lerp(Color(0.7, 0.85, 1.25), 0.6)
