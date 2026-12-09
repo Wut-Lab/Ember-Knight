@@ -18,10 +18,14 @@ const FerryEvent := preload("res://scripts/game/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/woods_event.gd")
 const MineEvent := preload("res://scripts/game/mine_event.gd")
 const WeepEvent := preload("res://scripts/game/weep_event.gd")
-## Friendly events by id (see Defs.FRIENDLY_EVENTS_ON).
+## Friendly events by id (Defs.FRIENDLY_LIVE says which can show up).
 const FRIENDLY := {
-	"friend_a": preload("res://scripts/game/friend_a_event.gd"),
+	"fonts": preload("res://scripts/game/fonts_event.gd"),
 	"friend_b": preload("res://scripts/game/friend_b_event.gd"),
+}
+## Merchants by id: their own pool (Defs.MERCHANT_CHANCE, Defs.MERCHANTS_LIVE).
+const MERCHANTS := {
+	"merchant": preload("res://scripts/game/merchant_event.gd"),
 }
 const RiderScreen := preload("res://scripts/game/rider_screen.gd")
 const KitScreen := preload("res://scripts/game/kit_screen.gd")
@@ -158,22 +162,22 @@ func _on_stop_chosen(id: String) -> void:
 		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
 				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
 			events.append(WeepEvent)
-		if Defs.FRIENDLY_EVENTS_ON:
-			for fid in FRIENDLY:
-				if not fid in Run.friends_met:
-					events.append(FRIENDLY[fid])
+		for fid in Defs.FRIENDLY_LIVE:
+			if not fid in Run.friends_met:
+				events.append(FRIENDLY[fid])
+	elif Run.night > 0 and not Defs.MERCHANTS_LIVE.is_empty() and Run.rng.randf() < Defs.MERCHANT_CHANCE:
+		# No road event tonight: maybe a merchant (their own pool, repeatable).
+		events.append(MERCHANTS[Defs.MERCHANTS_LIVE[Run.rng.randi() % Defs.MERCHANTS_LIVE.size()]])
 	if Run.test_event != "" and Run.night > 0:   # testing: force events, one per night in turn
 		var names := Run.test_event.split(",")
 		var pick := names[(Run.night - 1) % names.size()]
-		var forced = FRIENDLY.get(pick, _event_by_name(pick))
+		var forced = FRIENDLY.get(pick, MERCHANTS.get(pick, _event_by_name(pick)))
 		if forced != null:
 			events = [forced]
 	if events.is_empty():
 		_to_loadout()
 		return
-	var fog_w := Defs.FOG_WEIGHT_FRIENDS if Defs.FRIENDLY_EVENTS_ON else Defs.FOG_WEIGHT
-	var mist_w := Defs.MIST_WEIGHT_FRIENDS if Defs.FRIENDLY_EVENTS_ON else Defs.MIST_WEIGHT
-	var weights := events.map(func(e): return mist_w if e == WeepEvent else fog_w if e == FogEvent else 1.0)
+	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
 	if ev == ShrineEvent:
 		Run.shrine_seen = true

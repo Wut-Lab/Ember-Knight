@@ -954,7 +954,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var have := owned_faces()
 	var out := []
@@ -1005,7 +1005,7 @@ static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Diction
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():
@@ -1620,16 +1620,30 @@ const AMBUSH_CHANCE := 0.5     ## Make Camp Early: Mist Wisps find the camp
 const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
 
 
-## Friendly events: a connected pair (friend_a_event.gd, friend_b_event.gd),
-## once per run each. Neither needs the other: whichever comes second can check
-## partner_met() and read what the first left in Run.friend_flags.
-## Off until they're designed. Turning them on also switches Fog/Moira to the
-## *_FRIENDS weights, which keep Moira at ~15% of runs (a bigger pool makes the
-## Fog Cloud she needs rarer).
-const FRIENDLY_EVENTS_ON := false
+## Friendly events: a connected pair, once per run each, either order. Neither
+## needs the other: whichever comes second can check partner_met() and read what
+## the first left in Run.friend_flags. FRIENDLY_LIVE lists the ones that can
+## show up: none yet (the Fonts wait on their Oaths, friend_b is a placeholder).
+const FRIENDLY_LIVE := []
+## Fog Cloud's draw weight (Moira needs it first). Retune with MIST_WEIGHT
+## whenever the event pool changes, to keep Moira at ~15% of runs:
+## current pool 1.0 / 3.25; with the Fonts live 1.25 / 3.75.
 const FOG_WEIGHT := 1.0
-const FOG_WEIGHT_FRIENDS := 1.5
-const MIST_WEIGHT_FRIENDS := 4.0
+
+## Four Fonts in the Forest (friendly, pairs with friend_b): one font per final
+## boss. Offer FONT_COST flame at one: that boss leaves the final pool for the
+## run (if it was the one waiting, another is drawn), you swear its Oath
+## (font_only, never offered elsewhere), and the other three fonts crumble.
+const FONT_COST := 6.0
+## Oath sworn at each boss's font. Empty until the Oaths are designed; the
+## event stays off (out of FRIENDLY_LIVE) until then.
+const FONT_OATHS := {}
+
+## Merchants: friendly, repeatable, drawn from their own pool. From night 2, on
+## a night with no road event, MERCHANT_CHANCE that one is on the road.
+## MERCHANTS_LIVE lists the ones that can show up (none yet: placeholder).
+const MERCHANT_CHANCE := 0.25
+const MERCHANTS_LIVE := []
 
 
 ## Ember Shrine: at most once per run.
@@ -1674,7 +1688,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 3.25  ## ~15% of runs meet Moira
+const MIST_WEIGHT := 3.25  ## with FOG_WEIGHT: ~15% of runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight

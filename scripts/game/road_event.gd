@@ -61,7 +61,7 @@ func _build(title: String, color: Color, intro: String, options: Array) -> void:
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_row)
 	var cards := []
-	var w := 300.0 if options.size() <= 2 else 260.0
+	var w := 300.0 if options.size() <= 2 else 260.0 if options.size() == 3 else 210.0
 	for o in options:
 		var c := ChoiceCard.make(o[0], o[1], w)
 		c.custom_minimum_size.y = 160

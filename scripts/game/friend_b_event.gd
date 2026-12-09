@@ -1,11 +1,11 @@
 extends "res://scripts/game/friend_event.gd"
 ## Road event: Friendly Event B (PLACEHOLDER, design to come). Pairs with
-## friend_a_event.gd. Must stand alone; gets an extra choice if met second.
+## fonts_event.gd. Must stand alone; gets an extra choice if met second.
 
 
 func _init() -> void:
 	id = "friend_b"
-	partner = "friend_a"
+	partner = "fonts"
 
 
 func _ready() -> void:
@@ -15,8 +15,8 @@ func _ready() -> void:
 		["Choice 2", "Placeholder.", _choice_2],
 	]
 	if partner_met():
-		intro = "Placeholder: they've heard of you from Friendly Event A."
-		options.append(["Partner Choice", "Only offered if you met Friendly Event A first.", _partner_choice])
+		intro = "Placeholder: they've heard of you from the Four Fonts."
+		options.append(["Partner Choice", "Only offered if you met the Four Fonts first.", _partner_choice])
 	_build("Friendly Event B", Color("#ffd9a0"), intro, options)
 
 
@@ -31,4 +31,4 @@ func _choice_2() -> void:
 
 
 func _partner_choice() -> void:
-	_result("Placeholder partner result (Friendly Event A chose %s)." % str(flag("friend_a_choice", "nothing")))
+	_result("Placeholder partner result (the Four Fonts chose %s)." % str(flag("font_offered", "nothing")))
