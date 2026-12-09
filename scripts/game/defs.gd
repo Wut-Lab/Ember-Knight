@@ -472,8 +472,8 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "ash_cloud",
-		"short": "Adds an Ash Die. Char +10% damage per Ashes left showing at wave start (max 3).",
-		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (4 Ashes, a Pine Log and a Cinder Spitter). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +10% damage for that wave (up to 3 dice, +30%).",
+		"short": "Adds an Ash Die. Char +11% damage per Ashes left showing at wave start (max 3).",
+		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (4 Ashes, a Pine Log and a Cinder Spitter). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +11% damage for that wave (up to 3 dice, +33%).",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
@@ -1694,7 +1694,7 @@ const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of
 const ALTAR_STANDING := 0.85  ## Red Altar: while this wave's altar stands, spirits deal this much to the fire
 const ALTAR_FALLEN := 1.05    ## ... once it's broken, this much (till the wave ends)
 const ALTAR_WALL_HP := 0.5    ## ... its hp, as a share of a level-1 Ember Wall's
-const ASH_QUEEN := 0.1       ## Ash Queen: Char damage per Ashes die showing when a wave starts
+const ASH_QUEEN := 0.11      ## Ash Queen: Char damage per Ashes die showing when a wave starts
 const ASH_QUEEN_MAX := 3     ## ... counting at most this many
 const ASH_QUEEN_DIE := "ash" ## ... and swearing it adds this die to the bag
 
