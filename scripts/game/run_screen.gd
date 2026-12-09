@@ -151,12 +151,12 @@ func _on_stop_chosen(id: String) -> void:
 			events.append(CoachEvent)
 		# Moira's event: legs 2-3, not a boss night, once a run, only after the Fog Cloud.
 		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 and not Defs.ends_leg(Run.night):
-			for i in Defs.MIST_WEIGHT:
-				events.append(WeepEvent)
+			events.append(WeepEvent)
 	if events.is_empty():
 		_to_loadout()
 		return
-	var ev: Script = events[Run.rng.randi() % events.size()]
+	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else 1.0)
+	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
 	if ev == ShrineEvent:
 		Run.shrine_seen = true
 	if ev == CoachEvent:

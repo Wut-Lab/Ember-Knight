@@ -1662,7 +1662,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 2
+const MIST_WEIGHT := 2.5   ## ~16% of runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight
