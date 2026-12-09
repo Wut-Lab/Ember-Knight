@@ -18,6 +18,11 @@ const FerryEvent := preload("res://scripts/game/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/woods_event.gd")
 const MineEvent := preload("res://scripts/game/mine_event.gd")
 const WeepEvent := preload("res://scripts/game/weep_event.gd")
+## Friendly events by id (see Defs.FRIENDLY_EVENTS_ON).
+const FRIENDLY := {
+	"friend_a": preload("res://scripts/game/friend_a_event.gd"),
+	"friend_b": preload("res://scripts/game/friend_b_event.gd"),
+}
 const RiderScreen := preload("res://scripts/game/rider_screen.gd")
 const KitScreen := preload("res://scripts/game/kit_screen.gd")
 
@@ -153,10 +158,22 @@ func _on_stop_chosen(id: String) -> void:
 		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
 				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
 			events.append(WeepEvent)
+		if Defs.FRIENDLY_EVENTS_ON:
+			for fid in FRIENDLY:
+				if not fid in Run.friends_met:
+					events.append(FRIENDLY[fid])
+	if Run.test_event != "" and Run.night > 0:   # testing: force events, one per night in turn
+		var names := Run.test_event.split(",")
+		var pick := names[(Run.night - 1) % names.size()]
+		var forced = FRIENDLY.get(pick, _event_by_name(pick))
+		if forced != null:
+			events = [forced]
 	if events.is_empty():
 		_to_loadout()
 		return
-	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else 1.0)
+	var fog_w := Defs.FOG_WEIGHT_FRIENDS if Defs.FRIENDLY_EVENTS_ON else Defs.FOG_WEIGHT
+	var mist_w := Defs.MIST_WEIGHT_FRIENDS if Defs.FRIENDLY_EVENTS_ON else Defs.MIST_WEIGHT
+	var weights := events.map(func(e): return mist_w if e == WeepEvent else fog_w if e == FogEvent else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
 	if ev == ShrineEvent:
 		Run.shrine_seen = true
@@ -166,12 +183,21 @@ func _on_stop_chosen(id: String) -> void:
 		Run.fog_seen = true
 	if ev == WeepEvent:
 		Run.moira_seen = true
+	for fid in FRIENDLY:
+		if ev == FRIENDLY[fid] and not fid in Run.friends_met:
+			Run.friends_met.append(fid)
 	var e = ev.new()
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
 		_mist = ambush and e.get("mist_fight") == true
 		_to_loadout())
 	_show(e)
+
+
+## Testing (--event=<name>): the road event script for a short name.
+func _event_by_name(n: String):
+	return {"fog": FogEvent, "shrine": ShrineEvent, "coach": CoachEvent, "ferry": FerryEvent,
+		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent}.get(n)
 
 
 func _to_loadout() -> void:

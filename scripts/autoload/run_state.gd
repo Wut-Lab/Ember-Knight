@@ -22,6 +22,10 @@ var layout_seed := 0           ## tonight's battle map, rolled when the stop is 
 var coach_seen := false        ## the Abandoned Stagecoach shows up once per run
 var fog_seen := false          ## the Fog Cloud has come this run (Moira's event needs it)
 var moira_seen := false        ## A Weeping in the Mist shows up once per run
+var friends_met: Array = []    ## friendly event ids met this run (each once per run)
+var friend_flags: Dictionary = {}   ## whatever one friendly event leaves for its partner
+## `-- --event=a,b`: from night 2, each night opens with the next of these road events (testing).
+var test_event := ""
 var mist_hurry := false        ## tonight every spirit is faster (hurried past Moira)
 var woods_lost := false        ## lost in the woods (Lights in the Trees): no Oath pick at the next dawn
 var ferry_soaked := false      ## tonight's dice are soaked (Ferryman: forded the river)
@@ -61,6 +65,8 @@ func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stop="):   # test: force every camp to this map
 			test_stop = arg.trim_prefix("--stop=")
+		if arg.begins_with("--event="):
+			test_event = arg.trim_prefix("--event=")
 		if arg.begins_with("--speed="):
 			test_speed = maxf(1.0, arg.trim_prefix("--speed=").to_float())
 
@@ -113,6 +119,8 @@ func new_run() -> void:
 	woods_lost = false
 	fog_seen = false
 	moira_seen = false
+	friends_met = []
+	friend_flags = {}
 	mist_hurry = false
 	stop_options.clear()
 	for n in Defs.NIGHTS:
@@ -343,7 +351,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -433,6 +441,8 @@ func load_run() -> bool:
 	coach_seen = bool(d.get("coach_seen", false))
 	fog_seen = bool(d.get("fog_seen", false))
 	moira_seen = bool(d.get("moira_seen", false))
+	friends_met = Array(d.get("friends_met", []))
+	friend_flags = Dictionary(d.get("friend_flags", {}))
 	mist_hurry = false
 	coach_haunt = false
 	if d.has("rng_seed") and d.has("rng_state"):

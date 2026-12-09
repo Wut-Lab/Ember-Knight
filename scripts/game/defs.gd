@@ -1620,6 +1620,18 @@ const AMBUSH_CHANCE := 0.5     ## Make Camp Early: Mist Wisps find the camp
 const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
 
 
+## Friendly events: a connected pair (friend_a_event.gd, friend_b_event.gd),
+## once per run each. Neither needs the other: whichever comes second can check
+## partner_met() and read what the first left in Run.friend_flags.
+## Off until they're designed. Turning them on also switches Fog/Moira to the
+## *_FRIENDS weights, which keep Moira at ~15% of runs (a bigger pool makes the
+## Fog Cloud she needs rarer).
+const FRIENDLY_EVENTS_ON := false
+const FOG_WEIGHT := 1.0
+const FOG_WEIGHT_FRIENDS := 1.5
+const MIST_WEIGHT_FRIENDS := 4.0
+
+
 ## Ember Shrine: at most once per run.
 const SHRINE_OFFER_COST := 15.0   ## Kneel and Offer: flame paid
 const SHRINE_REROLLS := 1         ## ...for this many extra rerolls every wave, rest of run
