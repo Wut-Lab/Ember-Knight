@@ -446,8 +446,8 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "hand",
-		"short": "Char's reach grows +5% each wave of the night (up to +15%).",
-		"desc": "Horace learns from every wound. So does Char.\n\nChar's reach is 5% longer in wave 1, 10% in wave 2 and 15% in wave 3. It resets each night.",
+		"short": "Char's reach grows +8% each wave of the night (up to +24%).",
+		"desc": "Horace learns from every wound. So does Char.\n\nChar's reach is 8% longer in wave 1, 16% in wave 2 and 24% in wave 3. It resets each night.",
 	},
 	"red_altar": {
 		"name": "Oath of the Red Altar",
@@ -1670,7 +1670,7 @@ const FOG_WEIGHT := 1.0
 const FONT_COST := 6.0
 const FONT_OATHS := {"ember_king": "ember_crown", "horace": "practiced_eye", "robert": "red_altar", "ana": "ash_queen"}
 const CROWN_SOAK := 0.5      ## Ember Crown: the first spirit to reach the fire each wave deals this share
-const PRACTICED_REACH := 0.05   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +5%, 2 +10%, 3 +15%)
+const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +8%, 2 +16%, 3 +24%)
 const ALTAR_HIGH := 0.85     ## Red Altar: above half flame, spirits deal this much to the fire
 const ALTAR_LOW := 1.1       ## ... at half or below, this much
 const ASH_QUEEN := 0.06      ## Ash Queen: Char damage per Ashes die showing when a wave starts
