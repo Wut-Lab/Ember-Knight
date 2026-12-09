@@ -109,7 +109,7 @@ const DICE := {
 	## Mist dice (MIST_DICE): only offered after banishing Moira, the Mist Mother.
 	## Mistweaver Die: the core slow die.
 	## Ash Die: added to the bag by the Oath of the Ash Queen (FONT_DICE: never offered at dawn).
-	"ash": {"name": "Ash Die", "faces": ["ashes", "ashes", "cinder", "ashes", "pine", "ashes"]},
+	"ash": {"name": "Ash Die", "faces": ["ashes", "cinder", "ashes", "pine", "cinder", "ashes"]},
 	"mistweaver": {"name": "Mistweaver Die", "faces": ["vent", "vent+", "mire", "ward", "kindle", "ashes"]},
 	## Mourner's Die: slows and heals, no damage of its own.
 	"mourners": {"name": "Mourner's Die", "faces": ["vent", "vent", "ward", "ward", "mire", "pine"]},
@@ -473,7 +473,7 @@ const OATHS := {
 		"font_only": true,
 		"icon": "ash_cloud",
 		"short": "Adds an Ash Die. Char +11% damage per Ashes left showing at wave start (max 3).",
-		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (4 Ashes, a Pine Log and a Cinder Spitter). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +11% damage for that wave (up to 3 dice, +33%).",
+		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (3 Ashes, 2 Cinder Spitters and a Pine Log). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +11% damage for that wave (up to 3 dice, +33%).",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
