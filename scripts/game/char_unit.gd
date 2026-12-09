@@ -118,6 +118,10 @@ func stats() -> Dictionary:
 		s["rate"] *= 1.0 + Defs.FORGE_CHAR_RATE * mini(n, Defs.FORGE_MAX_BELLOWS)
 	if Run.has_oath("masterwork") and kindle >= 3:
 		s["damage"] *= 1.0 + Defs.MASTERWORK
+	if battle.ash_queen > 0:   # Oath of the Ash Queen
+		s["damage"] *= 1.0 + Defs.ASH_QUEEN * battle.ash_queen
+	if Run.has_oath("practiced_eye"):   # Oath of the Practiced Eye
+		s["range"] *= 1.0 + Defs.PRACTICED_REACH * (battle.wave + 1)
 	if Run.has_oath("urgency"):
 		s["rate"] *= Defs.URGENCY_RATE
 		s["damage"] *= Defs.URGENCY_DAMAGE

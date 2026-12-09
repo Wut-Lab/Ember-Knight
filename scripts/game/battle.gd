@@ -160,6 +160,8 @@ var _dim: ColorRect
 
 var _mire_hit := -1   ## Mire being levelled (index into board.mires), or -1
 var _ash_clouds := 0   ## Oath of Ash Clouds: spirits still to slow this wave
+var _crown_ready := false   ## Oath of the Ember Crown: unused this wave
+var ash_queen := 0           ## Oath of the Ash Queen: Ashes dice counted this wave (read by Char)
 
 
 func _ready() -> void:
@@ -491,6 +493,15 @@ func begin_wave() -> void:
 	_drop_lift()
 	_shift_ready = false
 	_shift_free = false
+	_crown_ready = Run.has_oath("ember_crown")
+	ash_queen = 0
+	if Run.has_oath("ash_queen"):
+		for d in _dice:
+			if not d.placed and d.face == "ashes":
+				ash_queen += 1
+		ash_queen = mini(ash_queen, Defs.ASH_QUEEN_MAX)
+		if ash_queen > 0:
+			_add_fx("text", Vector2(0, -125), Color("#d9d2c8"), 100.0, "Ash Queen +%d%%" % roundi(Defs.ASH_QUEEN * ash_queen * 100.0))
 	_ash_clouds = 0
 	if Run.has_oath("ash_clouds"):
 		for d in _dice:
@@ -1638,6 +1649,12 @@ func _hurt_fire(sp, sfx := "hurt") -> void:
 		return
 	Run.fell_to = sp.kind
 	var dmg: float = sp.damage
+	if _crown_ready:   # Oath of the Ember Crown
+		_crown_ready = false
+		dmg *= Defs.CROWN_SOAK
+		_add_fx("text", Vector2(0, -155), Color("#ffc94a"), 100.0, "Ember Crown")
+	if Run.has_oath("red_altar"):
+		dmg *= Defs.ALTAR_HIGH if Run.flame > Run.max_flame * 0.5 else Defs.ALTAR_LOW
 	if shield > 0.0:   # the Reliquary takes it first
 		var soak := minf(shield, dmg)
 		shield -= soak

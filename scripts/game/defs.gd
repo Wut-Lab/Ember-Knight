@@ -432,6 +432,39 @@ const OATHS := {
 		"short": "Steam Vent clouds 40% wider; Torches 15% less range.",
 		"desc": "The fog never lifts now. It hides the spirits, and the camp.\n\nEvery Steam Vent's cloud reaches 40% farther. Every Torch's range is 15% shorter.",
 	},
+	## Font Oaths (FONT_OATHS, font_only): sworn only at the Four Fonts in the Forest.
+	"ember_crown": {
+		"name": "Oath of the Ember Crown",
+		"rarity": "unique",
+		"font_only": true,
+		"icon": "flare",
+		"short": "The first spirit to reach the fire each wave deals half.",
+		"desc": "Cinderhal's crown sits on Char's fire now, and it does not yield easily.\n\nThe first spirit to reach the fire each wave deals 50% less damage.",
+	},
+	"practiced_eye": {
+		"name": "Oath of the Practiced Eye",
+		"rarity": "unique",
+		"font_only": true,
+		"icon": "hand",
+		"short": "Char's reach grows +5% each wave of the night (up to +15%).",
+		"desc": "Horace learns from every wound. So does Char.\n\nChar's reach is 5% longer in wave 1, 10% in wave 2 and 15% in wave 3. It resets each night.",
+	},
+	"red_altar": {
+		"name": "Oath of the Red Altar",
+		"rarity": "unique",
+		"font_only": true,
+		"icon": "altar",
+		"short": "Above half flame, hits on the fire −15%; at half or below, +10%.",
+		"desc": "Exalted while the fire burns high. Fallen when it gutters.\n\nWhile flame is above half, spirits that reach the fire deal 15% less damage. At half or below, they deal 10% more.",
+	},
+	"ash_queen": {
+		"name": "Oath of the Ash Queen",
+		"rarity": "unique",
+		"font_only": true,
+		"icon": "ash_cloud",
+		"short": "Char +6% damage per Ashes die left showing at wave start (max 4).",
+		"desc": "Every flake still burns. Every one remembers.\n\nWhen a wave starts, each unplaced die showing Ashes gives Char +6% damage for that wave (up to 4 dice, +24%).",
+	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
@@ -1635,9 +1668,13 @@ const FOG_WEIGHT := 1.0
 ## run (if it was the one waiting, another is drawn), you swear its Oath
 ## (font_only, never offered elsewhere), and the other three fonts crumble.
 const FONT_COST := 6.0
-## Oath sworn at each boss's font. Empty until the Oaths are designed; the
-## event stays off (out of FRIENDLY_LIVE) until then.
-const FONT_OATHS := {}
+const FONT_OATHS := {"ember_king": "ember_crown", "horace": "practiced_eye", "robert": "red_altar", "ana": "ash_queen"}
+const CROWN_SOAK := 0.5      ## Ember Crown: the first spirit to reach the fire each wave deals this share
+const PRACTICED_REACH := 0.05   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +5%, 2 +10%, 3 +15%)
+const ALTAR_HIGH := 0.85     ## Red Altar: above half flame, spirits deal this much to the fire
+const ALTAR_LOW := 1.1       ## ... at half or below, this much
+const ASH_QUEEN := 0.06      ## Ash Queen: Char damage per Ashes die showing when a wave starts
+const ASH_QUEEN_MAX := 4     ## ... counting at most this many
 
 ## Merchants: friendly, repeatable, drawn from their own pool. From night 2, on
 ## a night with no road event, MERCHANT_CHANCE that one is on the road.
