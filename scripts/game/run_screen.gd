@@ -149,8 +149,9 @@ func _on_stop_chosen(id: String) -> void:
 			events.append(ShrineEvent)
 		if not Run.coach_seen:
 			events.append(CoachEvent)
-		# Moira's event: legs 2-3, not a boss night, once a run, only after the Fog Cloud.
-		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 and not Defs.ends_leg(Run.night):
+		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
+		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
+				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
 			events.append(WeepEvent)
 	if events.is_empty():
 		_to_loadout()
