@@ -502,6 +502,9 @@ func begin_wave() -> void:
 		for d in _dice:
 			if not d.placed and Defs.is_ash(d.face):
 				ash_queen += 1
+		for df in defenses:   # Cinder Spitters on the board count too
+			if is_instance_valid(df) and df.kind == "cinder":
+				ash_queen += 1
 		ash_queen = mini(ash_queen, Defs.ASH_QUEEN_MAX)
 		if ash_queen > 0:
 			_add_fx("text", Vector2(0, -125), Color("#d9d2c8"), 100.0, "Ash Queen +%d%%" % roundi(Defs.ASH_QUEEN * ash_queen * 100.0))

@@ -472,8 +472,8 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "ash_cloud",
-		"short": "Adds an Ash Die. Char +11% damage per Ashes left showing at wave start (max 3).",
-		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (3 Ashes, 2 Cinder Spitters and a Pine Log). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +11% damage for that wave (up to 3 dice, +33%).",
+		"short": "Adds an Ash Die. Char +11% damage per Ashes left showing or Cinder Spitter built, at wave start (max 3).",
+		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (3 Ashes, 2 Cinder Spitters and a Pine Log). When a wave starts, each unplaced die showing Ashes or a Cinder Spitter, and each Cinder Spitter on the board, gives Char +11% damage for that wave (up to 3 dice, +33%).",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
