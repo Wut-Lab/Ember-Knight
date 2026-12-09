@@ -201,6 +201,27 @@ func _act(delta: float, st: Dictionary) -> void:
 					battle.ring_fx(world, st["range"], Color("#cfeee9"))
 					_puff = 1.0
 					_cool = 1.0 / st["rate"]
+		"cinder":   # a spread of small embers: the lead spirit and those nearest it
+			_cool -= delta
+			if _cool <= 0.0:
+				var lead = battle.pick_target(world, st["range"])
+				if lead:
+					var near: Array = battle.spirits_in_range(world, st["range"])
+					near.erase(lead)
+					near.sort_custom(func(x, y): return x.world.distance_to(lead.world) < y.world.distance_to(lead.world))
+					var aims := [lead]
+					for sp in near:
+						if aims.size() >= Defs.CINDER_SHOTS:
+							break
+						aims.append(sp)
+					var burn := Vector2(st["burn_dps"], st["burn_t"])
+					var br: Vector2 = st.get("burn", Vector2.ZERO)
+					if br.x > burn.x:
+						burn = br
+					for k in Defs.CINDER_SHOTS:
+						battle.shoot(world, Vector2(0, -30.0 * board.view_scale * _scale()), aims[k % aims.size()], st["damage"], "cinder", 0.0, burn, "cinder")
+					_puff = 1.0
+					_cool = 1.0 / st["rate"]
 		"mortar":
 			_cool -= delta
 			if _cool <= 0.0:
@@ -244,6 +265,20 @@ func _draw_kind(v: float, lit: float) -> void:
 			var sway := 1.5 * v * sin(_t * 5.0)
 			draw_colored_polygon(PackedVector2Array([Vector2(-6 * v, -40 * v), Vector2(sway, -40 * v - h * 1.6), Vector2(6 * v, -40 * v)]), Color("#ff7a1e"))
 			draw_colored_polygon(PackedVector2Array([Vector2(-3 * v, -40 * v), Vector2(sway * 0.6, -40 * v - h), Vector2(3 * v, -40 * v)]), Color("#ffe27a"))
+		"cinder":
+			# A squat ash heap on a stub post, glowing cracks, a puff of ash after firing.
+			draw_rect(Rect2(-3 * v, -16 * v, 6 * v, 18 * v), wood)
+			var heap := PackedVector2Array()
+			for k in 13:
+				var ang := PI + PI * k / 12.0
+				heap.append(Vector2(cos(ang) * 12.0 * v, -16 * v + sin(ang) * (9.0 + level) * v))
+			draw_colored_polygon(heap, Color("#5a524c").lerp(Color("#8a8078"), lit))
+			var glow := 0.6 + 0.3 * sin(_t * 4.0) + 0.4 * _puff
+			for k in 3:
+				var x := (k - 1) * 6.0 * v
+				draw_circle(Vector2(x, -20 * v - (1 - absi(k - 1)) * 3.0 * v), 2.2 * v, Color(1.0, 0.5, 0.2, clampf(glow, 0.0, 1.0)))
+			if _puff > 0.05:
+				draw_circle(Vector2(0, -30 * v - 10 * v * (1.0 - _puff)), (4.0 + 6.0 * (1.0 - _puff)) * v, Color(0.6, 0.56, 0.52, 0.5 * _puff))
 		"vent":
 			# Brass boiler with a pressure gauge and a chimney; steam after a puff.
 			var brass := Color("#5a4220").lerp(Color("#c9973f"), lit)

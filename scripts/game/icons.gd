@@ -169,6 +169,11 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 					ci.draw_rect(Rect2(x, y - s * 0.08, s * 0.2, s * 0.16), col)
 		"ashes":
 			_ashes(ci, c, s, col)
+		"cinder":   # an ash heap with three embers flying off
+			_ashes(ci, c + Vector2(0, s * 0.1), s * 0.8, col)
+			for k in 3:
+				var d := Vector2.from_angle(-PI * 0.5 + (k - 1) * 0.5)
+				ci.draw_circle(c + Vector2(0, -s * 0.05) + d * s * 0.32, s * 0.06, col)
 		"beacon":
 			_guide(ci, c + Vector2(0, s * 0.08), s * 0.85, col)
 			for a in [-0.3, -0.15, 0.0, 0.15, 0.3]:

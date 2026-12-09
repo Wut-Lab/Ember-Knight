@@ -124,7 +124,7 @@ static func kit_profile(dice: Array) -> Dictionary:
 			match b:
 				"kindle", "mend", "pine", "votive", "reliquary":
 					p["fire"] += 1.0 / 6.0
-				"torch", "mortar":
+				"torch", "mortar", "cinder":
 					p["attack"] += lv / 6.0
 				"guide", "bellows", "brazier":
 					p["attack"] += 0.5 / 6.0

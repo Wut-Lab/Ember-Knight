@@ -500,7 +500,7 @@ func begin_wave() -> void:
 	ash_queen = 0
 	if Run.has_oath("ash_queen"):
 		for d in _dice:
-			if not d.placed and d.face == "ashes":
+			if not d.placed and Defs.is_ash(d.face):
 				ash_queen += 1
 		ash_queen = mini(ash_queen, Defs.ASH_QUEEN_MAX)
 		if ash_queen > 0:
@@ -508,7 +508,7 @@ func begin_wave() -> void:
 	_ash_clouds = 0
 	if Run.has_oath("ash_clouds"):
 		for d in _dice:
-			if not d.placed and d.face == "ashes":
+			if not d.placed and Defs.is_ash(d.face):
 				_ash_clouds += 1
 	_warm_ashes()
 	if Run.has_oath("first_light") and not ambush and wave == 0:
@@ -1840,7 +1840,7 @@ func _choose_face(d, i: int) -> void:
 func _warm_ashes() -> void:
 	var left := 0
 	for d in _dice:
-		if not d.placed and d.face == "ashes":
+		if not d.placed and Defs.is_ash(d.face):
 			left += 1
 	if left > 0 and Run.has_oath("ash_buckets"):
 		Run.heal(Defs.ASH_BUCKET_HEAL * left)
@@ -1857,7 +1857,7 @@ func _warm_ashes() -> void:
 	var chance := Run.face_mod("ashes", "heal_chance")
 	var n := 0
 	for d in _dice:
-		if d.placed or d.face != "ashes":
+		if d.placed or not Defs.is_ash(d.face):
 			continue
 		var at := Vector2(-40.0 + 40.0 * n, -60.0 - 22.0 * n)
 		n += 1

@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var v: float = board.view_scale
 	var core := Color("#fff3c4")
-	var outer := Color("#ff8a3a") if style == "bolt" else (Color("#e0603a") if style == "mortar" else Color("#ffb238"))
+	var outer := Color("#ff8a3a") if style == "bolt" else (Color("#e0603a") if style == "mortar" else (Color("#d8b8a0") if style == "cinder" else Color("#ffb238")))
 	if style == "char":
 		var b: Array = Defs.OUTFITS[Profile.outfit]["bolt"]
 		core = Color(b[0])

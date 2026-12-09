@@ -44,6 +44,8 @@ func _offer(i: int) -> void:
 	Run.flame = maxf(1.0, Run.flame - Defs.FONT_COST)
 	if Defs.OATHS.has(oath_id) and not Run.has_oath(oath_id):
 		Run.oaths.append(oath_id)
+		if oath_id == "ash_queen":   # the Ash Queen's Oath brings its die
+			Run.pool.append(Defs.ASH_QUEEN_DIE)
 	var last := Defs.LEGS - 1
 	var was_waiting: bool = Run.bosses.size() > last and Run.bosses[last] == b
 	if was_waiting:   # draw another final boss from the three left

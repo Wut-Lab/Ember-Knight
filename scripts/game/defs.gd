@@ -5,9 +5,16 @@ extends RefCounted
 # ------------------------------------------------------------ dice
 ## Every face that exists. "kindle" (star) goes on the fire to power up Char.
 ## Every other face must be a key in DEFENSES.
-const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes"]
+const DIE_FACES := ["kindle", "torch", "vent", "mortar", "guide", "bellows", "brazier", "wall", "mire", "lure", "votive", "pine", "mend", "ward", "reliquary", "spark", "ashes", "cinder"]
 ## Fire faces go on the fire instead of a tile.
 const FIRE_FACES := ["kindle", "pine", "mend", "ward", "reliquary", "spark"]
+const ASH_FACES := ["ashes", "cinder"]   ## faces that count as Ashes while unplaced
+const CINDER_SHOTS := 3
+
+
+## True for a face that counts as Ashes when left unplaced (Ashes, Cinder Spitter).
+static func is_ash(face: String) -> bool:
+	return base_face(face) in ASH_FACES
 const SMOKE_EVERY := 3.0    ## Oath of Smoke Signals: Bellows/Guide Light pulse interval (s)
 const SMOKE_R := 60.0        ## ...pulse radius
 const SMOKE_DMG := [2.0, 3.0, 4.0]   ## ...damage by level
@@ -101,6 +108,8 @@ const DICE := {
 	"pilgrim": {"name": "Pilgrim Die", "faces": ["pine+", "ward+", "kindle", "wall", "guide", "pine"]},
 	## Mist dice (MIST_DICE): only offered after banishing Moira, the Mist Mother.
 	## Mistweaver Die: the core slow die.
+	## Ash Die: added to the bag by the Oath of the Ash Queen (FONT_DICE: never offered at dawn).
+	"ash": {"name": "Ash Die", "faces": ["ashes", "ashes", "cinder", "ashes", "pine", "ashes"]},
 	"mistweaver": {"name": "Mistweaver Die", "faces": ["vent", "vent+", "mire", "ward", "kindle", "ashes"]},
 	## Mourner's Die: slows and heals, no damage of its own.
 	"mourners": {"name": "Mourner's Die", "faces": ["vent", "vent", "ward", "ward", "mire", "pine"]},
@@ -108,6 +117,7 @@ const DICE := {
 	"shrouding": {"name": "Shrouding Die", "faces": ["vent", "vent", "vent", "vent+", "mortar", "mortar"]},
 }
 const MIST_DICE := ["mistweaver", "mourners", "shrouding"]
+const FONT_DICE := ["ash"]   ## dice only an Oath from the Four Fonts gives
 const MIST_OATHS := ["mothers_veil", "lingering_mist", "endless_fog"]
 const SWAMP_DICE := ["bog", "will_o_wisp", "bone"]
 ## Chapel dice (CHAPEL_DICE): only offered at dawn after a Sunken Chapel night.
@@ -462,8 +472,8 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "ash_cloud",
-		"short": "Char +6% damage per Ashes die left showing at wave start (max 4).",
-		"desc": "Every flake still burns. Every one remembers.\n\nWhen a wave starts, each unplaced die showing Ashes gives Char +6% damage for that wave (up to 4 dice, +24%).",
+		"short": "Adds an Ash Die. Char +10% damage per Ashes left showing at wave start (max 3).",
+		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (4 Ashes, a Pine Log and a Cinder Spitter). When a wave starts, each unplaced die showing Ashes (or an unplaced Cinder Spitter) gives Char +10% damage for that wave (up to 3 dice, +30%).",
 	},
 }
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
@@ -962,7 +972,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 	var pool := []
 	for id in DICE:
-		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
+		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
 	while out.size() < DAWN_DICE and not pool.is_empty():
@@ -1090,6 +1100,8 @@ const FACE_INFO := {
 		"desc": "A small flame on a post. Shoots embers like a weak Char."},
 	"vent": {"name": "Steam Vent", "color": Color("#9fd6d0"),
 		"desc": "A brass boiler that puffs steam: slows nearby spirits and scalds them a little."},
+	"cinder": {"name": "Cinder Spitter", "color": Color("#c9a08a"),
+		"desc": "A heap of hot ash on a post. Spits 3 small embers at once at spirits close by, each leaving a short burn. Left unplaced, it counts as Ashes."},
 	"mortar": {"name": "Cinder Mortar", "color": Color("#e0603a"),
 		"desc": "Lobs a cinder at the spirit farthest back on its trail. Slow, splashes, can't hit up close."},
 	"guide": {"name": "Guide Light", "color": Color("#ffe9a8"),
@@ -1145,6 +1157,14 @@ const DEFENSES := {
 	],
 	## Slow artillery: aims at the spirit farthest back on its trail between
 	## "min" and "range", and splashes everything within "splash" of the hit.
+	## Cinder Spitter: short range; spits CINDER_SHOTS small embers at the lead
+	## spirit and those nearest it, each leaving a short burn ("burn_dps", "burn_t").
+	## Counts as Ashes while unplaced (Defs.is_ash).
+	"cinder": [
+		{"range": 180.0, "damage": 1.0, "rate": 0.6, "burn_dps": 0.8, "burn_t": 1.5},
+		{"range": 190.0, "damage": 1.5, "rate": 0.65, "burn_dps": 1.1, "burn_t": 1.5},
+		{"range": 200.0, "damage": 2.2, "rate": 0.7, "burn_dps": 1.5, "burn_t": 1.5},
+	],
 	"mortar": [
 		{"range": 380.0, "min": 200.0, "damage": 5.0, "rate": 0.36, "splash": 45.0},
 		{"range": 400.0, "min": 200.0, "damage": 7.0, "rate": 0.4, "splash": 50.0},
@@ -1657,11 +1677,11 @@ const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
 ## needs the other: whichever comes second can check partner_met() and read what
 ## the first left in Run.friend_flags. FRIENDLY_LIVE lists the ones that can
 ## show up: none yet (the Fonts wait on their Oaths, friend_b is a placeholder).
-const FRIENDLY_LIVE := []
+const FRIENDLY_LIVE := ["fonts"]
 ## Fog Cloud's draw weight (Moira needs it first). Retune with MIST_WEIGHT
 ## whenever the event pool changes, to keep Moira at ~15% of runs:
 ## current pool 1.0 / 3.25; with the Fonts live 1.25 / 3.75.
-const FOG_WEIGHT := 1.0
+const FOG_WEIGHT := 1.25
 
 ## Four Fonts in the Forest (friendly, pairs with friend_b): one font per final
 ## boss. Offer FONT_COST flame at one: that boss leaves the final pool for the
@@ -1674,8 +1694,9 @@ const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of
 const ALTAR_STANDING := 0.85  ## Red Altar: while this wave's altar stands, spirits deal this much to the fire
 const ALTAR_FALLEN := 1.05    ## ... once it's broken, this much (till the wave ends)
 const ALTAR_WALL_HP := 0.5    ## ... its hp, as a share of a level-1 Ember Wall's
-const ASH_QUEEN := 0.06      ## Ash Queen: Char damage per Ashes die showing when a wave starts
-const ASH_QUEEN_MAX := 4     ## ... counting at most this many
+const ASH_QUEEN := 0.1       ## Ash Queen: Char damage per Ashes die showing when a wave starts
+const ASH_QUEEN_MAX := 3     ## ... counting at most this many
+const ASH_QUEEN_DIE := "ash" ## ... and swearing it adds this die to the bag
 
 ## Merchants: friendly, repeatable, drawn from their own pool. From night 2, on
 ## a night with no road event, MERCHANT_CHANCE that one is on the road.
@@ -1726,7 +1747,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 3.25  ## with FOG_WEIGHT: ~15% of runs meet Moira
+const MIST_WEIGHT := 3.75  ## with FOG_WEIGHT: ~15% of runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight
