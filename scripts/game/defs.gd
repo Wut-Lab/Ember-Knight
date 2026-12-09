@@ -454,8 +454,8 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "altar",
-		"short": "Above half flame, hits on the fire −15%; at half or below, +10%.",
-		"desc": "Exalted while the fire burns high. Fallen when it gutters.\n\nWhile flame is above half, spirits that reach the fire deal 15% less damage. At half or below, they deal 10% more.",
+		"short": "Each wave a red altar rises on a trail: while it stands, hits on the fire −20%.",
+		"desc": "Robert's altars shielded a god. This one shields Char.\n\nWhen each wave starts, a small red altar rises across a random trail. Spirits stop to break it, like a weak Ember Wall. While it stands, spirits that reach the fire deal 20% less damage. Once it's broken, they deal 5% more until the wave ends.",
 	},
 	"ash_queen": {
 		"name": "Oath of the Ash Queen",
@@ -1671,8 +1671,9 @@ const FONT_COST := 6.0
 const FONT_OATHS := {"ember_king": "ember_crown", "horace": "practiced_eye", "robert": "red_altar", "ana": "ash_queen"}
 const CROWN_SOAK := 0.5      ## Ember Crown: the first spirit to reach the fire each wave deals this share
 const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +8%, 2 +16%, 3 +24%)
-const ALTAR_HIGH := 0.85     ## Red Altar: above half flame, spirits deal this much to the fire
-const ALTAR_LOW := 1.1       ## ... at half or below, this much
+const ALTAR_STANDING := 0.8   ## Red Altar: while this wave's altar stands, spirits deal this much to the fire
+const ALTAR_FALLEN := 1.05    ## ... once it's broken, this much (till the wave ends)
+const ALTAR_WALL_HP := 0.5    ## ... its hp, as a share of a level-1 Ember Wall's
 const ASH_QUEEN := 0.06      ## Ash Queen: Char damage per Ashes die showing when a wave starts
 const ASH_QUEEN_MAX := 4     ## ... counting at most this many
 

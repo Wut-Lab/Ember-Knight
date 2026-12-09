@@ -18,6 +18,7 @@ signal abandoned
 signal oaths_requested
 
 const Defs := preload("res://scripts/game/defs.gd")
+const OathAltar := preload("res://scripts/game/oath_altar.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 const Icons := preload("res://scripts/game/icons.gd")
 const EssenceTracker := preload("res://scripts/ui/essence_tracker.gd")
@@ -161,6 +162,7 @@ var _dim: ColorRect
 var _mire_hit := -1   ## Mire being levelled (index into board.mires), or -1
 var _ash_clouds := 0   ## Oath of Ash Clouds: spirits still to slow this wave
 var _crown_ready := false   ## Oath of the Ember Crown: unused this wave
+var _oath_altar = null      ## Oath of the Red Altar: this wave's altar (null: none)
 var ash_queen := 0           ## Oath of the Ash Queen: Ashes dice counted this wave (read by Char)
 
 
@@ -494,6 +496,7 @@ func begin_wave() -> void:
 	_shift_ready = false
 	_shift_free = false
 	_crown_ready = Run.has_oath("ember_crown")
+	_raise_oath_altar()
 	ash_queen = 0
 	if Run.has_oath("ash_queen"):
 		for d in _dice:
@@ -548,6 +551,7 @@ func _wave_cleared() -> void:
 		print("  night %d wave %d cleared  flame=%d  char_kindle=%d  defenses=%s" % [Run.night + 1, wave + 1, roundi(Run.flame), char_unit.kindle, desc])
 	fighting = false
 	_store_altars()
+	_clear_oath_altar()
 	pine_logs = 0
 	sparks = 0
 	spark_kills = 0
@@ -1653,8 +1657,9 @@ func _hurt_fire(sp, sfx := "hurt") -> void:
 		_crown_ready = false
 		dmg *= Defs.CROWN_SOAK
 		_add_fx("text", Vector2(0, -155), Color("#ffc94a"), 100.0, "Ember Crown")
-	if Run.has_oath("red_altar"):
-		dmg *= Defs.ALTAR_HIGH if Run.flame > Run.max_flame * 0.5 else Defs.ALTAR_LOW
+	if Run.has_oath("red_altar"):   # standing: weaker hits; broken: stronger, till the wave ends
+		var fallen: bool = _oath_altar != null and _oath_altar.broken
+		dmg *= Defs.ALTAR_FALLEN if fallen else Defs.ALTAR_STANDING
 	if shield > 0.0:   # the Reliquary takes it first
 		var soak := minf(shield, dmg)
 		shield -= soak
@@ -1928,7 +1933,7 @@ func _wall_target(local: Vector2) -> int:
 	_wall_hit = null
 	for w in board.walls:
 		if is_instance_valid(w) and not w.broken and w.world.distance_to(p) < 40.0:
-			if w.level >= 3:
+			if w.level >= 3 or w.get("oath_altar") == true:
 				return -1
 			_wall_hit = w
 			return -3
@@ -1964,8 +1969,50 @@ func _build_wall(levels: int) -> void:
 		w.level_up()
 	board.walls.append(w)
 	_add_fx("ring", _wall_at, Color("#d9743a"), 50.0)
-	if board.walls.size() >= 3:
+	if board.walls.filter(func(x): return x.get("oath_altar") != true).size() >= 3:
 		_stalwart_feat()
+
+
+## Oath of the Red Altar: a weak altar-wall across a random trail at a random
+## spot where a wall could go, clear of other walls. None if there's no room.
+func _raise_oath_altar() -> void:
+	_clear_oath_altar()
+	if not Run.has_oath("red_altar") or board.lane_count == 0:
+		return
+	for attempt in 12:
+		var lane: int = Run.rng.randi() % board.lane_count
+		var L: float = board.path_lengths[lane]
+		var d := L - Run.rng.randf_range(Defs.WALL_MIN_R + 40.0, minf(Defs.WALL_MAX_R - 40.0, L - 20.0))
+		if d <= 0.0:
+			continue
+		var at: Vector2 = board.path_point(lane, d)
+		var clear := at.length() > Defs.WALL_MIN_R and at.length() < Defs.WALL_MAX_R
+		for w in board.walls:
+			if is_instance_valid(w) and not w.broken and w.world.distance_to(at) < Defs.WALL_GAP:
+				clear = false
+		if not clear:
+			continue
+		var a := OathAltar.new()
+		_entities.add_child(a)
+		a.setup(self, board, at, board.path_point(lane, d + 5.0) - at)
+		board.walls.append(a)
+		_oath_altar = a
+		_add_fx("ring", at, Color("#e8423a"), 50.0)
+		AudioDirector.play_sfx("bell_toll", -10.0, 0.0)
+		return
+
+
+func _clear_oath_altar() -> void:
+	if _oath_altar != null:
+		board.walls.erase(_oath_altar)
+		if is_instance_valid(_oath_altar):
+			_oath_altar.queue_free()
+	_oath_altar = null
+
+
+## A floating text at a board spot (for entities outside the battle script).
+func add_fx_text(at: Vector2, col: Color, txt: String) -> void:
+	_add_fx("text", at, col, 100.0, txt)
 
 
 ## Unlocks the Stalwart Die: 3 Ember Walls in one night, or a level-3 Steam Vent.
