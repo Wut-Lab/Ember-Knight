@@ -20,7 +20,7 @@ const Board := preload("res://scripts/game/board.gd")
 
 signal play_requested
 
-const ITEMS := ["Play", "Caravan", "Options", "Credits"]
+const ITEMS := ["New Journey", "Caravan", "Options", "Credits"]
 const CARAVAN_TABS := ["Members", "Wardrobe", "Dice", "Milestones"]
 const HISTORY_TABS := ["Run History", "Enemies", "Bosses"]
 const BUTTON_SIZE := Vector2(320, 60)
@@ -41,7 +41,7 @@ var _column: VBoxContainer
 var _buttons := {}
 var _card: PanelContainer
 var _card_back: Button
-var _last_pick := "Play"
+var _last_pick := "New Journey"
 var _busy := false
 var _caravan_tab := "Members"
 var _tab_buttons := {}
@@ -135,7 +135,9 @@ func _on_pick(item: String) -> void:
 	if _busy or _card:
 		return
 	_last_pick = item
-	if item == "Play" or item == "Continue":
+	if item == "New Journey" and Run.has_save():
+		_open_card(_new_journey_card())
+	elif item == "New Journey" or item == "Continue":
 		_busy = true
 		Run.resume = item == "Continue"
 		play_requested.emit()
@@ -211,6 +213,33 @@ func _add_back(box: VBoxContainer) -> void:
 	_card_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_card_back.pressed.connect(_close_card)
 	box.add_child(_card_back)
+
+
+## Warns that starting fresh deletes the saved journey.
+func _new_journey_card() -> PanelContainer:
+	var parts := _base_card("New Journey")
+	var box: VBoxContainer = parts[1]
+	var warn := Label.new()
+	warn.text = "Starting a new journey will delete your current one. This cannot be undone."
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn.custom_minimum_size = Vector2(440, 0)
+	warn.add_theme_font_size_override("font_size", 22)
+	box.add_child(warn)
+	var go := Button.new()
+	go.text = "Begin Anew"
+	go.custom_minimum_size = Vector2(200, 54)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(func():
+		if _busy:
+			return
+		_busy = true
+		Run.clear_save()
+		Run.resume = false
+		play_requested.emit())
+	box.add_child(go)
+	_add_back(box)
+	return parts[0]
 
 
 func _placeholder_card(heading: String, line: String) -> PanelContainer:
