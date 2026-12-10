@@ -27,13 +27,13 @@ func _ready() -> void:
 		var b: String = _bosses[i]
 		var oath_id: String = Defs.FONT_OATHS.get(b, "")
 		var what: String = Defs.OATHS[oath_id]["short"] if Defs.OATHS.has(oath_id) else "(Oath to come)"
-		options.append(["%s's Font" % _short_name(b), "−%d flame. %s"
+		options.append([font_name(b), "−%d flame. %s"
 			% [roundi(Defs.FONT_COST), what], _offer.bind(i)])
 	var intro := "In the distance, a light can be seen. It's hidden, but it's there. As you come closer, you notice four fonts, each with its own distinct glow, sitting side by side under a twisted tree. Beneath each, a small offering pan."
 	if partner_met():   # the Font-Keeper is here, and knows who waits
 		var w := waiting_boss()
-		intro += ("\n\nThe hooded woman from the tree is here. She points to %s's font. \"That light burns at the very end of your road,\" she says softly."
-			% _short_name(w)) if w != "" else ""
+		intro += ("\n\nThe hooded woman from the tree is here. She points to the %s. \"That light burns at the very end of your road,\" she says softly."
+			% font_name(w)) if w != "" else ""
 		options.append(["Rest a While", "Rest under the tree. A free reroll on wave 1 tonight.", _rest])
 	else:
 		options.append(["Walk Away", "Leave the fonts to their glow. Nothing gained, nothing lost.", _walk])
@@ -45,8 +45,9 @@ static func waiting_boss() -> String:
 	return Run.bosses[Defs.LEGS - 1] if Run.bosses.size() >= Defs.LEGS else ""
 
 
-static func _short_name(boss: String) -> String:
-	return str(Defs.SPIRITS[boss]["name"]).get_slice(",", 0)
+## A font's name: a vague hint at its boss, never the boss's name (Defs.FONT_NAMES).
+static func font_name(boss: String) -> String:
+	return Defs.FONT_NAMES.get(boss, "Nameless Font")
 
 
 func _offer(i: int) -> void:
@@ -67,8 +68,8 @@ func _offer(i: int) -> void:
 	set_flag("font_offered", b)
 	set_flag("font_banished_waiting", was_waiting)
 	AudioDirector.play_sfx("chime", -2.0)
-	var line := ("The pan drinks your offering (−%d flame). %s's font blazes, and the other three crumble to dust. You swear the %s."
-		% [roundi(Defs.FONT_COST), _short_name(b), Defs.OATHS[oath_id]["name"] if Defs.OATHS.has(oath_id) else "Oath (to come)"])
+	var line := ("The pan drinks your offering (−%d flame). The %s blazes, and the other three crumble to dust. You swear the %s."
+		% [roundi(Defs.FONT_COST), font_name(b), Defs.OATHS[oath_id]["name"] if Defs.OATHS.has(oath_id) else "Oath (to come)"])
 	if was_waiting:
 		line += "\n\nFar down the road, something loses its way."
 	_result(line)

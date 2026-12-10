@@ -1691,6 +1691,9 @@ const FOG_WEIGHT := 1.5
 const FONT_COST := 6.0
 const KEEPER_HEAL := 6.0        ## The Font-Keeper: Rest at the Tree heals this (and +1 reroll every wave tonight)
 const KEEPER_LATE_COST := 10.0  ## ... walked past the Fonts: offering through her costs this
+## Each font's name: a vague hint at its final boss, never his or her name.
+const FONT_NAMES := {"ember_king": "Font of the Gilded Crown", "horace": "Font of the Turning Star",
+	"robert": "Font of the Red Halo", "ana": "Font of Falling Ash"}
 const FONT_OATHS := {"ember_king": "ember_crown", "horace": "practiced_eye", "robert": "red_altar", "ana": "ash_queen"}
 const CROWN_SOAK := 0.5      ## Ember Crown: the first spirit to reach the fire each wave deals this share
 const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +8%, 2 +16%, 3 +24%)

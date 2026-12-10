@@ -26,7 +26,7 @@ func _ready() -> void:
 		_old = str(flag("font_offered", ""))
 		var cost := 0.0 if _old != "" else Defs.KEEPER_LATE_COST
 		if _old != "":
-			intro += "\n\n\"You gave to %s's font,\" she says. \"The fonts forgive. Choose again, if you like.\"" % Fonts._short_name(_old)
+			intro += "\n\n\"You gave to the %s,\" she says. \"The fonts forgive. Choose again, if you like.\"" % Fonts.font_name(_old)
 		else:
 			intro += "\n\n\"You walked past the fonts,\" she says. \"They remember. They'll take a little more now.\""
 		for b in Defs.BOSS_POOLS[Defs.LEGS - 1]:
@@ -34,7 +34,7 @@ func _ready() -> void:
 				continue
 			_fonts.append(b)
 			var oath_id: String = Defs.FONT_OATHS.get(b, "")
-			options.append(["%s's Font" % Fonts._short_name(b), "%s%s" % ["Free. " if cost <= 0.0 else "−%d flame. " % roundi(cost),
+			options.append([Fonts.font_name(b), "%s%s" % ["Free. " if cost <= 0.0 else "−%d flame. " % roundi(cost),
 				Defs.OATHS[oath_id]["short"] if Defs.OATHS.has(oath_id) else "(Oath to come)"], _offer.bind(b, cost)])
 	options.insert(0, ["Rest at the Tree", "+%d flame, and +1 reroll every wave tonight." % roundi(Defs.KEEPER_HEAL), _rest])
 	_build("The Font-Keeper", Color("#d9c8ff"), intro, options)
@@ -85,7 +85,7 @@ func _offer(b: String, cost: float) -> void:
 		line = "She takes back the %s and lays it in the roots. " % Defs.OATHS[old_oath]["name"] if Defs.OATHS.has(old_oath) else ""
 	if cost > 0.0:
 		line += "You pay the pan (−%d flame). " % roundi(cost)
-	line += "%s's font kindles far off through the trees. You swear the %s." % [Fonts._short_name(b),
+	line += "The %s kindles far off through the trees. You swear the %s." % [Fonts.font_name(b),
 		Defs.OATHS[oath_id]["name"] if Defs.OATHS.has(oath_id) else "Oath (to come)"]
 	if back != "":
 		line += "\n\nFar down the road, something finds its way back."
