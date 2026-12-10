@@ -1645,8 +1645,46 @@ func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
 				x += dx
 			y += dy
 			row += 1
+	var r := Rect2(-1.6 * s, -1.6 * s, 3.2 * s, 3.0 * s)
+	var tex := _baked_mail("sh%.1f" % s, r, func(ci: CanvasItem): _sheldon_rings(ci, s, 1.0))
+	if tex:
+		draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+
+
+
+var _bakes := {}   ## key -> [SubViewport, frames until rendered]
+
+## Detail that never changes (a boss's chainmail: hundreds of rings) is drawn
+## once into a texture, at 2x for sharpness, then shown as a single image.
+## Returns null for the few frames until it has rendered (bosses fade in then).
+func _baked_mail(key: String, rect: Rect2, fn: Callable) -> Texture2D:
+	if not _bakes.has(key):
+		if _bakes.size() >= 4:   # resized a lot: start over
+			for k in _bakes:
+				_bakes[k][0].queue_free()
+			_bakes.clear()
+		var vp := SubViewport.new()
+		vp.disable_3d = true
+		vp.transparent_bg = true
+		vp.size = Vector2i(ceili(rect.size.x * 2.0), ceili(rect.size.y * 2.0))
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var n := Node2D.new()
+		n.scale = Vector2(2, 2)
+		n.position = -rect.position * 2.0
+		n.draw.connect(func(): fn.call(n))
+		vp.add_child(n)
+		add_child.call_deferred(vp)
+		_bakes[key] = [vp, 3]
+		return null
+	var b: Array = _bakes[key]
+	if b[1] > 0:
+		b[1] -= 1
+		return null
+	return b[0].get_texture()
+
+
+func _sheldon_rings(ci: CanvasItem, s: float, alpha: float) -> void:
 	var light := Vector2(-0.5, -0.86)
-	var w := maxf(1.0, s * 0.017)
 	for m in _mail:
 		var p: Vector2 = m[0]
 		var n := Vector2(p.x / 1.15, clampf(p.y, -1.15, 0.2) / 1.15)
@@ -1658,13 +1696,13 @@ func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
 		var c := p * s
 		var rx := s * 0.056 * edge
 		var ry := s * 0.042
-		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
-		_mail_ring(c, rx, ry, tilt, lit, glint, s, alpha)
+		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is baked once
+		_mail_ring(ci, c, rx, ry, tilt, lit, glint, s, alpha)
 
 
 ## One mail ring, lit by `lit` (0..1): a solid steel ring with its hole punched
 ## through, a lit upper wire, a shadowed underside, a dark outline and a glint.
-func _mail_ring(c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
+func _mail_ring(ci: CanvasItem, c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
 	var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
 	# A solid steel ring with its hole punched through (dark), the hole set a
 	# little low so the ring's upper wire looks thicker (seen from above).
@@ -1674,24 +1712,24 @@ func _mail_ring(c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint
 		var t := TAU * i / 12.0
 		outer.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(tilt))
 		hole.append(c + Vector2(cos(t) * rx * 0.6, sin(t) * ry * 0.52 + ry * 0.12).rotated(tilt))
-	draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
+	ci.draw_colored_polygon(outer, Color(steel.darkened(0.18), alpha))
 	var upper := PackedVector2Array()   # the lit upper half of the wire
 	for i in 7:
 		var t := lerpf(PI, TAU, i / 6.0)
 		upper.append(c + Vector2(cos(t) * rx * 0.86, sin(t) * ry * 0.8).rotated(tilt))
-	draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
-	draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
+	ci.draw_polyline(upper, Color(steel, alpha), maxf(1.0, s * 0.018), true)
+	ci.draw_colored_polygon(hole, Color(0.04, 0.04, 0.06, alpha))
 	var lower := PackedVector2Array()   # the wire's underside, in shadow
 	for i in 7:
 		var t := lerpf(0.0, PI, i / 6.0)
 		lower.append(c + Vector2(cos(t) * rx * 0.85, sin(t) * ry * 0.82).rotated(tilt))
-	draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
-	draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
+	ci.draw_polyline(lower, Color(steel.darkened(0.6), alpha), maxf(1.0, s * 0.014), true)
+	ci.draw_polyline(outer + PackedVector2Array([outer[0]]), Color(0.03, 0.03, 0.05, 0.85 * alpha), maxf(0.8, s * 0.01), true)
 	var hi := PackedVector2Array()   # a glint on the upper-left of the wire
 	for i in 4:
 		var t := lerpf(1.15 * PI, 1.5 * PI, i / 3.0)
 		hi.append(c + Vector2(cos(t) * rx * 0.8, sin(t) * ry * 0.75).rotated(tilt))
-	draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
+	ci.draw_polyline(hi, Color(1, 0.97, 0.9, (0.3 + 0.6 * glint) * lit * alpha), maxf(0.8, s * 0.012), true)
 
 
 ## Monty, the Mole: a big earthy wisp (brown, stone grey, moss green) in an
@@ -1823,6 +1861,15 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 				rx += 0.11
 			ry += 0.08
 			row += 1
+	var mr := Rect2(-1.8 * s, -0.7 * s, 3.6 * s, 1.9 * s)
+	var mtex := _baked_mail("mo%.1f/%d" % [s, int(f)], mr, func(ci: CanvasItem): _monty_rings(ci, s, o, 1.0))
+	if mtex:
+		draw_texture_rect(mtex, mr, false, Color(1, 1, 1, alpha))
+
+	_monty_after_mail(s, h, H, alpha, av, ink, steel, steel_dk, steel_lt, f)
+
+
+func _monty_rings(ci: CanvasItem, s: float, o: Vector2, alpha: float) -> void:
 	var light := Vector2(-0.5, -0.86)
 	for m in _mail:
 		var p: Vector2 = m[0]
@@ -1832,8 +1879,11 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 		lit *= lerpf(1.0, 0.72, clampf((ry - 0.8) / 0.6, 0.0, 1.0))   # darker as it falls
 		var edge := clampf(1.0 - pow(absf(p.x - o.x / s) / 1.25, 4.0), 0.4, 1.0)   # side-on where it wraps round him
 		var tilt := 0.45 if int(m[1]) % 2 == 0 else -0.45
-		var glint := 0.5 + 0.5 * sin(_t * 1.3 + p.x * 3.0 - p.y * 4.0)
-		_mail_ring(p * s, s * 0.06 * edge, s * 0.046, tilt, lit, glint, s, alpha)
+		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is baked once
+		_mail_ring(ci, p * s, s * 0.06 * edge, s * 0.046, tilt, lit, glint, s, alpha)
+
+
+func _monty_after_mail(s: float, h: float, H: Callable, alpha: float, av: PackedVector2Array, ink: Color, steel: Color, steel_dk: Color, steel_lt: Color, f: float) -> void:
 	draw_polyline(av + PackedVector2Array([av[0]]), ink, maxf(1.0, h * 0.02), true)
 	# Skull: rounded, rising to a point toward the back.
 	var skull := _cr([H.call(0.66, -0.6), H.call(0.3, -0.95), H.call(-0.18, -1.2), H.call(-0.34, -1.3),
@@ -2795,9 +2845,9 @@ func _draw_mantle(s: float, alpha: float) -> void:
 	var shape := PackedVector2Array()
 	for v in edge:
 		shape.append(v)
-	for j in range(hem.size() - 1, -1, -1):
+	for j in range(hem.size() - 2, 0, -1):   # the hem's ends are the sides' last points
 		shape.append(hem[j])
-	for j in range(edge.size() - 1, -1, -1):
+	for j in range(edge.size() - 1, 0, -1):   # mirrored side, without repeating the top point
 		shape.append(Vector2(-edge[j].x, edge[j].y))
 	var lining := PackedVector2Array()
 	for v in shape:

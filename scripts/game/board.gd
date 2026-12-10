@@ -58,6 +58,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	for L in links:
 		L["cool"] = maxf(0.0, L["cool"] - delta)
+	_update_low()
 	queue_redraw()
 
 
@@ -1003,8 +1004,8 @@ func _draw_hill() -> void:
 			var rr: float = rad * (1.0 + 0.04 * sin(3.0 * a + ci * 1.9 + layout_seed % 7) + 0.025 * sin(5.0 * a + ci * 0.7))
 			line.append(proj(Vector2(cos(a), sin(a)) * rr))
 		var lit := clampf(1.0 - (rad - 140.0) / (LIGHT_RADIUS * 1.4), 0.0, 1.0) * fire_glow
-		draw_polyline(line, Color(0.0, 0.0, 0.0, 0.10), 3.0 * s, true)
-		draw_polyline(line, Color(0.85, 0.62, 0.42, 0.03 + 0.07 * lit), 1.5 * s, true)
+		_ci.draw_polyline(line, Color(0.0, 0.0, 0.0, 0.10), 3.0 * s, true)
+		_ci.draw_polyline(line, Color(0.85, 0.62, 0.42, 0.03 + 0.07 * lit), 1.5 * s, true)
 	for rk in _hill_rocks:
 		var w: Vector2 = rk[0]
 		var sz: float = rk[1] * s
@@ -1377,15 +1378,15 @@ func _draw_chapel_floor() -> void:
 			if lit < 0.04:
 				continue
 			var gc := Color(0.04, 0.035, 0.05, 0.5 * lit)
-			draw_line(proj(a), proj(a + Vector2(g, 0)), gc, 1.6 * s)
-			draw_line(proj(a), proj(a + Vector2(0, g * 0.8)), gc, 1.6 * s)
+			_ci.draw_line(proj(a), proj(a + Vector2(g, 0)), gc, 1.6 * s)
+			_ci.draw_line(proj(a), proj(a + Vector2(0, g * 0.8)), gc, 1.6 * s)
 			var h := hash(Vector2i(row, col))
 			if h % 7 == 0:   # a cracked flag
 				var c := a + Vector2(g * 0.3, g * 0.3)
-				draw_polyline(PackedVector2Array([proj(c), proj(c + Vector2(12, 6)), proj(c + Vector2(18, 20)), proj(c + Vector2(30, 24))]), gc, 1.2 * s)
+				_ci.draw_polyline(PackedVector2Array([proj(c), proj(c + Vector2(12, 6)), proj(c + Vector2(18, 20)), proj(c + Vector2(30, 24))]), gc, 1.2 * s)
 			elif h % 5 == 0:   # a darker, sunken flag
 				var q := PackedVector2Array([proj(a + Vector2(3, 3)), proj(a + Vector2(g - 3, 3)), proj(a + Vector2(g - 3, g * 0.8 - 3)), proj(a + Vector2(3, g * 0.8 - 3))])
-				draw_colored_polygon(q, Color(0, 0, 0, 0.12 * lit))
+				_ci.draw_colored_polygon(q, Color(0, 0, 0, 0.12 * lit))
 
 
 ## Floor light pools, rubble, pews, pillars and candles, back to front.
@@ -1738,8 +1739,8 @@ func _draw_wake(p: PackedVector2Array) -> void:
 		var brown := Color("#3a2a1e").lerp(Color("#a8744a"), clampf(lit, 0.0, 1.0))
 		var dc := brown.lerp(Color(0.7, 0.82, 1.0), blue)
 		dc.a = lerpf(0.75, 0.3 + 0.25 * lit, blue)
-		draw_line(proj(p[k - 1]), proj(p[k]), Color(dc, dc.a * 0.35), 16.0 * view_scale, true)
-		draw_line(proj(p[k - 1]), proj(p[k]), dc, 7.0 * view_scale, true)
+		_ci.draw_line(proj(p[k - 1]), proj(p[k]), Color(dc, dc.a * 0.35), 16.0 * view_scale, true)
+		_ci.draw_line(proj(p[k - 1]), proj(p[k]), dc, 7.0 * view_scale, true)
 
 
 func _draw_dock() -> void:
@@ -1772,10 +1773,49 @@ func _draw_dock() -> void:
 
 
 # ------------------------------------------------------------ drawing
-func _draw() -> void:
+## The ground that only changes with the layout (dirt rings, static terrain,
+## trodden patches, trails, grass) is drawn once onto `_low`, a layer behind the
+## board, and only redrawn when the layout changes; the fire's flicker tints it.
+## Maps whose terrain animates (cliff, lake, swamp) keep the part over their
+## terrain live, as it has to sit on top of it.
+var _ci: CanvasItem = self   ## where the shared ground helpers draw
+var _low: Node2D
+var _low_sig := 0
+
+
+func _animated_terrain() -> bool:
+	return stop in ["cliff", "lake", "swamp"]
+
+
+func _update_low() -> void:
+	if _low == null:
+		_low = Node2D.new()
+		_low.show_behind_parent = true
+		_low.draw.connect(_draw_low)
+		add_child(_low)
+	var sig := hash([stop, lane_count, links.size(), view_scale, group_count, tiles, paths, layout_seed])
+	if sig != _low_sig:
+		_low_sig = sig
+		_low.queue_redraw()
+	var g := fire_glow
+	_low.modulate = Color(g, g, g)
+
+
+func _draw_low() -> void:
+	var glow := fire_glow
+	fire_glow = 1.0
+	_ci = _low
+	_draw_ground_rings()
+	if not _animated_terrain():
+		_draw_ground_on()
+	_ci = self
+	fire_glow = glow
+
+
+func _draw_ground_rings() -> void:
 	# Ground: rings from deep night to the warm lit dirt by the fire.
 	if stop == "hill":   # the slope falls away past the outer ring: all dark
-		draw_rect(Rect2(-4000, -4000, 8000, 8000), Color("#0a080b"))
+		_ci.draw_rect(Rect2(-4000, -4000, 8000, 8000), Color("#0a080b"))
 	var rings := 22
 	for k in rings:
 		var f := 1.0 - float(k) / rings          # 1 outer .. small inner
@@ -1788,6 +1828,10 @@ func _draw() -> void:
 		elif stop == "chapel":   # cold old stone
 			col = Color("#09090c").lerp(Color("#4d4742"), clampf(lit, 0.0, 1.0))
 		_ellipse(Vector2.ZERO, rad, col)
+
+
+## Terrain, patches, trails and grass: everything between the rings and the mires.
+func _draw_ground_on() -> void:
 	if stop == "cliff":
 		_draw_cliff()
 	elif stop == "hill":
@@ -1821,16 +1865,16 @@ func _draw() -> void:
 				col.a = 0.55 + 0.45 * lit
 				if in_pool(mid):   # wading through a pool: a faint dashed wake
 					if k % 2 == 0:
-						draw_line(proj(p[k - 1]), proj(p[k]), Color(0.62, 0.7, 0.6, 0.18 + 0.2 * lit), 6.0 * view_scale, true)
+						_ci.draw_line(proj(p[k - 1]), proj(p[k]), Color(0.62, 0.7, 0.6, 0.18 + 0.2 * lit), 6.0 * view_scale, true)
 					continue
 			if stop == "lake" and in_lake(mid):   # crossing the water: a faint wake
 				if k % 2 == 0:
 					var dc := Color(0.7, 0.82, 1.0, 0.3 + 0.25 * lit)
-					draw_line(proj(p[k - 1]), proj(p[k]), Color(dc, dc.a * 0.35), 16.0 * view_scale, true)
-					draw_line(proj(p[k - 1]), proj(p[k]), dc, 7.0 * view_scale, true)
+					_ci.draw_line(proj(p[k - 1]), proj(p[k]), Color(dc, dc.a * 0.35), 16.0 * view_scale, true)
+					_ci.draw_line(proj(p[k - 1]), proj(p[k]), dc, 7.0 * view_scale, true)
 				continue
-			draw_line(proj(p[k - 1]), proj(p[k]), col, 46.0 * view_scale, true)
-			draw_circle(proj(p[k]), 23.0 * view_scale * Vector2(1, K).length() * 0.72, col)
+			_ci.draw_line(proj(p[k - 1]), proj(p[k]), col, 46.0 * view_scale, true)
+			_ci.draw_circle(proj(p[k]), 23.0 * view_scale * Vector2(1, K).length() * 0.72, col)
 	for L in links:
 		if L.get("wake", false):
 			_draw_wake(L["pts"])
@@ -1843,13 +1887,18 @@ func _draw() -> void:
 		var p := proj(w)
 		var s: float = tf[1] * view_scale
 		if tf[2] == 0:
-			draw_circle(p, 2.6 * s, Color("#8a6446", 0.6 * lit))
+			_ci.draw_circle(p, 2.6 * s, Color("#8a6446", 0.6 * lit))
 		else:
 			var g := Color("#4f5a2c").lerp(Color("#7d8a3c"), 0.5).darkened(0.3)
 			g.a = 0.8 * lit
 			for b in 3:
 				var ang := -PI / 2 + (b - 1) * 0.45
-				draw_line(p, p + Vector2(cos(ang), sin(ang)) * 9.0 * s, g, 2.0 * s, true)
+				_ci.draw_line(p, p + Vector2(cos(ang), sin(ang)) * 9.0 * s, g, 2.0 * s, true)
+
+
+func _draw() -> void:
+	if _animated_terrain():
+		_draw_ground_on()
 	for m in mires:
 		_draw_mire(m)
 	if stop == "swamp":
@@ -1968,11 +2017,11 @@ func _draw_group_patches() -> void:
 				poly.append(proj(w))
 			var ash := Color("#2a221d").lerp(Color("#5e5750"), float(h) / 3.0)   # charred rim, grey ash middle
 			ash.a = (0.26 if h == 0 else 0.11) * clampf(lit + 0.4, 0.0, 1.0)
-			draw_colored_polygon(poly, ash)
+			_ci.draw_colored_polygon(poly, ash)
 		for f in P[5]:   # flecks of ash and char
 			var fc := Color("#8d867d") if f[2] else Color("#17110d")
 			fc.a = 0.55 * clampf(lit + 0.3, 0.0, 1.0)
-			draw_circle(proj(f[0]), f[1] * view_scale, fc)
+			_ci.draw_circle(proj(f[0]), f[1] * view_scale, fc)
 
 
 var _slabs: Array = []   ## per tile: {edge, cracks, moss, ember} offsets (world)
@@ -2183,7 +2232,7 @@ func _ellipse_xy(c: Vector2, rx: float, ry: float, col: Color) -> void:
 	for i in 40:
 		var a := TAU * i / 40.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_colored_polygon(pts, col)
+	_ci.draw_colored_polygon(pts, col)
 
 
 func _ring(c: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
