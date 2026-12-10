@@ -1,20 +1,23 @@
 extends "res://scripts/game/friend_event.gd"
 ## Road event: Four Fonts in the Forest (friendly, once per run; pairs with
-## friend_b_event.gd). One font per final boss. Offer Defs.FONT_COST flame at one:
+## keeper_event.gd). One font per final boss. Offer Defs.FONT_COST flame at one:
 ## that boss leaves the final pool (if it was the one waiting, another is drawn),
 ## Char swears its Oath, and the other three fonts crumble. Or walk away.
 ## The font of the boss actually waiting flickers unevenly: a hint for sharp eyes.
+## Met the Font-Keeper first: she's here, points out the waiting boss's font,
+## and Rest Under the Tree (a free reroll on wave 1 tonight) replaces Walk Away.
 ## Flags left for the partner: "font_offered" (boss id), "font_banished_waiting" (bool).
 
 var _bosses: Array = []    ## final boss ids, one per font, left to right
 var _chosen := -1          ## font offered to (-1: none yet / walked away)
 var _crumble := 0.0        ## 0..1: the other fonts falling apart
 var _flare := 0.0          ## the chosen font's burst
+var _rested := false       ## rested with the Font-Keeper instead of offering
 
 
 func _init() -> void:
 	id = "fonts"
-	partner = "friend_b"
+	partner = "keeper"
 
 
 func _ready() -> void:
@@ -26,10 +29,20 @@ func _ready() -> void:
 		var what: String = Defs.OATHS[oath_id]["short"] if Defs.OATHS.has(oath_id) else "(Oath to come)"
 		options.append(["%s's Font" % _short_name(b), "−%d flame. %s"
 			% [roundi(Defs.FONT_COST), what], _offer.bind(i)])
-	options.append(["Walk Away", "Leave the fonts to their glow. Nothing gained, nothing lost.", _walk])
 	var intro := "In the distance, a light can be seen. It's hidden, but it's there. As you come closer, you notice four fonts, each with its own distinct glow, sitting side by side under a twisted tree. Beneath each, a small offering pan."
-	# TODO (partner): something extra here when partner_met().
+	if partner_met():   # the Font-Keeper is here, and knows who waits
+		var w := waiting_boss()
+		intro += ("\n\nThe hooded woman from the tree is here. She points to %s's font. \"That light burns at the very end of your road,\" she says softly."
+			% _short_name(w)) if w != "" else ""
+		options.append(["Rest a While", "Rest under the tree. A free reroll on wave 1 tonight.", _rest])
+	else:
+		options.append(["Walk Away", "Leave the fonts to their glow. Nothing gained, nothing lost.", _walk])
 	_build("Four Fonts in the Forest", Color("#e6d6ff"), intro, options)
+
+
+## The final boss waiting at the end of this run's road ("" if not rolled).
+static func waiting_boss() -> String:
+	return Run.bosses[Defs.LEGS - 1] if Run.bosses.size() >= Defs.LEGS else ""
 
 
 static func _short_name(boss: String) -> String:
@@ -59,6 +72,13 @@ func _offer(i: int) -> void:
 	if was_waiting:
 		line += "\n\nFar down the road, something loses its way."
 	_result(line)
+
+
+func _rest() -> void:
+	Run.keeper_first_rerolls += 1
+	_rested = true
+	AudioDirector.play_sfx("chime", -6.0)
+	_result("You sit with your back to the twisted tree while she hums to the fonts. When you rise, your hands feel steadier. (+1 reroll on wave 1 tonight)")
 
 
 func _walk() -> void:
@@ -95,18 +115,17 @@ func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
 func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	var ground := sz.y - 6.0
 	var cx := sz.x * 0.5
-	# the twisted tree behind
-	var bark := Color("#2a2028")
-	var trunk := PackedVector2Array([Vector2(cx - 18, ground), Vector2(cx - 6, ground - 60), Vector2(cx - 22, ground - 100),
-		Vector2(cx - 4, ground - 140), Vector2(cx + 10, ground - 140), Vector2(cx - 2, ground - 100), Vector2(cx + 14, ground - 60), Vector2(cx + 20, ground)])
-	ci.draw_colored_polygon(trunk, bark)
-	for br in [[Vector2(cx - 12, ground - 110), Vector2(cx - 120, ground - 146), Vector2(cx - 170, ground - 120)],
-			[Vector2(cx + 4, ground - 120), Vector2(cx + 110, ground - 150), Vector2(cx + 180, ground - 128)],
-			[Vector2(cx - 8, ground - 80), Vector2(cx - 80, ground - 96)], [Vector2(cx + 8, ground - 86), Vector2(cx + 90, ground - 100)]]:
-		ci.draw_polyline(PackedVector2Array(br), bark, 6.0, true)
+	draw_tree(ci, cx, ground)
 	if _bosses.is_empty():
 		return
-	var waiting: String = Run.bosses[Defs.LEGS - 1] if Run.bosses.size() >= Defs.LEGS else ""
+	var waiting := waiting_boss()
+	if partner_met():   # the Font-Keeper, by the tree, pointing at the waiting font
+		var wi := _bosses.find(waiting)
+		var tip = Vector2(cx + (wi - 1.5) * 96.0, sz.y - 58.0) if wi >= 0 and _chosen < 0 and not _rested else null
+		draw_keeper(ci, Vector2(cx + 230.0, ground), time, tip)
+		if tip != null:   # a soft ring of light where she points
+			var r := 34.0 + 3.0 * sin(time * 3.0)
+			ci.draw_arc(tip + Vector2(0, 8), r, 0.0, TAU, 40, Color("#ffd9a0", 0.55), 2.0, true)
 	for i in _bosses.size():
 		var x := cx + (i - 1.5) * 96.0
 		var col := _font_color(i)
@@ -142,3 +161,42 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 			var flame := Vector2(x, ground - 48 + drop)
 			ci.draw_circle(flame, 7.0 + 2.0 * sin(time * 4.0 + i), Color(col, clampf(0.85 * g, 0.0, 1.0)))
 			ci.draw_circle(flame, 3.0, Color(1, 1, 1, clampf(0.7 * g, 0.0, 1.0)))
+
+
+## The twisted tree the fonts sit under (the Font-Keeper tends it too).
+static func draw_tree(ci: CanvasItem, cx: float, ground: float) -> void:
+	var bark := Color("#2a2028")
+	var trunk := PackedVector2Array([Vector2(cx - 18, ground), Vector2(cx - 6, ground - 60), Vector2(cx - 22, ground - 100),
+		Vector2(cx - 4, ground - 140), Vector2(cx + 10, ground - 140), Vector2(cx - 2, ground - 100), Vector2(cx + 14, ground - 60), Vector2(cx + 20, ground)])
+	ci.draw_colored_polygon(trunk, bark)
+	for br in [[Vector2(cx - 12, ground - 110), Vector2(cx - 120, ground - 146), Vector2(cx - 170, ground - 120)],
+			[Vector2(cx + 4, ground - 120), Vector2(cx + 110, ground - 150), Vector2(cx + 180, ground - 128)],
+			[Vector2(cx - 8, ground - 80), Vector2(cx - 80, ground - 96)], [Vector2(cx + 8, ground - 86), Vector2(cx + 90, ground - 100)]]:
+		ci.draw_polyline(PackedVector2Array(br), bark, 6.0, true)
+
+
+## The Font-Keeper: a small hooded woman, a lantern-warm smile under the hood.
+## `tip` (a Vector2 or null): where her arm points.
+static func draw_keeper(ci: CanvasItem, feet: Vector2, time: float, tip = null) -> void:
+	var cloak := Color("#5a4a6e")
+	var sway := sin(time * 1.1) * 1.5
+	var body := PackedVector2Array([feet + Vector2(-16, 0), feet + Vector2(-9, -44), feet + Vector2(-8 + sway, -58),
+		feet + Vector2(8 + sway, -58), feet + Vector2(9, -44), feet + Vector2(16, 0)])
+	ci.draw_colored_polygon(body, cloak)
+	var head := feet + Vector2(sway, -64)
+	ci.draw_circle(head, 11.0, cloak)
+	ci.draw_circle(head + Vector2(0, 2), 7.0, Color("#1a1420"))   # the shadow in the hood
+	ci.draw_circle(head + Vector2(-2.5, 1), 1.3, Color("#ffd9a0"))   # kind eyes
+	ci.draw_circle(head + Vector2(2.5, 1), 1.3, Color("#ffd9a0"))
+	ci.draw_arc(head + Vector2(0, 4), 3.0, 0.3, PI - 0.3, 8, Color("#ffd9a0", 0.8), 1.0)   # the smile
+	var shoulder := feet + Vector2(-6 + sway, -46)
+	if tip != null:   # arm out toward a font
+		var dir: Vector2 = (tip - shoulder).normalized()
+		ci.draw_line(shoulder, shoulder + dir * 30.0, cloak, 6.0, true)
+		ci.draw_circle(shoulder + dir * 32.0, 3.0, Color("#d8c0a8"))
+	else:   # a little lantern in her hand
+		var hand := feet + Vector2(-14, -26)
+		ci.draw_line(shoulder, hand, cloak, 6.0, true)
+		ci.draw_line(hand, hand + Vector2(0, 8), Color("#2a2028"), 1.5)
+		ci.draw_circle(hand + Vector2(0, 12), 8.0 + sin(time * 3.0), Color("#ffd9a0", 0.15))
+		ci.draw_rect(Rect2(hand + Vector2(-3, 8), Vector2(6, 8)), Color("#ffd9a0", 0.9))

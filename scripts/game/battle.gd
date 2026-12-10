@@ -330,6 +330,8 @@ func _start_prep() -> void:
 		Run.spare_parts %= Defs.TINKER_PARTS
 		_rerolls += built
 	_rerolls += _lull_rerolls   # Spare Luck goes past the cap
+	if not ambush:   # the Font-Keeper's rest (past the cap too)
+		_rerolls += Run.keeper_rerolls + (Run.keeper_first_rerolls if wave == 0 else 0)
 	if Run.ferry_soaked and not ambush:   # forded the river: dice dry off by wave 3
 		if wave == 0:
 			_rerolls = 0

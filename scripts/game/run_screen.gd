@@ -21,7 +21,7 @@ const WeepEvent := preload("res://scripts/game/weep_event.gd")
 ## Friendly events by id (Defs.FRIENDLY_LIVE says which can show up).
 const FRIENDLY := {
 	"fonts": preload("res://scripts/game/fonts_event.gd"),
-	"friend_b": preload("res://scripts/game/friend_b_event.gd"),
+	"keeper": preload("res://scripts/game/keeper_event.gd"),
 }
 ## Merchants by id: their own pool (Defs.MERCHANT_CHANCE, Defs.MERCHANTS_LIVE).
 const MERCHANTS := {
@@ -146,6 +146,8 @@ func _on_stop_chosen(id: String) -> void:
 	Run.coach_haunt = false
 	Run.ferry_soaked = false
 	Run.ferry_blessed = false
+	Run.keeper_rerolls = 0
+	Run.keeper_first_rerolls = 0
 	# Road events from night 2 on: one roll for whether an event happens, then
 	# one picked at random from the pool (once-per-run events drop out once seen).
 	var events := []

@@ -31,6 +31,8 @@ var woods_lost := false        ## lost in the woods (Lights in the Trees): no Oa
 var ferry_soaked := false      ## tonight's dice are soaked (Ferryman: forded the river)
 var ferry_blessed := false     ## tonight Char starts at Kindle level 1 (Ferryman's blessing)
 var coach_haunt := false       ## tonight every wave has extra Wisps (Abandoned Stagecoach)
+var keeper_rerolls := 0        ## tonight: extra rerolls every wave (rested with the Font-Keeper)
+var keeper_first_rerolls := 0  ## tonight: extra rerolls on wave 1 (rested at the Fonts)
 var shrine_curse := false      ## tonight's spirits are tougher (Ember Shrine)
 var nights_survived := 0
 var bosses: Array = []         ## boss id per leg (Defs.roll_bosses), rolled at the start of a run
@@ -118,6 +120,8 @@ func new_run() -> void:
 	shrine_curse = false
 	coach_seen = false
 	coach_haunt = false
+	keeper_rerolls = 0
+	keeper_first_rerolls = 0
 	woods_lost = false
 	fog_seen = false
 	moira_seen = false
@@ -447,6 +451,8 @@ func load_run() -> bool:
 	friend_flags = Dictionary(d.get("friend_flags", {}))
 	mist_hurry = false
 	coach_haunt = false
+	keeper_rerolls = 0
+	keeper_first_rerolls = 0
 	if d.has("rng_seed") and d.has("rng_state"):
 		rng.seed = int(d["rng_seed"])
 		rng.state = int(d["rng_state"])

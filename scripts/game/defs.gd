@@ -472,7 +472,7 @@ const OATHS := {
 		"rarity": "unique",
 		"font_only": true,
 		"icon": "ash_cloud",
-		"short": "Adds an Ash Die. Char +13% damage per Ashes left showing or Cinder Spitter built, at wave start (max 3).",
+		"short": "Adds an Ash Die. Char +13% damage per Ashes or Cinder Spitter (max 3).",
 		"desc": "Every flake still burns. Every one remembers.\n\nAn Ash Die joins your bag (2 Ashes, 2 Cinder Spitters, an Ash Ward and a Pine Log). When a wave starts, each unplaced die showing Ashes or a Cinder Spitter, and each Cinder Spitter on the board, gives Char +13% damage for that wave (up to 3, +39%).",
 	},
 }
@@ -1677,18 +1677,20 @@ const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
 ## Friendly events: a connected pair, once per run each, either order. Neither
 ## needs the other: whichever comes second can check partner_met() and read what
 ## the first left in Run.friend_flags. FRIENDLY_LIVE lists the ones that can
-## show up: none yet (the Fonts wait on their Oaths, friend_b is a placeholder).
-const FRIENDLY_LIVE := ["fonts"]
+## show up.
+const FRIENDLY_LIVE := ["fonts", "keeper"]
 ## Fog Cloud's draw weight (Moira needs it first). Retune with MIST_WEIGHT
 ## whenever the event pool changes, to keep Moira at ~15% of runs:
-## current pool 1.0 / 3.25; with the Fonts live 1.25 / 3.75.
-const FOG_WEIGHT := 1.25
+## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25.
+const FOG_WEIGHT := 1.5
 
-## Four Fonts in the Forest (friendly, pairs with friend_b): one font per final
+## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
 ## boss. Offer FONT_COST flame at one: that boss leaves the final pool for the
 ## run (if it was the one waiting, another is drawn), you swear its Oath
 ## (font_only, never offered elsewhere), and the other three fonts crumble.
 const FONT_COST := 6.0
+const KEEPER_HEAL := 6.0        ## The Font-Keeper: Rest at the Tree heals this (and +1 reroll every wave tonight)
+const KEEPER_LATE_COST := 10.0  ## ... walked past the Fonts: offering through her costs this
 const FONT_OATHS := {"ember_king": "ember_crown", "horace": "practiced_eye", "robert": "red_altar", "ana": "ash_queen"}
 const CROWN_SOAK := 0.5      ## Ember Crown: the first spirit to reach the fire each wave deals this share
 const PRACTICED_REACH := 0.08   ## Practiced Eye: Char's reach +this per wave of the night (wave 1 +8%, 2 +16%, 3 +24%)
@@ -1748,7 +1750,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 3.75  ## with FOG_WEIGHT: ~15% of runs meet Moira
+const MIST_WEIGHT := 4.25  ## with FOG_WEIGHT: ~15% of runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight
