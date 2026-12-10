@@ -110,9 +110,6 @@ const DICE := {
 	## Mistweaver Die: the core slow die.
 	## Ash Die: added to the bag by the Oath of the Ash Queen (FONT_DICE: never offered at dawn).
 	"ash": {"name": "Ash Die", "faces": ["ashes", "cinder", "ward", "pine", "cinder", "ashes"]},
-	## Upgraded Ash Dice, kept for a future event (not given anywhere yet).
-	"ash_plus": {"name": "Ash Die+", "faces": ["ashes", "cinder+", "ward", "pine", "cinder", "ashes"]},
-	"ash_plus2": {"name": "Ash Die++", "faces": ["ashes", "cinder++", "ward", "pine", "cinder+", "ashes"]},
 	"mistweaver": {"name": "Mistweaver Die", "faces": ["vent", "vent+", "mire", "ward", "kindle", "ashes"]},
 	## Mourner's Die: slows and heals, no damage of its own.
 	"mourners": {"name": "Mourner's Die", "faces": ["vent", "vent", "ward", "ward", "mire", "pine"]},
@@ -120,7 +117,7 @@ const DICE := {
 	"shrouding": {"name": "Shrouding Die", "faces": ["vent", "vent", "vent", "vent+", "mortar", "mortar"]},
 }
 const MIST_DICE := ["mistweaver", "mourners", "shrouding"]
-const FONT_DICE := ["ash", "ash_plus", "ash_plus2"]   ## dice only an Oath from the Four Fonts gives
+const FONT_DICE := ["ash"]   ## dice only an Oath from the Four Fonts gives
 const MIST_OATHS := ["mothers_veil", "lingering_mist", "endless_fog"]
 const SWAMP_DICE := ["bog", "will_o_wisp", "bone"]
 ## Chapel dice (CHAPEL_DICE): only offered at dawn after a Sunken Chapel night.
@@ -1162,7 +1159,8 @@ const DEFENSES := {
 	## "min" and "range", and splashes everything within "splash" of the hit.
 	## Cinder Spitter: short range; spits CINDER_SHOTS small embers at the lead
 	## spirit and those nearest it, each leaving a short burn ("burn_dps", "burn_t").
-	## Counts as Ashes while unplaced (Defs.is_ash).
+	## Counts as Ashes while unplaced (Defs.is_ash). "cinder+" / "cinder++" faces
+	## (from upgrade effects) place it at level 2 / 3, like any other face.
 	"cinder": [
 		{"range": 185.0, "damage": 1.1, "rate": 0.6, "burn_dps": 0.8, "burn_t": 1.5},
 		{"range": 195.0, "damage": 1.7, "rate": 0.65, "burn_dps": 1.1, "burn_t": 1.5},
