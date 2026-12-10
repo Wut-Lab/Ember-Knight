@@ -8,6 +8,8 @@ extends "res://scripts/game/friend_event.gd"
 ## and Rest Under the Tree (a free reroll on wave 1 tonight) replaces Walk Away.
 ## Flags left for the partner: "font_offered" (boss id), "font_banished_waiting" (bool).
 
+const Woods := preload("res://scripts/game/woods_event.gd")   # shared tree silhouettes and fog
+
 var _bosses: Array = []    ## final boss ids, one per font, left to right
 var _chosen := -1          ## font offered to (-1: none yet / walked away)
 var _crumble := 0.0        ## 0..1: the other fonts falling apart
@@ -116,7 +118,8 @@ func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
 func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	var ground := sz.y - 6.0
 	var cx := sz.x * 0.5
-	draw_tree(ci, cx, ground)
+	draw_backdrop(ci, sz, ground, time)
+	draw_tree(ci, cx, ground, time)
 	if _bosses.is_empty():
 		return
 	var waiting := waiting_boss()
@@ -128,7 +131,6 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 			var r := 34.0 + 3.0 * sin(time * 3.0)
 			ci.draw_arc(tip + Vector2(0, 8), r, 0.0, TAU, 40, Color("#ffd9a0", 0.55), 2.0, true)
 	for i in _bosses.size():
-		var x := cx + (i - 1.5) * 96.0
 		var col := _font_color(i)
 		var gone := _chosen >= 0 and i != _chosen
 		var fall := _crumble if gone else 0.0
@@ -139,53 +141,248 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 		if _chosen == i:
 			g = 1.0 + _flare * 1.5
 		g *= 1.0 - fall
+		draw_font(ci, cx + (i - 1.5) * 96.0, ground, col, g, fall, time, i)
+
+
+## Stone, lit 2.5D like the camp: a shadowed left face, a moonlit right edge.
+const STONE := Color("#4a4652")
+const STONE_DARK := Color("#2c2a33")
+const STONE_TOP := Color("#67626f")
+const MOONRIM := Color("#8fa6c8")
+
+
+## One stone font: a round plinth, a column and a wide bowl, its light inside.
+## fall (0..1) crumbles it; g is the glow.
+static func draw_font(ci: CanvasItem, x: float, ground: float, col: Color, g: float, fall: float, time: float, i: int) -> void:
+	_ellipse(ci, Vector2(x + 4, ground), Vector2(26, 5), Color(0, 0, 0, 0.4))   # shadow on the ground
+	var light := clampf(g, 0.0, 1.5)
+	for k in 5:
+		ci.draw_circle(Vector2(x, ground - 46), 14.0 + k * 9.0, Color(col, 0.05 * g))
+	if fall >= 0.95:   # rubble
 		for k in 5:
-			ci.draw_circle(Vector2(x, ground - 46), 14.0 + k * 9.0, Color(col, 0.05 * g))
-		var stone := Color("#4a4652").lerp(Color("#2a2830"), fall)
-		var drop := fall * 22.0
-		# pedestal, bowl and the offering pan
-		ci.draw_rect(Rect2(x - 10, ground - 34 + drop, 20, 34 - drop), stone)
-		ci.draw_rect(Rect2(x - 18, ground - 6, 36, 6), stone)
-		if fall < 0.95:
-			var bowl := PackedVector2Array()
-			for k in 13:
-				var a := PI * k / 12.0
-				bowl.append(Vector2(x, ground - 42 + drop * 1.5) + Vector2(cos(a) * 26.0, sin(a) * 10.0).rotated(fall * 0.6 * (1 if i % 2 == 0 else -1)))
-			ci.draw_colored_polygon(bowl, stone)
-			ci.draw_line(Vector2(x - 26, ground - 42 + drop * 1.5), Vector2(x + 26, ground - 42 + drop * 1.5), Color(col, 0.9 * g), 3.0, true)
-		else:   # rubble
-			for k in 4:
-				ci.draw_circle(Vector2(x - 14 + k * 9, ground - 4 - (k % 2) * 3), 5.0, stone)
-		_ellipse(ci, Vector2(x, ground - 2), Vector2(10, 3), Color("#6a5a40", 1.0 - fall))   # the pan
-		# the light in the bowl
-		if g > 0.02:
-			var flame := Vector2(x, ground - 48 + drop)
-			ci.draw_circle(flame, 7.0 + 2.0 * sin(time * 4.0 + i), Color(col, clampf(0.85 * g, 0.0, 1.0)))
-			ci.draw_circle(flame, 3.0, Color(1, 1, 1, clampf(0.7 * g, 0.0, 1.0)))
+			var p := Vector2(x - 16 + k * 8, ground - 3 - (k % 2) * 3)
+			ci.draw_circle(p, 5.0 - (k % 3), STONE_DARK)
+			ci.draw_circle(p + Vector2(1, -1), 3.0 - (k % 3) * 0.6, STONE)
+		return
+	var drop := fall * 22.0
+	var tilt := fall * 0.6 * (1.0 if i % 2 == 0 else -1.0)
+	# plinth: a short drum, its top an ellipse
+	ci.draw_rect(Rect2(x - 18, ground - 7, 36, 6), STONE_DARK)
+	_ellipse(ci, Vector2(x, ground - 1), Vector2(18, 3), STONE_DARK)
+	_ellipse(ci, Vector2(x, ground - 7), Vector2(18, 4), STONE_TOP)
+	# column: shaded left, lit by the font on the right
+	var top := ground - 36.0 + drop
+	ci.draw_rect(Rect2(x - 9, top, 18, ground - 7 - top), STONE)
+	ci.draw_rect(Rect2(x - 9, top, 7, ground - 7 - top), STONE_DARK)
+	ci.draw_line(Vector2(x + 8, top + 2), Vector2(x + 8, ground - 8), Color(MOONRIM, 0.45), 1.5)
+	ci.draw_line(Vector2(x - 9, top + 6), Vector2(x + 9, top + 6), Color(STONE_DARK, 0.8), 1.0)   # a carved ring
+	if fall > 0.05:   # cracks running up it
+		ci.draw_polyline(PackedVector2Array([Vector2(x - 2, ground - 8), Vector2(x + 3, top + 18), Vector2(x - 1, top + 8)]), Color("#141218", fall), 1.0)
+	# bowl: a deep half-round under a rim seen from just above
+	var rim := Vector2(x, ground - 42 + drop * 1.5)
+	var bowl := PackedVector2Array()
+	for k in 13:
+		var a := PI * k / 12.0
+		bowl.append(rim + Vector2(cos(a) * 26.0, sin(a) * 12.0).rotated(tilt))
+	ci.draw_colored_polygon(bowl, STONE)
+	var shade := PackedVector2Array()
+	for k in 7:
+		var a := PI * 0.5 + PI * 0.5 * k / 6.0
+		shade.append(rim + Vector2(cos(a) * 26.0, sin(a) * 12.0).rotated(tilt))
+	shade.append(rim)
+	ci.draw_colored_polygon(shade, STONE_DARK)
+	_tilted_ellipse(ci, rim, Vector2(26, 6), tilt, STONE_TOP)
+	_tilted_ellipse(ci, rim + Vector2(0, 0.5), Vector2(21, 4.2), tilt, STONE_DARK.lerp(col, 0.35 * minf(light, 1.0)))   # the lit hollow
+	ci.draw_line(rim + Vector2(14, -5).rotated(tilt), rim + Vector2(25, -1).rotated(tilt), Color(MOONRIM, 0.5), 1.5, true)
+	# the light in the bowl
+	if g > 0.02:
+		var flame := rim + Vector2(0, -6)
+		var a := clampf(0.85 * g, 0.0, 1.0)
+		ci.draw_circle(flame, 7.0 + 2.0 * sin(time * 4.0 + i), Color(col, a))
+		ci.draw_colored_polygon(PackedVector2Array([flame + Vector2(-5, 0), flame + Vector2(5, 0),
+			flame + Vector2(sin(time * 5.0 + i) * 2.0, -13.0 - 3.0 * sin(time * 3.3 + i))]), Color(col, a * 0.8))
+		ci.draw_circle(flame, 3.0, Color(1, 1, 1, clampf(0.7 * g, 0.0, 1.0)))
+		ci.draw_line(rim + Vector2(-25, 0).rotated(tilt), rim + Vector2(-8, -4).rotated(tilt), Color(col, 0.6 * a), 1.5, true)   # light on the near rim
 
 
-## The twisted tree the fonts sit under (the Font-Keeper tends it too).
-static func draw_tree(ci: CanvasItem, cx: float, ground: float) -> void:
-	var bark := Color("#2a2028")
-	var trunk := PackedVector2Array([Vector2(cx - 18, ground), Vector2(cx - 6, ground - 60), Vector2(cx - 22, ground - 100),
-		Vector2(cx - 4, ground - 140), Vector2(cx + 10, ground - 140), Vector2(cx - 2, ground - 100), Vector2(cx + 14, ground - 60), Vector2(cx + 20, ground)])
-	ci.draw_colored_polygon(trunk, bark)
-	for br in [[Vector2(cx - 12, ground - 110), Vector2(cx - 120, ground - 146), Vector2(cx - 170, ground - 120)],
-			[Vector2(cx + 4, ground - 120), Vector2(cx + 110, ground - 150), Vector2(cx + 180, ground - 128)],
-			[Vector2(cx - 8, ground - 80), Vector2(cx - 80, ground - 96)], [Vector2(cx + 8, ground - 86), Vector2(cx + 90, ground - 100)]]:
-		ci.draw_polyline(PackedVector2Array(br), bark, 6.0, true)
+## A broken font's stump: a snapped column on its plinth, with rubble round it.
+static func draw_stump(ci: CanvasItem, x: float, ground: float, col: Color, lit: float) -> void:
+	_ellipse(ci, Vector2(x + 4, ground), Vector2(24, 5), Color(0, 0, 0, 0.4))
+	for k in 3:
+		ci.draw_circle(Vector2(x, ground - 14), 10.0 + k * 8.0, Color(col, 0.06 * lit))
+	ci.draw_rect(Rect2(x - 18, ground - 7, 36, 6), STONE_DARK)
+	_ellipse(ci, Vector2(x, ground - 1), Vector2(18, 3), STONE_DARK)
+	_ellipse(ci, Vector2(x, ground - 7), Vector2(18, 4), STONE_TOP)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(x - 9, ground - 7), Vector2(x - 9, ground - 20), Vector2(x - 4, ground - 24),
+		Vector2(x + 1, ground - 18), Vector2(x + 5, ground - 22), Vector2(x + 9, ground - 17), Vector2(x + 9, ground - 7)]), STONE)
+	ci.draw_rect(Rect2(x - 9, ground - 20, 7, 13), STONE_DARK)
+	ci.draw_line(Vector2(x + 8, ground - 17), Vector2(x + 8, ground - 8), Color(MOONRIM, 0.4), 1.5)
+	for k in 4:   # fallen pieces
+		var p := Vector2(x - 20 + k * 13, ground - 2 - (k % 2) * 2)
+		ci.draw_circle(p, 4.0 - (k % 2), STONE_DARK)
+		ci.draw_circle(p + Vector2(1, -1), 2.5 - (k % 2) * 0.5, STONE)
+	if lit > 0.1:   # an ember of the old light on the break
+		ci.draw_circle(Vector2(x, ground - 21), 3.5, Color(col, clampf(lit * 0.8, 0.0, 1.0)))
+
+
+static func _tilted_ellipse(ci: CanvasItem, c: Vector2, r: Vector2, tilt: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 20:
+		var a := TAU * k / 20.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y).rotated(tilt))
+	ci.draw_colored_polygon(pts, col)
+
+
+## The far woods behind the tree: a faint tree-line across the whole screen
+## (the art box sits 400 in from the screen's left), low mist, and the ground.
+static func draw_backdrop(ci: CanvasItem, sz: Vector2, ground: float, time: float) -> void:
+	ci.draw_set_transform(Vector2(-400, 0))
+	var wide := Vector2(sz.x + 800.0, sz.y)
+	Woods._silhouettes(ci, wide, ground - 30.0, 0.9, Color("#13121a", 0.55), 23.0, time)
+	Woods._fog(ci, wide, ground - 44.0, time, 0.018)
+	Woods._silhouettes(ci, wide, ground - 16.0, 1.2, Color("#0f0e15", 0.75), 51.0, time)
+	Woods._fog(ci, wide, ground - 18.0, time * 1.2 + 7.0, 0.025)
+	for k in 6:   # the ground, fading in toward the middle
+		var w := wide.x * (1.0 - k * 0.14)
+		ci.draw_rect(Rect2((wide.x - w) * 0.5, ground - 3 + k * 0.5, w, 12), Color("#121117", 0.25))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## The twisted tree the fonts sit under (the Font-Keeper tends it too): an old
+## trunk wrung round itself, lit 2.5D (shadowed left, moonlit right), roots
+## gripping the ground and gnarled limbs reaching wide.
+static func draw_tree(ci: CanvasItem, cx: float, ground: float, time: float = 0.0) -> void:
+	var dark := Color("#141017")
+	var bark := Color("#2a2129")
+	var mid := Color("#372c35")
+	var rim := Color(MOONRIM, 0.5)
+	_ellipse(ci, Vector2(cx + 8, ground + 1), Vector2(86, 7), Color(0, 0, 0, 0.35))
+	# roots: the back ones first (higher, smaller), then the near ones
+	for r in [[-1.0, -6.0, 58.0, 2.0, 0], [1.0, -5.0, 64.0, 2.0, 0], [-1.0, 2.0, 46.0, 9.0, 1], [1.0, 3.0, 52.0, 8.0, 1]]:
+		var s: float = r[0]
+		var base := Vector2(cx + s * 8.0, ground - 16.0)
+		var tip := Vector2(cx + s * r[2], ground + r[1])
+		var bend := base.lerp(tip, 0.45) + Vector2(0, r[3])
+		_limb(ci, PackedVector2Array([base, bend, tip]), 18.0, 2.0, bark if r[4] == 0 else mid, dark, rim)
+	# the trunk: a spine that wrings to and fro as it rises, tapering
+	var H := 94.0
+	var spine := PackedVector2Array()
+	var widths := PackedFloat32Array()
+	for k in 15:
+		var t := k / 14.0
+		spine.append(Vector2(cx + sin(t * 5.4 + 0.4) * 12.0 * (0.4 + t) + t * 6.0, ground - 6.0 - t * H))
+		widths.append(lerpf(44.0, 20.0, t) + 5.0 * sin(t * 9.0) * (1.0 - t))
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for k in spine.size():
+		var d := (spine[mini(k + 1, spine.size() - 1)] - spine[maxi(k - 1, 0)]).normalized()
+		var n := Vector2(-d.y, d.x)
+		left.append(spine[k] - n * widths[k] * 0.5)
+		right.append(spine[k] + n * widths[k] * 0.5)
+	var body := right.duplicate()
+	var back := left.duplicate()
+	back.reverse()
+	body.append_array(back)
+	ci.draw_colored_polygon(body, mid)
+	var shadow := PackedVector2Array()   # the shadowed left two-fifths
+	for k in spine.size():
+		shadow.append(left[k].lerp(right[k], 0.4))
+	shadow.append_array(back)
+	ci.draw_colored_polygon(shadow, dark)
+	# twisting bark ridges: spirals round the trunk, drawn only on its near side
+	for g in 6:
+		var seg := PackedVector2Array()
+		for k in spine.size():
+			var a := k * 0.55 + g * TAU / 6.0
+			if cos(a) > 0.0:
+				seg.append(left[k].lerp(right[k], 0.5 + 0.45 * sin(a)))
+			elif seg.size() > 1:
+				_ridge(ci, seg, dark)
+				seg = PackedVector2Array()
+			else:
+				seg = PackedVector2Array()
+		if seg.size() > 1:
+			_ridge(ci, seg, dark)
+	ci.draw_polyline(right, rim, 1.5, true)   # moonlight down the right side
+	var knot := spine[5].lerp(right[5], 0.25)   # a knot hole
+	_ellipse(ci, knot, Vector2(5, 7), dark)
+	_ellipse(ci, knot + Vector2(0.5, 1), Vector2(3, 5), Color("#07060a"))
+	ci.draw_arc(knot, 6.0, -0.6, 1.2, 8, rim, 1.0, true)
+	# limbs: gnarled and forking, swaying a touch
+	var top := spine.size() - 1
+	for b in [[top, -1.2, 64.0, 14.0, 1.0], [top, 1.05, 68.0, 14.0, 2.0], [9, -1.5, 56.0, 11.0, 3.0],
+			[11, 1.4, 58.0, 10.0, 4.0], [top, -0.2, 34.0, 9.0, 5.0]]:
+		_branch(ci, spine[b[0]], -PI * 0.5 + b[1], b[2], b[3], 3, b[4], time, bark, dark, rim)
+
+
+## A twisting bark ridge: a dark groove with a paler lip beside it.
+static func _ridge(ci: CanvasItem, seg: PackedVector2Array, dark: Color) -> void:
+	ci.draw_polyline(seg, Color(dark, 0.95), 2.0, true)
+	var lip := PackedVector2Array()
+	for q in seg:
+		lip.append(q + Vector2(1.5, 0))
+	ci.draw_polyline(lip, Color("#54444f", 0.7), 1.0, true)
+
+
+## One gnarled limb: crooked segments, then two smaller limbs and a twig off it.
+static func _branch(ci: CanvasItem, from: Vector2, ang: float, length: float, w: float, depth: int, seed: float,
+		time: float, bark: Color, dark: Color, rim: Color) -> void:
+	ang += sin(time * 0.5 + seed) * 0.01 * (4 - depth)
+	var pts := PackedVector2Array([from])
+	var p := from
+	var a := ang
+	for k in 4:
+		a += sin(seed * 3.7 + k * 2.1) * 0.35   # the crook in each stretch
+		p += Vector2(cos(a), sin(a)) * length * 0.25
+		pts.append(p)
+	_limb(ci, pts, w, w * 0.6, bark, dark, Color(rim, 0.3) if depth >= 3 else Color(rim, 0.0))
+	if depth <= 0:
+		return
+	var spread := 0.5 + 0.1 * sin(seed)
+	_branch(ci, p, a - spread, length * 0.62, w * 0.6, depth - 1, seed * 1.7 + 1.0, time, bark, dark, rim)
+	_branch(ci, p, a + spread * 0.9, length * 0.55, w * 0.55, depth - 1, seed * 2.3 + 2.0, time, bark, dark, rim)
+	if depth >= 2:   # a twig off the middle
+		var side := 1.0 if fposmod(seed, 2.0) < 1.0 else -1.0
+		_branch(ci, pts[2], a + side * 0.9, length * 0.35, w * 0.35, 0, seed + 5.0, time, bark, dark, rim)
+
+
+## A tapering limb or root along pts: bark on top, a dark underside, and a thin
+## moonlit edge along the top.
+static func _limb(ci: CanvasItem, pts: PackedVector2Array, w0: float, w1: float, col: Color, dark: Color, rim: Color) -> void:
+	for k in pts.size() - 1:
+		var w := lerpf(w0, w1, float(k) / maxf(1.0, pts.size() - 2.0))
+		var w2 := lerpf(w0, w1, float(k + 1) / maxf(1.0, pts.size() - 2.0))
+		var d := (pts[k + 1] - pts[k]).normalized()
+		var n := Vector2(-d.y, d.x)
+		if n.y < 0.0:
+			n = -n   # n points down: the underside
+		ci.draw_colored_polygon(PackedVector2Array([pts[k] - n * w * 0.5, pts[k + 1] - n * w2 * 0.5, pts[k + 1] + n * w2 * 0.5, pts[k] + n * w * 0.5]), col)
+		ci.draw_colored_polygon(PackedVector2Array([pts[k], pts[k + 1], pts[k + 1] + n * w2 * 0.5, pts[k] + n * w * 0.5]), dark)
+		ci.draw_circle(pts[k + 1], w2 * 0.5, col)
+		if rim.a > 0.0 and w > 3.0:
+			ci.draw_line(pts[k] - n * w * 0.45, pts[k + 1] - n * w2 * 0.45, rim, 1.0, true)
 
 
 ## The Font-Keeper: a small hooded woman, a lantern-warm smile under the hood.
+## Lit like everyone in camp: the cloak shadowed on her left, moonlit on her right.
 ## `tip` (a Vector2 or null): where her arm points.
 static func draw_keeper(ci: CanvasItem, feet: Vector2, time: float, tip = null) -> void:
 	var cloak := Color("#5a4a6e")
+	var cloak_dark := Color("#3a2f4a")
 	var sway := sin(time * 1.1) * 1.5
+	_ellipse(ci, feet + Vector2(4, 1), Vector2(20, 4), Color(0, 0, 0, 0.4))
 	var body := PackedVector2Array([feet + Vector2(-16, 0), feet + Vector2(-9, -44), feet + Vector2(-8 + sway, -58),
 		feet + Vector2(8 + sway, -58), feet + Vector2(9, -44), feet + Vector2(16, 0)])
 	ci.draw_colored_polygon(body, cloak)
+	ci.draw_colored_polygon(PackedVector2Array([feet + Vector2(-16, 0), feet + Vector2(-9, -44), feet + Vector2(-8 + sway, -58),
+		feet + Vector2(-2 + sway, -58), feet + Vector2(-3, -30), feet + Vector2(-4, 0)]), cloak_dark)
+	for k in 3:   # folds
+		ci.draw_line(feet + Vector2(-6 + k * 6, -40), feet + Vector2(-9 + k * 8, -1), Color(cloak_dark, 0.7), 1.0, true)
+	ci.draw_line(feet + Vector2(9, -44), feet + Vector2(16, 0), Color(MOONRIM, 0.5), 1.5, true)
+	_ellipse(ci, feet + Vector2(0, -1), Vector2(16, 3), cloak_dark)   # the hem
 	var head := feet + Vector2(sway, -64)
 	ci.draw_circle(head, 11.0, cloak)
+	ci.draw_arc(head, 10.5, -1.2, 0.9, 10, Color(MOONRIM, 0.5), 1.5, true)
 	ci.draw_circle(head + Vector2(0, 2), 7.0, Color("#1a1420"))   # the shadow in the hood
 	ci.draw_circle(head + Vector2(-2.5, 1), 1.3, Color("#ffd9a0"))   # kind eyes
 	ci.draw_circle(head + Vector2(2.5, 1), 1.3, Color("#ffd9a0"))
@@ -197,7 +394,8 @@ static func draw_keeper(ci: CanvasItem, feet: Vector2, time: float, tip = null) 
 		ci.draw_circle(shoulder + dir * 32.0, 3.0, Color("#d8c0a8"))
 	else:   # a little lantern in her hand
 		var hand := feet + Vector2(-14, -26)
-		ci.draw_line(shoulder, hand, cloak, 6.0, true)
+		ci.draw_line(shoulder, hand, cloak_dark, 6.0, true)
 		ci.draw_line(hand, hand + Vector2(0, 8), Color("#2a2028"), 1.5)
 		ci.draw_circle(hand + Vector2(0, 12), 8.0 + sin(time * 3.0), Color("#ffd9a0", 0.15))
 		ci.draw_rect(Rect2(hand + Vector2(-3, 8), Vector2(6, 8)), Color("#ffd9a0", 0.9))
+		ci.draw_rect(Rect2(hand + Vector2(-3, 8), Vector2(6, 8)), Color("#2a2028"), false, 1.0)

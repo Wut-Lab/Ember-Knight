@@ -113,23 +113,17 @@ func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
 func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	var ground := sz.y - 6.0
 	var cx := sz.x * 0.5
-	Fonts.draw_tree(ci, cx, ground)
+	Fonts.draw_backdrop(ci, sz, ground, time)
 	_ellipse(ci, Vector2(cx, ground - 1), Vector2(70, 5), Color("#1e2a1c"))   # tended moss at the roots
+	Fonts.draw_tree(ci, cx, ground, time)
 	if partner_met():
 		var bosses: Array = Defs.BOSS_POOLS[Defs.LEGS - 1]
 		for i in bosses.size():
 			var b: String = bosses[i]
-			var x := cx + (i - 1.5) * 96.0
-			var col: Color = Defs.SPIRITS[b]["bar_color"]
 			var lit := 0.0 if b == _old and _picked == "" else 0.35 + 0.1 * sin(time * 2.0 + i)
 			if b == _picked:
 				lit = 1.0 + _flare
 			elif _picked != "":
 				lit = 0.15
-			for k in 3:
-				ci.draw_circle(Vector2(x, ground - 12), 10.0 + k * 8.0, Color(col, 0.06 * lit))
-			for k in 4:
-				ci.draw_circle(Vector2(x - 14 + k * 9, ground - 4 - (k % 2) * 3), 5.0, Color("#3a3640"))
-			if lit > 0.1:
-				ci.draw_circle(Vector2(x, ground - 10), 4.0, Color(col, clampf(lit * 0.8, 0.0, 1.0)))
+			Fonts.draw_stump(ci, cx + (i - 1.5) * 96.0, ground, Defs.SPIRITS[b]["bar_color"], lit)
 	Fonts.draw_keeper(ci, Vector2(cx + 62.0, ground), time)
