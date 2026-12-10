@@ -234,10 +234,12 @@ static func _tilted_ellipse(ci: CanvasItem, c: Vector2, r: Vector2, tilt: float,
 
 
 ## The far woods behind the tree: a faint tree-line across the whole screen
-## (the art box sits 400 in from the screen's left), low mist, and the ground.
+## (whatever its width: wide phones, tall phones, PC), low mist, and the ground.
 static func draw_backdrop(ci: CanvasItem, sz: Vector2, ground: float, time: float) -> void:
-	ci.draw_set_transform(Vector2(-400, 0))
-	var wide := Vector2(sz.x + 800.0, sz.y)
+	var inv := ci.get_global_transform().affine_inverse()   # the screen's edges, in the art's own units
+	var left := -(inv * Vector2.ZERO).x
+	var wide := Vector2(maxf(sz.x, (inv * Vector2(ci.get_viewport_rect().size.x, 0)).x + left), sz.y)
+	ci.draw_set_transform(Vector2(-left, 0))
 	Woods._silhouettes(ci, wide, ground - 30.0, 0.9, Color("#13121a", 0.55), 23.0, time)
 	Woods._fog(ci, wide, ground - 44.0, time, 0.018)
 	Woods._silhouettes(ci, wide, ground - 16.0, 1.2, Color("#0f0e15", 0.75), 51.0, time)

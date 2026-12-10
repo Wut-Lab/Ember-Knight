@@ -13,7 +13,8 @@ const ART_SIZE := Vector2(480, 150)
 
 var _root: VBoxContainer
 var _sub: Label
-var _row: HBoxContainer
+var _row: HFlowContainer   ## the cards: one row, wrapping onto more on a tall (portrait) screen
+var _fit := Vector2.ZERO   ## the screen size the layout was last fitted to
 var _status := Label.new()
 var _ambient: Control   ## full-screen mood layer behind everything
 var _art: Control       ## the event's picture above its title
@@ -55,9 +56,10 @@ func _build(title: String, color: Color, intro: String, options: Array) -> void:
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sub.add_theme_font_size_override("font_size", 22)
 	_root.add_child(_sub)
-	_row = HBoxContainer.new()
-	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_theme_constant_override("separation", 22)
+	_row = HFlowContainer.new()
+	_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("h_separation", 22)
+	_row.add_theme_constant_override("v_separation", 18)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_row)
 	var cards := []
@@ -137,9 +139,25 @@ func _result(text: String, ambush := false, go_title := "Onward", go_desc := "Th
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _root and get_viewport_rect().size != _fit:
+		_fit_screen()
 	if _ambient:
 		_ambient.queue_redraw()
 		_art.queue_redraw()
+
+
+## Fits the event to the screen. Landscape (PC, phones on their side): as
+## built. Portrait (a phone held upright): the whole event is scaled up so the
+## text reads at phone size, and the cards wrap onto more rows.
+func _fit_screen() -> void:
+	_fit = get_viewport_rect().size
+	var k := 1.0
+	if _fit.y > _fit.x:
+		k = clampf(1.0 + (_fit.y / _fit.x - 1.0) * 0.9, 1.0, 1.8)   # tablet ~1.3, phone 1.8
+	_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_root.scale = Vector2(k, k)
+	_root.position = Vector2.ZERO
+	_root.size = _fit / k
 
 
 ## Each event paints its own scene: override these.
