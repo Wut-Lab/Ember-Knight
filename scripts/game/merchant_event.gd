@@ -20,7 +20,7 @@ var _cards: Array = []
 var _shelves: Array = []   ## shelf labels and rows, hidden once a choice is made
 var _rows: Array = []   ## each shelf's cards, fitted to their own tallest
 var _bought := false
-var second := false     ## his second visit: lighter shelves, no Moth Dust
+var second := false     ## his second visit: lighter shelves (one die, one Oath)
 
 
 func _ready() -> void:
@@ -93,7 +93,7 @@ func _ready() -> void:
 	mend.pressed.connect(_mend)
 	var leave := ChoiceCard.make("Ride On", "Tip your hat and keep going.", 250.0)
 	leave.pressed.connect(func(): _buy(leave, 0, func(): _result("You tip your hat and ride on.")))
-	_shelf("", [mend, leave] if second else [mend, _dust_card(), leave])
+	_shelf("", [mend, _dust_card(), leave])
 	_shop.add_child(_row)
 	_update_status()
 	_fit_rows()
@@ -485,10 +485,28 @@ static func _cart(ci: CanvasItem, at: Vector2, t: float) -> void:
 			ci.draw_colored_polygon(PackedVector2Array([(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a0),
 				(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a1), cl.lerp(cr, a1), cl.lerp(cr, a0)]), Color("#c9b48a"))
 	ci.draw_colored_polygon(PackedVector2Array([cl, cl + Vector2(8, -34) + d, cl + Vector2(8, -34) + d + Vector2(0, 8), cl + Vector2(0, 8)]), Color(0, 0, 0, 0.3))
-	ci.draw_line(cl + Vector2(0, 6), cr + Vector2(0, 6), Color(0, 0, 0, 0.5), 6.0)   # the awning's thickness
-	for s in 8:   # scallops
-		var p := cl.lerp(cr, (s + 0.5) / 8.0)
-		ci.draw_circle(p + Vector2(0, 2), 10.4, Color("#c9b48a") if s % 2 == 0 else Color("#2f4a52"))
+	# The valance: a flap of the same striped cloth hanging from the front edge,
+	# its hem cut in scallops. Each tongue is one piece with its stripe (no
+	# seams), shaded on the left, with its shadow falling on the dark behind.
+	var drop := 10.0
+	for s in 8:
+		var x0 := cl.lerp(cr, s / 8.0)
+		var x1 := cl.lerp(cr, (s + 1) / 8.0)
+		var r := (x1.x - x0.x) * 0.5
+		var tongue := PackedVector2Array([x0, x1, x1 + Vector2(0, drop)])
+		for i in range(1, 12):   # the rounded hem, right to left
+			var a := PI * i / 12.0
+			tongue.append(Vector2((x0.x + x1.x) * 0.5 + cos(a) * r, x0.y + drop + sin(a) * r * 0.9))
+		tongue.append(x0 + Vector2(0, drop))
+		var shadow := PackedVector2Array()
+		for q in tongue:
+			shadow.append(q + Vector2(-2, 5))
+		ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
+		var cloth := Color("#c9b48a") if s % 2 == 0 else Color("#2f4a52")
+		ci.draw_colored_polygon(tongue, cloth)
+		ci.draw_colored_polygon(PackedVector2Array([x0, x0 + Vector2(r * 0.45, 0), x0 + Vector2(r * 0.45, drop + r * 0.75), x0 + Vector2(0, drop)]),
+			Color(0, 0, 0, 0.18))   # the fold's shaded side
+	ci.draw_line(cl, cr, Color(0, 0, 0, 0.35), 2.0)   # the crease where it hangs from the roof
 	ci.draw_line(cr + Vector2(-8, -34) + d, cr, Color(MOON, 0.4), 1.5, true)
 	# The awning shades the back of the bed and the goods under it.
 	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-92, -96) + d, at + Vector2(58, -96) + d,
