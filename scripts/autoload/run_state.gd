@@ -48,6 +48,7 @@ var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for t
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
 var kit := ""                  ## Defs.KITS id picked at the start ("" = Default)
+var merchant_again := -1      ## the night of the Merchant's second visit (-1: none booked)
 var dust := {}                 ## Moth Dust: "<die id>~<n>" (its own bag slot) -> face indices dusted (a "+" each, max 2)
 var essence_earned := 0        ## Essence earned this run (History)
 var best_wave := 0             ## most spirits banished in one wave this run (History)
@@ -116,6 +117,7 @@ func new_run() -> void:
 	kit = ""
 	essence_earned = 0
 	dust = {}
+	merchant_again = -1
 	best_wave = 0
 	fell_to = ""
 	forged = []
@@ -424,7 +426,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust", "merchant_again"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -487,6 +489,7 @@ func load_run() -> bool:
 	spirits_banished = int(d["spirits_banished"])
 	nights_survived = int(d["nights_survived"])
 	dust = Dictionary(d.get("dust", {}))
+	merchant_again = int(d.get("merchant_again", -1))
 	if d.has("purse"):
 		Profile.purse = int(d["purse"])
 	pool.clear()

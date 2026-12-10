@@ -1751,11 +1751,11 @@ const ASH_QUEEN := 0.13      ## Ash Queen: Char damage per Ashes die showing whe
 const ASH_QUEEN_MAX := 3     ## ... counting at most this many
 const ASH_QUEEN_DIE := "ash" ## ... and swearing it adds this die to the bag
 
-## Merchants: friendly, repeatable, drawn from their own pool. From night 2, on
-## a night with no road event, MERCHANT_CHANCE that one is on the road.
-## MERCHANTS_LIVE lists the ones that can show up (none yet: placeholder).
-const MERCHANT_CHANCE := 0.25
-const MERCHANTS_LIVE := []
+## The Merchant: not a road event. He always waits on the road right after
+## night 6 (after that night's road event, if any). At that visit, a
+## MERCHANT_SECOND_CHANCE roll books a second, smaller visit on a later night.
+const MERCHANT_NIGHT := 6             ## Run.night (0-based) of the guaranteed visit: right after night 6
+const MERCHANT_SECOND_CHANCE := 0.25
 
 
 ## Ember Shrine: at most once per run.

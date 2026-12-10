@@ -1,13 +1,13 @@
 extends "res://scripts/game/road_event.gd"
-## Road event: the Merchant (DRAFT layout; his look is still to be designed).
-## Guaranteed after night 6; a 25% second visit (not wired yet). One purchase,
-## then he packs up: a die from 3, an Oath from 3, or trade a bag die for flame.
-## Not live until its id is in Defs.MERCHANTS_LIVE.
+## The Merchant (his look is still to be designed). Always on the road right
+## after night 6; sometimes a second, smaller visit later (run_screen books it).
+## One choice, then he packs up: a die, an Oath (Essence from the run's purse),
+## Moth Dust (flame), Mend (a bag die for flame), or ride on.
 
 const DieView := preload("res://scripts/game/die_view.gd")
 const Woods := preload("res://scripts/game/woods_event.gd")
 const DawnScreen := preload("res://scripts/game/dawn_screen.gd")
-const SHELF := 3        ## dice and Oaths on the shelf
+const SHELF := 3        ## dice and Oaths on the shelf (1 each on his second visit)
 const MEND := 15.0      ## flame for trading away a die
 const LANTERN := Color("#ffcf7a")
 
@@ -20,6 +20,7 @@ var _cards: Array = []
 var _shelves: Array = []   ## shelf labels and rows, hidden once a choice is made
 var _rows: Array = []   ## each shelf's cards, fitted to their own tallest
 var _bought := false
+var second := false     ## his second visit: lighter shelves, no Moth Dust
 
 
 func _ready() -> void:
@@ -72,7 +73,8 @@ func _ready() -> void:
 	h.add_theme_color_override("font_color", LANTERN)
 	_shop.add_child(h)
 	_sub = Label.new()
-	_sub.text = "A lantern-hung cart waits by the road. \"One thing each, traveller. Choose well.\""
+	_sub.text = "The lantern-hung cart again.  \"Lighter shelves tonight, friend. Still, one thing.\"" if second \
+		else "A lantern-hung cart waits by the road. \"One thing each, traveller. Choose well.\""
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sub.custom_minimum_size.x = 800
@@ -91,7 +93,7 @@ func _ready() -> void:
 	mend.pressed.connect(_mend)
 	var leave := ChoiceCard.make("Ride On", "Tip your hat and keep going.", 250.0)
 	leave.pressed.connect(func(): _buy(leave, 0, func(): _result("You tip your hat and ride on.")))
-	_shelf("", [mend, _dust_card(), leave])
+	_shelf("", [mend, leave] if second else [mend, _dust_card(), leave])
 	_shop.add_child(_row)
 	_update_status()
 	_fit_rows()
@@ -118,7 +120,7 @@ func _stock_oaths() -> Array:
 
 func _pick3(open: Array) -> Array:
 	var out := []
-	while out.size() < SHELF and not open.is_empty():
+	while out.size() < (1 if second else SHELF) and not open.is_empty():
 		out.append(open.pop_at(Run.rng.randi() % open.size()))
 	return out
 

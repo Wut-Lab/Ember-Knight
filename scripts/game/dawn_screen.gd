@@ -263,11 +263,11 @@ func _add_reroll() -> void:
 func _update_reroll() -> void:
 	if _reroll:
 		_reroll.disabled = _rerolled or _left <= 0 or Run.flame <= Defs.DAWN_REROLL_FLAME \
-			or Profile.essence < Defs.DAWN_REROLL_ESSENCE
+			or Profile.purse < Defs.DAWN_REROLL_ESSENCE
 
 
 func _do_reroll() -> void:
-	if _reroll.disabled or not Profile.spend_essence(Defs.DAWN_REROLL_ESSENCE):
+	if _reroll.disabled or not Profile.spend_purse(Defs.DAWN_REROLL_ESSENCE):
 		return
 	_rerolled = true
 	Run.flame -= Defs.DAWN_REROLL_FLAME

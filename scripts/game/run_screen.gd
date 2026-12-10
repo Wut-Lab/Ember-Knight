@@ -23,7 +23,7 @@ const FRIENDLY := {
 	"fonts": preload("res://scripts/game/fonts_event.gd"),
 	"keeper": preload("res://scripts/game/keeper_event.gd"),
 }
-## Merchants by id: their own pool (Defs.MERCHANT_CHANCE, Defs.MERCHANTS_LIVE).
+## Merchants by id (not road events: see _merchant_or_loadout).
 const MERCHANTS := {
 	"merchant": preload("res://scripts/game/merchant_event.gd"),
 }
@@ -168,9 +168,6 @@ func _on_stop_chosen(id: String) -> void:
 		for fid in Defs.FRIENDLY_LIVE:
 			if not fid in Run.friends_met:
 				events.append(FRIENDLY[fid])
-	elif Run.night > 0 and not Defs.MERCHANTS_LIVE.is_empty() and Run.rng.randf() < Defs.MERCHANT_CHANCE:
-		# No road event tonight: maybe a merchant (their own pool, repeatable).
-		events.append(MERCHANTS[Defs.MERCHANTS_LIVE[Run.rng.randi() % Defs.MERCHANTS_LIVE.size()]])
 	if Run.test_event != "" and Run.night > 0:   # testing: force events, one per night in turn
 		var names := Run.test_event.split(",")
 		var pick := names[(Run.night - 1) % names.size()]
@@ -178,7 +175,7 @@ func _on_stop_chosen(id: String) -> void:
 		if forced != null:
 			events = [forced]
 	if events.is_empty():
-		_to_loadout()
+		_merchant_or_loadout()
 		return
 	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
@@ -197,8 +194,25 @@ func _on_stop_chosen(id: String) -> void:
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
 		_mist = ambush and e.get("mist_fight") == true
-		_to_loadout())
+		_merchant_or_loadout())
 	_show(e)
+
+
+## The Merchant, after any road event: always right after night 6, and maybe
+## (MERCHANT_SECOND_CHANCE, rolled then) once more, smaller, on a later night.
+func _merchant_or_loadout() -> void:
+	var second := Run.night == Run.merchant_again
+	if Run.night != Defs.MERCHANT_NIGHT and not second or Run.test_event != "":   # tests force him with --event=merchant
+		_to_loadout()
+		return
+	if not second and Run.rng.randf() < Defs.MERCHANT_SECOND_CHANCE:
+		Run.merchant_again = Run.rng.randi_range(Defs.MERCHANT_NIGHT + 1, Defs.NIGHTS - 1)
+	var m = MERCHANTS["merchant"].new()
+	m.second = second
+	m.done.connect(func(ambush: bool):
+		_ambush = _ambush or ambush
+		_to_loadout())
+	_show(m)
 
 
 ## Testing (--event=<name>): the road event script for a short name.
