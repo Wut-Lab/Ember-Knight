@@ -485,35 +485,48 @@ static func _cart(ci: CanvasItem, at: Vector2, t: float) -> void:
 			ci.draw_colored_polygon(PackedVector2Array([(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a0),
 				(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a1), cl.lerp(cr, a1), cl.lerp(cr, a0)]), Color("#c9b48a"))
 	ci.draw_colored_polygon(PackedVector2Array([cl, cl + Vector2(8, -34) + d, cl + Vector2(8, -34) + d + Vector2(0, 8), cl + Vector2(0, 8)]), Color(0, 0, 0, 0.3))
+	# Lanterns on hooks under the flap, each swinging on its own.
+	for l in [[-82.0, 0.0, 30.0], [-8.0, 1.7, 46.0], [54.0, 3.1, 26.0]]:
+		_lantern(ci, at + Vector2(l[0], -222), l[2], sin(t * 1.6 + l[1]) * 0.12, t + l[1])
 	# The valance: a flap of the same striped cloth hanging from the front edge,
 	# its hem cut in scallops. Each tongue is one piece with its stripe (no
 	# seams), shaded on the left, with its shadow falling on the dark behind.
 	var drop := 10.0
-	for s in 8:
-		var x0 := cl.lerp(cr, s / 8.0)
-		var x1 := cl.lerp(cr, (s + 1) / 8.0)
+	var tongues := []
+	for s in stripes:   # one tongue per stripe, so the stripes run on down the flap
+		var x0 := cl.lerp(cr, float(s) / stripes)
+		var x1 := cl.lerp(cr, float(s + 1) / stripes)
 		var r := (x1.x - x0.x) * 0.5
 		var tongue := PackedVector2Array([x0, x1, x1 + Vector2(0, drop)])
+		var hem := PackedVector2Array()
 		for i in range(1, 12):   # the rounded hem, right to left
 			var a := PI * i / 12.0
-			tongue.append(Vector2((x0.x + x1.x) * 0.5 + cos(a) * r, x0.y + drop + sin(a) * r * 0.9))
+			hem.append(Vector2((x0.x + x1.x) * 0.5 + cos(a) * r, x0.y + drop + sin(a) * r * 0.9))
+		tongue.append_array(hem)
 		tongue.append(x0 + Vector2(0, drop))
+		tongues.append([tongue, hem, x0, r, s])
+	# Shadows first, all of them: the moon is up and to the right, so they fall
+	# down and to the left, onto the dark behind (never onto the cloth itself).
+	for tg in tongues:
 		var shadow := PackedVector2Array()
-		for q in tongue:
+		for q in tg[0]:
 			shadow.append(q + Vector2(-2, 5))
 		ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
-		var cloth := Color("#c9b48a") if s % 2 == 0 else Color("#2f4a52")
-		ci.draw_colored_polygon(tongue, cloth)
+	for tg in tongues:
+		var x0: Vector2 = tg[2]
+		var r: float = tg[3]
+		# The flap hangs upright, facing us: a shade darker than the roof, which faces the sky.
+		var cloth := (Color("#c9b48a") if tg[4] % 2 == 0 else Color("#2f4a52")).darkened(0.12)
+		ci.draw_colored_polygon(tg[0], cloth)
 		ci.draw_colored_polygon(PackedVector2Array([x0, x0 + Vector2(r * 0.45, 0), x0 + Vector2(r * 0.45, drop + r * 0.75), x0 + Vector2(0, drop)]),
-			Color(0, 0, 0, 0.18))   # the fold's shaded side
+			Color(0, 0, 0, 0.18))   # each tongue curls a little: its left side turns away from the moon
+		ci.draw_polyline(tg[1], Color(LANTERN, 0.4), 1.5, true)   # the hem, lit from below by the lanterns
+	ci.draw_rect(Rect2(cl, Vector2(cr.x - cl.x, 3)), Color(0, 0, 0, 0.25))   # shade just under the roof's lip
 	ci.draw_line(cl, cr, Color(0, 0, 0, 0.35), 2.0)   # the crease where it hangs from the roof
 	ci.draw_line(cr + Vector2(-8, -34) + d, cr, Color(MOON, 0.4), 1.5, true)
 	# The awning shades the back of the bed and the goods under it.
 	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-92, -96) + d, at + Vector2(58, -96) + d,
 		at + Vector2(58, -112), at + Vector2(-92, -112)]), Color(0, 0, 0, 0.22))
-	# Lanterns on hooks along the hem, each swinging on its own.
-	for l in [[-82.0, 0.0, 30.0], [-8.0, 1.7, 46.0], [54.0, 3.1, 26.0]]:
-		_lantern(ci, at + Vector2(l[0], -222), l[2], sin(t * 1.6 + l[1]) * 0.12, t + l[1])
 
 
 ## A hanging lantern: chain, cap, glowing glass, warm halo.
