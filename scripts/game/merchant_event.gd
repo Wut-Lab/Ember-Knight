@@ -317,7 +317,7 @@ func _fit_screen() -> void:
 	var tall := get_viewport_rect().size.y > get_viewport_rect().size.x
 	var w := get_viewport_rect().size.x / (minf(_portrait_k(), 1.35) if tall else 1.0) - 40.0 - BAR
 	_split.vertical = tall   # sized before fitting, or the old layout's width sticks
-	_stall.custom_minimum_size = Vector2(w, 460) if tall else Vector2(320, 560)
+	_stall.custom_minimum_size = Vector2(w, 640) if tall else Vector2(320, 560)
 	_sub.custom_minimum_size.x = minf(800.0, w)
 	super._fit_screen()
 	if tall:   # a little less zoom than other events: three cards must fit across
@@ -356,20 +356,256 @@ func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	Woods._silhouettes(ci, sz, ground - 16.0, 1.2, Color("#0f0e15", 0.75), 51.0, time)
 
 
-## Placeholder: lantern glow and a dashed frame where the merchant will stand.
+## The merchant's corner: his cart and the moth-folk merchant, scaled to
+## fit the stall (tall beside the shop; wide above it in portrait).
 func _draw_stall(ci: CanvasItem, sz: Vector2, time: float) -> void:
-	var c := sz * 0.5
-	var flick := 1.0 + sin(time * 7.0) * 0.04 + sin(time * 13.0) * 0.02
-	for k in 8:
-		_ellipse(ci, c, Vector2(sz.x, sz.y) * (0.62 - k * 0.06) * flick, Color(LANTERN, 0.018 + k * 0.006))
-	var r := Rect2(Vector2(16, 16), sz - Vector2(32, 32))
-	var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
-	for i in 4:
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[i + 1]
-		var n := int(a.distance_to(b) / 18.0)
-		for j in n:
-			if j % 2 == 0:
-				ci.draw_line(a.lerp(b, float(j) / n), a.lerp(b, float(j + 1) / n), Color(LANTERN, 0.5), 2.0)
-	var f := ThemeDB.fallback_font
-	ci.draw_string(f, Vector2(0, c.y + 8), "the merchant", HORIZONTAL_ALIGNMENT_CENTER, sz.x, 22, Color(LANTERN, 0.6))
+	var k := minf(sz.x / 345.0, sz.y / 430.0)
+	var o := Vector2(sz.x * 0.5 + 45.0 * k, sz.y * 0.5 + 160.0 * k)   # ground; nudged right, as the cart reaches further left than he does
+	ci.draw_set_transform(o, 0.0, Vector2(k, k))
+	draw_scene(ci, time)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+const MOON := Color("#8fa6c8")       ## moonlight on right-hand edges
+const FUR := Color("#d8c3a0")
+const FUR_DARK := Color("#9c8566")
+const WING := Color("#8a7088")
+const WING_DARK := Color("#5a4560")
+const WOOD := Color("#6b4a32")
+const WOOD_DARK := Color("#43301f")
+const INK := Color("#1a1420")
+
+
+## Everything in units around (0, 0) = the ground under the middle.
+static func draw_scene(ci: CanvasItem, t: float) -> void:
+	var flick := 1.0 + sin(t * 7.0) * 0.05 + sin(t * 13.0) * 0.03
+	# Warm light pooled on the ground, the ground itself.
+	for j in 7:
+		_ellipse(ci, Vector2(-30, -4), Vector2(170 - j * 18, 26 - j * 2.5) * flick, Color(LANTERN, 0.025 + j * 0.008))
+	_ellipse(ci, Vector2(-20, 2), Vector2(160, 12), Color(0, 0, 0, 0.35))
+	_cart(ci, Vector2(-70, 0), t)
+	_moth(ci, Vector2(62, 0), t)
+	_motes(ci, t)
+
+
+## A two-wheeled pedlar's cart: wooden bed (front face + lit top), posts,
+## a scalloped canopy, goods, and lanterns swinging from the canopy's edge.
+static func _cart(ci: CanvasItem, at: Vector2, t: float) -> void:
+	var d := Vector2(16, -10)   # depth: the far side, up and to the right
+	var bed := Rect2(at + Vector2(-92, -96), Vector2(150, 34))
+	# Posts (far ones first, dimmer).
+	for x: float in [-86.0, 50.0]:
+		ci.draw_line(at + Vector2(x, -96) + d, at + Vector2(x, -232) + d, WOOD_DARK, 5.0, true)
+	# Goods on the bed: jars of dust, bone dice, a bottle.
+	var goods := [[-70.0, "jar"], [-44.0, "die"], [-24.0, "bottle"], [-2.0, "jar"], [22.0, "die"], [38.0, "bottle"]]
+	for g in goods:
+		var gx: float = g[0]
+		var base := at + Vector2(gx, -96) + d * 0.5
+		match g[1]:
+			"jar":
+				ci.draw_rect(Rect2(base + Vector2(-7, -18), Vector2(14, 18)), Color("#a9c4d8", 0.55))
+				ci.draw_rect(Rect2(base + Vector2(-7, -21), Vector2(14, 4)), WOOD)
+				for m in 4:   # the dust inside, glinting
+					var p := base + Vector2(-4 + m * 2.6, -4 - fmod(m * 5.3, 10.0))
+					ci.draw_circle(p, 1.2, Color(1, 1, 1, 0.5 + 0.5 * sin(t * 3.0 + m)))
+			"die":
+				ci.draw_rect(Rect2(base + Vector2(-7, -13), Vector2(13, 13)), Color("#d7c4a6"))
+				ci.draw_colored_polygon(PackedVector2Array([base + Vector2(6, -13), base + Vector2(10, -16), base + Vector2(10, -3), base + Vector2(6, 0)]), Color("#b9a383"))
+				ci.draw_circle(base + Vector2(-1, -7), 1.6, Color("#c0392b"))
+			"bottle":
+				ci.draw_rect(Rect2(base + Vector2(-5, -16), Vector2(10, 16)), Color("#5b7a4a", 0.85))
+				ci.draw_rect(Rect2(base + Vector2(-2, -23), Vector2(4, 7)), Color("#5b7a4a", 0.85))
+				ci.draw_line(base + Vector2(3, -14), base + Vector2(3, -3), Color(1, 1, 1, 0.3), 1.5)
+	# The bed: top face lit by the lanterns, front face in shadow, planks.
+	ci.draw_colored_polygon(PackedVector2Array([bed.position, bed.position + d, Vector2(bed.end.x, bed.position.y) + d, Vector2(bed.end.x, bed.position.y)]), WOOD.lightened(0.15))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(bed.end.x, bed.position.y), Vector2(bed.end.x, bed.position.y) + d, bed.end + d, bed.end]), WOOD_DARK)
+	ci.draw_rect(bed, WOOD)
+	ci.draw_rect(Rect2(bed.position, Vector2(bed.size.x * 0.35, bed.size.y)), Color(0, 0, 0, 0.18))   # the shadowed left
+	for y: float in [11.0, 22.0]:
+		ci.draw_line(bed.position + Vector2(0, y), bed.position + Vector2(bed.size.x, y), WOOD_DARK, 1.5)
+	ci.draw_line(Vector2(bed.end.x, bed.position.y) + d, bed.end + d, Color(MOON, 0.45), 1.5, true)
+	# Shafts resting on the ground, front posts.
+	ci.draw_line(at + Vector2(-92, -70), at + Vector2(-150, -6), WOOD_DARK, 5.0, true)
+	for x: float in [-86.0, 50.0]:
+		ci.draw_line(at + Vector2(x, -96), at + Vector2(x, -232), WOOD, 5.0, true)
+	# Wheel: rim, spokes, hub; moonlight on its right edge.
+	var wc := at + Vector2(-24, -34)
+	ci.draw_arc(wc, 32.0, 0, TAU, 40, WOOD_DARK, 7.0, true)
+	ci.draw_arc(wc, 32.0, -1.1, 1.1, 16, Color(MOON, 0.5), 2.0, true)
+	for s in 8:
+		var a := s * TAU / 8.0
+		ci.draw_line(wc, wc + Vector2(cos(a), sin(a)) * 30.0, WOOD, 3.0, true)
+	ci.draw_circle(wc, 6.0, WOOD_DARK)
+	# Canopy: a striped awning with a scalloped hem.
+	var cl := at + Vector2(-100, -232)
+	var cr := at + Vector2(66, -232)
+	ci.draw_colored_polygon(PackedVector2Array([cl + Vector2(8, -34) + d, cr + Vector2(-8, -34) + d, cr, cl]), Color("#2f4a52"))
+	var stripes := 6
+	for s in stripes:
+		if s % 2 == 0:
+			var a0 := float(s) / stripes
+			var a1 := float(s + 1) / stripes
+			ci.draw_colored_polygon(PackedVector2Array([(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a0),
+				(cl + Vector2(8, -34) + d).lerp(cr + Vector2(-8, -34) + d, a1), cl.lerp(cr, a1), cl.lerp(cr, a0)]), Color("#c9b48a"))
+	ci.draw_colored_polygon(PackedVector2Array([cl, cl + Vector2(8, -34) + d, cl + Vector2(8, -34) + d + Vector2(0, 8), cl + Vector2(0, 8)]), Color(0, 0, 0, 0.3))
+	for s in 8:   # scallops
+		var p := cl.lerp(cr, (s + 0.5) / 8.0)
+		ci.draw_circle(p + Vector2(0, 2), 10.4, Color("#c9b48a") if s % 2 == 0 else Color("#2f4a52"))
+	ci.draw_line(cr + Vector2(-8, -34) + d, cr, Color(MOON, 0.4), 1.5, true)
+	# Lanterns on hooks along the hem, each swinging on its own.
+	for l in [[-82.0, 0.0, 30.0], [-8.0, 1.7, 46.0], [54.0, 3.1, 26.0]]:
+		_lantern(ci, at + Vector2(l[0], -222), l[2], sin(t * 1.6 + l[1]) * 0.12, t + l[1])
+
+
+## A hanging lantern: chain, cap, glowing glass, warm halo.
+static func _lantern(ci: CanvasItem, hook: Vector2, drop: float, swing: float, t: float) -> void:
+	var dir := Vector2(sin(swing), cos(swing))
+	var c := hook + dir * drop
+	var flick := 1.0 + sin(t * 9.0) * 0.06
+	for j in 5:
+		ci.draw_circle(c + Vector2(0, 6), (30.0 - j * 5.0) * flick, Color(LANTERN, 0.05 + j * 0.03))
+	ci.draw_line(hook, c, Color("#2a2028"), 1.5, true)
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(6, 0), c + Vector2(4, -4), c + Vector2(-4, -4)]), INK)
+	ci.draw_rect(Rect2(c + Vector2(-6, 0), Vector2(12, 14)), Color("#ffe3a0"))
+	ci.draw_rect(Rect2(c + Vector2(-6, 0), Vector2(4, 14)), Color("#e0a860"))
+	ci.draw_rect(Rect2(c + Vector2(-6, 0), Vector2(12, 14)), INK, false, 1.5)
+	ci.draw_line(c + Vector2(0, 0), c + Vector2(0, 14), Color(INK, 0.6), 1.0)
+	ci.draw_rect(Rect2(c + Vector2(-7, 14), Vector2(14, 3)), INK)
+
+
+## The moth-folk merchant: folded dusty wings worn like a cloak, a fur ruff,
+## a pedlar's sash, great dark eyes with the lantern caught in them, and
+## feathery antennae. One hand holds a jar of moth dust; the other leans on a
+## lantern staff.
+static func _moth(ci: CanvasItem, feet: Vector2, t: float) -> void:
+	var breathe := sin(t * 1.3) * 1.5
+	_ellipse(ci, feet + Vector2(6, 2), Vector2(54, 9), Color(0, 0, 0, 0.45))
+	# Staff (behind the right wing): a crook with a lantern hanging from it.
+	var sb := feet + Vector2(66, 0)
+	var stop := feet + Vector2(64, -236)
+	ci.draw_line(sb, stop, WOOD_DARK, 5.0, true)
+	ci.draw_line(sb + Vector2(2, 0), stop + Vector2(2, 0), Color(MOON, 0.35), 1.5, true)
+	ci.draw_arc(stop + Vector2(12, 0), 12.0, PI, TAU, 10, WOOD_DARK, 5.0, true)
+	_lantern(ci, stop + Vector2(24, 2), 16.0, sin(t * 1.4 + 0.6) * 0.1, t + 2.0)
+	# Legs: thin, dark, jointed; little clawed feet.
+	for side: float in [-1.0, 1.0]:
+		var hip := feet + Vector2(side * 11, -52)
+		var knee := feet + Vector2(side * 15, -26)
+		ci.draw_line(hip, knee, INK, 5.0, true)
+		ci.draw_line(knee, feet + Vector2(side * 12, -2), INK, 4.0, true)
+		ci.draw_line(feet + Vector2(side * 12, -2), feet + Vector2(side * 20, 0), INK, 3.0, true)
+	# Wings, folded down the back like a cloak (far/left side in shadow).
+	var sh := feet + Vector2(0, -186 + breathe)
+	for side: float in [-1.0, 1.0]:
+		var pts := PackedVector2Array()
+		var outline := [Vector2(4, 0), Vector2(30, 10), Vector2(56, 40), Vector2(70, 90), Vector2(72, 130), Vector2(64, 160), Vector2(48, 172), Vector2(30, 164), Vector2(14, 150), Vector2(4, 120)]
+		for p in outline:
+			pts.append(sh + Vector2(p.x * side, p.y))
+		ci.draw_colored_polygon(pts, WING_DARK if side < 0 else WING)
+		# Pale band near the edge, and scallops along the hem.
+		var band := PackedVector2Array()
+		for i in range(2, 9):
+			band.append(sh + Vector2(outline[i].x * side * 0.86, outline[i].y * 0.97))
+		ci.draw_polyline(band, Color("#c9b4b8", 0.35 if side < 0 else 0.55), 3.0, true)
+		for i in 4:
+			var p := sh + Vector2((62 - i * 12) * side, 166 - i * 4)
+			ci.draw_circle(p, 5.0, (WING_DARK if side < 0 else WING).lightened(0.1))
+		for v in 4:   # veins fanning from the shoulder
+			var tip := sh + Vector2((24 + v * 14) * side, 150 - v * 10)
+			ci.draw_line(sh + Vector2(6 * side, 8), tip, Color(INK, 0.22), 1.5, true)
+		# The eye-spot: an amber ring round a dark pupil, a pale glint.
+		var eye := sh + Vector2(42 * side, 96)
+		ci.draw_circle(eye, 13.0, Color("#c8873e") if side > 0 else Color("#8a5a2e"))
+		ci.draw_circle(eye, 8.0, INK)
+		ci.draw_circle(eye + Vector2(-2, -3), 2.5, Color(1, 1, 1, 0.5 if side > 0 else 0.25))
+		if side > 0:   # moonlight down the right wing's outer edge
+			var rim := PackedVector2Array()
+			for i in range(1, 7):
+				rim.append(sh + Vector2(outline[i].x, outline[i].y))
+			ci.draw_polyline(rim, Color(MOON, 0.55), 2.0, true)
+	# Body: a furry thorax and a banded abdomen under a pedlar's sash.
+	var chest := feet + Vector2(0, -150 + breathe)
+	ci.draw_colored_polygon(PackedVector2Array([chest + Vector2(-26, -26), chest + Vector2(26, -26), chest + Vector2(30, 40),
+		chest + Vector2(18, 100), chest + Vector2(-18, 100), chest + Vector2(-30, 40)]), FUR)
+	ci.draw_colored_polygon(PackedVector2Array([chest + Vector2(-26, -26), chest + Vector2(-8, -26), chest + Vector2(-10, 100),
+		chest + Vector2(-18, 100), chest + Vector2(-30, 40)]), FUR_DARK)
+	for i in 10:   # fur strokes
+		var p := chest + Vector2(-18 + fmod(i * 13.7, 40.0), -12 + fmod(i * 9.1, 50.0))
+		ci.draw_line(p, p + Vector2(2, 6), Color(FUR_DARK, 0.45), 1.2, true)
+	for b in 4:   # bands on the abdomen
+		var y := 52.0 + b * 12.0
+		ci.draw_line(chest + Vector2(-26 + b * 2, y), chest + Vector2(26 - b * 2, y), Color(FUR_DARK, 0.7), 2.0, true)
+	ci.draw_line(chest + Vector2(26, -26), chest + Vector2(30, 40), Color(MOON, 0.5), 1.5, true)
+	# The sash, across from the right shoulder, with a pouch and a brass buckle.
+	ci.draw_line(chest + Vector2(24, -20), chest + Vector2(-24, 44), Color("#7a2f2f"), 9.0, true)
+	ci.draw_rect(Rect2(chest + Vector2(-30, 38), Vector2(20, 18)), Color("#5a3a26"))
+	ci.draw_rect(Rect2(chest + Vector2(-30, 38), Vector2(20, 6)), Color("#43301f"))
+	ci.draw_circle(chest + Vector2(-2, 14), 3.5, Color("#d8a84a"))
+	# A big fur ruff at the neck.
+	for row in 2:
+		for i in 15:
+			var a := PI + i * PI / 14.0
+			var p := chest + Vector2(cos(a) * (32 - row * 8), -24 + sin(a) * -7 - row * 6)
+			var col := FUR.lightened(0.15 - row * 0.05) if cos(a) > -0.3 else FUR_DARK.lightened(0.1)
+			ci.draw_circle(p, 8.5 - row * 1.5, col)
+	# Arms: the left hand holds up a jar of glittering dust; the right rests on the staff.
+	var ls := chest + Vector2(-24, -12)
+	var lh := chest + Vector2(-34, 30)
+	ci.draw_line(ls, chest + Vector2(-40, 12), FUR_DARK, 7.0, true)
+	ci.draw_line(chest + Vector2(-40, 12), lh, FUR_DARK, 6.0, true)
+	var jar := lh + Vector2(0, -16)
+	for j in 4:
+		ci.draw_circle(jar, 18.0 - j * 4.0, Color("#cfe0ff", 0.05 + j * 0.03))
+	ci.draw_rect(Rect2(jar + Vector2(-8, -10), Vector2(16, 20)), Color("#a9c4d8", 0.6))
+	ci.draw_rect(Rect2(jar + Vector2(-8, -14), Vector2(16, 5)), WOOD)
+	for m in 6:
+		ci.draw_circle(jar + Vector2(-5 + fmod(m * 3.7, 10.0), 7 - fmod(m * 4.1, 14.0)), 1.3, Color(1, 1, 1, 0.45 + 0.55 * sin(t * 4.0 + m * 1.3)))
+	ci.draw_circle(lh, 5.0, FUR_DARK)
+	var rs := chest + Vector2(24, -12)
+	var rh := Vector2(feet.x + 64, chest.y + 18)
+	ci.draw_line(rs, chest + Vector2(42, 8), FUR, 7.0, true)
+	ci.draw_line(chest + Vector2(42, 8), rh, FUR, 6.0, true)
+	ci.draw_circle(rh, 5.0, FUR)
+	# Head: round and fuzzy, tilted kindly; big dark eyes with the lantern in them.
+	var head := feet + Vector2(4, -212 + breathe)
+	ci.draw_circle(head, 28.0, FUR_DARK)   # the shadowed left ...
+	ci.draw_circle(head + Vector2(4, -1), 25.0, FUR)   # ... and the lit face
+	for i in 9:   # fuzz around the crown
+		var a := -PI + 0.15 + i * (PI - 0.3) / 8.0
+		ci.draw_circle(head + Vector2(cos(a), sin(a)) * 26.0, 6.0, FUR if cos(a) > -0.3 else FUR_DARK)
+	ci.draw_arc(head, 28.0, -1.2, 0.6, 14, Color(MOON, 0.55), 2.0, true)
+	for side: float in [-1.0, 1.0]:
+		var e := head + Vector2(side * 12, 2)
+		var pts := PackedVector2Array()
+		for i in 20:
+			var a := i * TAU / 20.0
+			pts.append(e + Vector2(cos(a) * 10.5, sin(a) * 13.0))
+		ci.draw_colored_polygon(pts, INK)
+		ci.draw_circle(e + Vector2(-3, -5), 3.2, Color("#ffd9a0", 0.9))   # the lantern, caught
+		ci.draw_circle(e + Vector2(3, 4), 1.4, Color(1, 1, 1, 0.35))
+	# Feathery antennae: a curved spine with fronds, twitching now and then.
+	for side: float in [-1.0, 1.0]:
+		var twitch := sin(t * 2.3 + side) * 0.06 + (0.12 if fmod(t + side * 1.7, 6.0) < 0.25 else 0.0)
+		var root := head + Vector2(side * 10, -24)
+		var prev := root
+		for i in 12:
+			var u := (i + 1) / 12.0
+			var a := -PI / 2 + side * (0.25 + u * 0.95 + twitch)
+			var p := prev + Vector2(cos(a), sin(a)) * 5.5
+			ci.draw_line(prev, p, FUR_DARK, 2.5, true)
+			var fl := 9.0 * sin(u * PI) + 2.0
+			var n := Vector2(cos(a + PI / 2), sin(a + PI / 2))
+			ci.draw_line(p, p + n * fl + Vector2(cos(a), sin(a)) * 3.0, Color(FUR, 0.85), 1.2, true)
+			ci.draw_line(p, p - n * fl + Vector2(cos(a), sin(a)) * 3.0, Color(FUR, 0.85), 1.2, true)
+			prev = p
+
+
+## Moth dust drifting up through the lantern light.
+static func _motes(ci: CanvasItem, t: float) -> void:
+	for i in 18:
+		var s := float(i) * 12.9898
+		var x := fmod(s * 37.0, 300.0) - 160.0 + sin(t * 0.7 + i) * 8.0
+		var life := fmod(t * (0.12 + fmod(s, 0.08)) + fmod(s * 0.31, 1.0), 1.0)
+		var y := -40.0 - life * 260.0
+		var a := sin(life * PI) * (0.4 + 0.4 * sin(t * 5.0 + i))
+		ci.draw_circle(Vector2(x, y), 1.4, Color(1.0, 0.95, 0.8, maxf(a, 0.0)))
