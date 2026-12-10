@@ -54,7 +54,20 @@ func level_up() -> void:
 
 
 ## This defense's stats at its current level (passives can adjust them here).
+var _st_frame := -1
+var _st: Dictionary
+
+## This defense's stats right now. Built once a frame and shared, so callers
+## must not change the dictionary they get back.
 func stats() -> Dictionary:
+	var f := Engine.get_process_frames()
+	if f != _st_frame:
+		_st_frame = f
+		_st = _stats()
+	return _st
+
+
+func _stats() -> Dictionary:
 	var st: Dictionary = Defs.DEFENSES[kind][level - 1].duplicate()
 	for stat in st:
 		if typeof(st[stat]) in [TYPE_FLOAT, TYPE_INT]:

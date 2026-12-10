@@ -996,17 +996,8 @@ func _draw() -> void:
 	# sliced off at a slant (low toward the middle) for a scowl.
 	var look: Vector2 = (-world).normalized() * s * 0.07
 	var ink := Color(0.04, 0.03, 0.07, alpha)
-	for side in [-1.0, 1.0]:
-		var c := Vector2(side * s * 0.34, s * 0.08) + look
-		var pts := PackedVector2Array()
-		for i in 28:
-			var t := TAU * i / 28.0
-			var p := Vector2(cos(t) * s * 0.16, sin(t) * s * 0.22)
-			# Cut line: y = -0.02s at the inner edge, -0.26s at the outer edge.
-			var cut := lerpf(-0.02, -0.26, (side * p.x / (s * 0.16) + 1.0) / 2.0) * s
-			p.y = maxf(p.y, cut)
-			pts.append(c + p)
-		draw_colored_polygon(pts, ink)
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(Transform2D(0.0, Vector2(s, s), 0.0, Vector2(side * s * 0.34, s * 0.08) + look) * _eye(side), ink)
 	if gnaw:
 		_draw_teeth(s, look, alpha)
 	if trick_pause > 0.0:
@@ -1046,21 +1037,60 @@ func _glitch_k() -> float:
 
 
 ## A faint aura of square pixels on a grid, fading out from the ball and
-## flickering cell by cell.
+## flickering cell by cell. Baked into a handful of frames (one draw each)
+## so a crowd of Glitchy Wisps stays cheap.
 func _draw_pixel_aura(s: float, gc: Color, alpha: float) -> void:
-	var cell := s * 0.32
-	var r := s * 2.4
-	var n := int(r / cell)
-	var tick := floorf(_t * 8.0)
-	for gx in range(-n, n + 1):
-		for gy in range(-n, n + 1):
-			var c := Vector2(gx, gy) * cell
-			var d := c.length() / r
-			var h := fposmod(sin(gx * 12.99 + gy * 78.23 + tick * 3.1) * 43758.5, 1.0)
-			if d > 1.0 or d < 0.35 or h < 0.5:   # sparse: about half the cells lit at a time
-				continue
-			var a := (1.0 - d) * (1.0 - d) * (0.5 + 0.5 * h)
-			draw_rect(Rect2(c - Vector2.ONE * cell * 0.42, Vector2.ONE * cell * 0.84), Color(gc if h > 0.62 else Color(1, 1, 0.4), a * 0.55 * alpha))
+	var frames := _pixel_frames(gc)
+	var r := s * 2.4 * (1.0 + 1.0 / 7.0)   # the grid reaches half a cell past the edge
+	var tex: Texture2D = frames[int(floorf(_t * 8.0) + get_instance_id()) % frames.size()]
+	draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(1, 1, 1, alpha))
+
+
+static var _px_cache := {}
+
+static func _pixel_frames(gc: Color) -> Array:
+	var key := gc.to_html()
+	if _px_cache.has(key):
+		return _px_cache[key]
+	var frames := []
+	var n := 7               # cells each side of the middle (2.4 / 0.32)
+	var cell := 8            # pixels per cell in the baked image
+	var size := (2 * n + 1) * cell
+	for f in 8:
+		var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for gx in range(-n, n + 1):
+			for gy in range(-n, n + 1):
+				var d := Vector2(gx, gy).length() * 0.32 / 2.4
+				var h := fposmod(sin(gx * 12.99 + gy * 78.23 + f * 3.1) * 43758.5, 1.0)
+				if d > 1.0 or d < 0.35 or h < 0.5:   # sparse: about half the cells lit at a time
+					continue
+				var a := (1.0 - d) * (1.0 - d) * (0.5 + 0.5 * h)
+				var c: Color = gc if h > 0.62 else Color(1, 1, 0.4)
+				c.a = a * 0.55
+				var x0 := (gx + n) * cell + 1
+				var y0 := (gy + n) * cell + 1
+				img.fill_rect(Rect2i(x0, y0, cell - 2, cell - 2), c)
+		frames.append(ImageTexture.create_from_image(img))
+	_px_cache[key] = frames
+	return frames
+
+
+static var _eyes := {}
+
+## A Wisp's scowling eye at unit size: an oval with the top sliced off at a
+## slant (low toward the middle). side -1 left, 1 right.
+static func _eye(side: float) -> PackedVector2Array:
+	if not _eyes.has(side):
+		var pts := PackedVector2Array()
+		for i in 28:
+			var t := TAU * i / 28.0
+			var p := Vector2(cos(t) * 0.16, sin(t) * 0.22)
+			# Cut line: y = -0.02 at the inner edge, -0.26 at the outer edge.
+			p.y = maxf(p.y, lerpf(-0.02, -0.26, (side * p.x / 0.16 + 1.0) / 2.0))
+			pts.append(p)
+		_eyes[side] = pts
+	return _eyes[side]
 
 
 ## A few square pixels breaking off and drifting up and away, in neon yellow,
@@ -1179,16 +1209,15 @@ func _draw_skull(s: float, alpha: float) -> void:
 	draw_arc(Vector2(0, -s * 0.12), s * 0.62, PI * 1.08, PI * 1.92 + PI, 28, c, w, true)
 	var jl := Vector2(-s * 0.36, s * 0.5)
 	var jr := Vector2(s * 0.36, s * 0.5)
-	draw_line(Vector2(-s * 0.6, s * 0.18), jl, c, w, true)
-	draw_line(Vector2(s * 0.6, s * 0.18), jr, c, w, true)
-	draw_line(jl, Vector2(-s * 0.24, s * 0.66), c, w, true)
-	draw_line(jr, Vector2(s * 0.24, s * 0.66), c, w, true)
-	draw_line(Vector2(-s * 0.24, s * 0.66), Vector2(s * 0.24, s * 0.66), c, w, true)
+	var segs := PackedVector2Array([Vector2(-s * 0.6, s * 0.18), jl, Vector2(s * 0.6, s * 0.18), jr,
+		jl, Vector2(-s * 0.24, s * 0.66), jr, Vector2(s * 0.24, s * 0.66),
+		Vector2(-s * 0.24, s * 0.66), Vector2(s * 0.24, s * 0.66),
+		Vector2(-s * 0.08, s * 0.38), Vector2(0, s * 0.27), Vector2(s * 0.08, s * 0.38), Vector2(0, s * 0.27)])
 	for i in 4:
 		var x := lerpf(-0.18, 0.18, i / 3.0) * s
-		draw_line(Vector2(x, s * 0.5), Vector2(x, s * 0.66), c, w * 0.8, true)
-	draw_line(Vector2(-s * 0.08, s * 0.38), Vector2(0, s * 0.27), c, w, true)
-	draw_line(Vector2(s * 0.08, s * 0.38), Vector2(0, s * 0.27), c, w, true)
+		segs.append(Vector2(x, s * 0.5))
+		segs.append(Vector2(x, s * 0.66))
+	draw_multiline(segs, c, w)   # one batch instead of a dozen lines
 
 
 func _draw_smoulder() -> void:
@@ -1244,16 +1273,8 @@ func _draw_dark() -> void:
 	# Pale glowing eyes with the same scowl as every Wisp.
 	var look: Vector2 = (-world).normalized() * s * 0.07
 	var eye := Color("#e9e0ff", alpha)
-	for side in [-1.0, 1.0]:
-		var c := Vector2(side * s * 0.34, s * 0.08) + look
-		var pts := PackedVector2Array()
-		for i in 28:
-			var t := TAU * i / 28.0
-			var p := Vector2(cos(t) * s * 0.16, sin(t) * s * 0.22)
-			var cut := lerpf(-0.02, -0.26, (side * p.x / (s * 0.16) + 1.0) / 2.0) * s
-			p.y = maxf(p.y, cut)
-			pts.append(c + p)
-		draw_colored_polygon(pts, eye)
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(Transform2D(0.0, Vector2(s, s), 0.0, Vector2(side * s * 0.34, s * 0.08) + look) * _eye(side), eye)
 	draw_set_transform(Vector2.ZERO)
 	# (Boss health shows in the HUD boss bar.)
 
@@ -3229,12 +3250,14 @@ static func _glow_tex() -> Texture2D:
 	return _glow
 
 
+static var _circle24 := PackedVector2Array()
+
 func _oval(c: Vector2, rx: float, ry: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 24:
-		var a := TAU * i / 24.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_colored_polygon(pts, col)
+	if _circle24.is_empty():
+		for i in 24:
+			var a := TAU * i / 24.0
+			_circle24.append(Vector2(cos(a), sin(a)))
+	draw_colored_polygon(Transform2D(0.0, Vector2(rx, ry), 0.0, c) * _circle24, col)
 
 
 func _oval_ring(c: Vector2, rx: float, ry: float, col: Color) -> void:

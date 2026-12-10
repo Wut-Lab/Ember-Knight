@@ -88,13 +88,33 @@ func _drop(rad: float) -> float:
 ## World position `dist` units along path `i` (from the dark toward the fire).
 func path_point(i: int, dist: float) -> Vector2:
 	var pts := paths[i]
-	var left := dist
-	for k in range(1, pts.size()):
-		var seg := pts[k].distance_to(pts[k - 1])
-		if left <= seg:
-			return pts[k - 1].lerp(pts[k], left / maxf(seg, 0.001))
-		left -= seg
-	return pts[pts.size() - 1]
+	var cum := _cum_lengths(i)
+	if dist <= 0.0:
+		return pts[0]
+	var k := cum.bsearch(dist)   # first point at or past dist (a native search, not a walk)
+	if k >= pts.size():
+		return pts[pts.size() - 1]
+	var seg := cum[k] - cum[k - 1]
+	return pts[k - 1].lerp(pts[k], (dist - cum[k - 1]) / maxf(seg, 0.001))
+
+
+var _cum: Array[PackedFloat64Array] = []
+
+## Distance along trail i at each of its points (built once per trail).
+func _cum_lengths(i: int) -> PackedFloat64Array:
+	while _cum.size() < paths.size():
+		_cum.append(PackedFloat64Array())
+	if _cum[i].size() != paths[i].size():
+		var pts := paths[i]
+		var c := PackedFloat64Array()
+		c.resize(pts.size())
+		var acc := 0.0
+		c[0] = 0.0
+		for k in range(1, pts.size()):
+			acc += pts[k].distance_to(pts[k - 1])
+			c[k] = acc
+		_cum[i] = c
+	return _cum[i]
 
 
 ## How lit a world point is, 0 (dark) .. 1 (by the fire).

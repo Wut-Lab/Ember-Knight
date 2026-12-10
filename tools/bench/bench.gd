@@ -12,6 +12,9 @@ var _dsum := 0.0
 var _label := ""
 var _shot := ""
 var _shot_at := 6.0
+var _swarm := ""          ## --swarm=kind: keep --count of these alive (plus whatever the wave sends)
+var _count := 40
+var _battle = null
 
 func _ready() -> void:
 	var boss := "dark_wisp"
@@ -22,7 +25,10 @@ func _ready() -> void:
 		if a.begins_with("--shot="): _shot = a.trim_prefix("--shot=")
 		if a.begins_with("--shot-at="): _shot_at = a.trim_prefix("--shot-at=").to_float()
 		if a.begins_with("--secs="): _secs = a.trim_prefix("--secs=").to_float()
-	_label = boss
+		if a.begins_with("--swarm="): _swarm = a.trim_prefix("--swarm=")
+		if a.begins_with("--count="): _count = a.trim_prefix("--count=").to_int()
+	if _swarm != "": boss = "none"
+	_label = boss if _swarm == "" else "%s x%d" % [_swarm, _count]
 	Run.dev_setup = {"night": night, "wave": 0 if boss == "none" else 2, "boss": "" if boss == "none" else boss,
 		"dice": ["ember", "ember", "ember", "ember", "ember", "ember"], "oaths": []}
 	get_parent().remove_child.call_deferred(self)
@@ -33,6 +39,16 @@ func _ready() -> void:
 	get_tree().create_timer(3.0).timeout.connect(func(): set_process(true))
 
 func _process(delta: float) -> void:
+	if _swarm != "":
+		if _battle == null:
+			_battle = _find_battle(get_tree().root)
+		if _battle == null or not _battle.fighting:
+			return
+		Run.flame = Run.max_flame
+		var alive := 0
+		for sp in _battle.spirits:
+			if sp.kind == _swarm and not sp.dead: alive += 1
+		if alive < _count: _battle._spawn(_swarm)
 	_t += delta
 	_proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	_frame.append(delta * 1000.0)
@@ -64,3 +80,10 @@ func _kinds() -> String:
 	for n in get_tree().get_nodes_in_group("spirits"):
 		d[n.kind] = d.get(n.kind, 0) + 1
 	return str(d)
+
+func _find_battle(n: Node):
+	if "spirits" in n and n.has_method("_spawn"): return n
+	for c in n.get_children():
+		var b = _find_battle(c)
+		if b != null: return b
+	return null
