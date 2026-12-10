@@ -363,7 +363,7 @@ static func _limb(ci: CanvasItem, pts: PackedVector2Array, w0: float, w1: float,
 			ci.draw_line(pts[k] - n * w * 0.45, pts[k + 1] - n * w2 * 0.45, rim, 1.0, true)
 
 
-## The Font-Keeper: a small hooded woman, a lantern-warm smile under the hood.
+## The Font-Keeper: a small hooded woman, kind eyes glinting under the hood.
 ## Lit like everyone in camp: the cloak shadowed on her left, moonlit on her right.
 ## `tip` (a Vector2 or null): where her arm points.
 static func draw_keeper(ci: CanvasItem, feet: Vector2, time: float, tip = null) -> void:
@@ -386,7 +386,6 @@ static func draw_keeper(ci: CanvasItem, feet: Vector2, time: float, tip = null) 
 	ci.draw_circle(head + Vector2(0, 2), 7.0, Color("#1a1420"))   # the shadow in the hood
 	ci.draw_circle(head + Vector2(-2.5, 1), 1.3, Color("#ffd9a0"))   # kind eyes
 	ci.draw_circle(head + Vector2(2.5, 1), 1.3, Color("#ffd9a0"))
-	ci.draw_arc(head + Vector2(0, 4), 3.0, 0.3, PI - 0.3, 8, Color("#ffd9a0", 0.8), 1.0)   # the smile
 	var shoulder := feet + Vector2(-6 + sway, -46)
 	if tip != null:   # arm out toward a font
 		var dir: Vector2 = (tip - shoulder).normalized()

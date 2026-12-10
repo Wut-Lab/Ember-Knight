@@ -69,6 +69,7 @@ func _build(title: String, color: Color, intro: String, options: Array) -> void:
 		_row.add_child(c)
 		cards.append(c)
 	cards[0].grab_focus.call_deferred()
+	_fit_cards(cards)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", Style.MUTE)
 	_status.add_theme_font_size_override("font_size", 20)
@@ -96,10 +97,24 @@ func _reoffer(text: String, options: Array) -> void:
 		_row.add_child(c)
 		cards.append(c)
 	cards[0].grab_focus.call_deferred()
+	_fit_cards(cards)
 	_update_status()
 	if Run.autoplay:
 		var pick: Button = cards[Run.rng.randi() % cards.size()]
 		get_tree().create_timer(1.2).timeout.connect(pick.emit_signal.bind("pressed"))
+
+
+## Grows a row of cards to fit their tallest text (a two-line title and a long
+## description would spill out of the card), once the labels have wrapped.
+func _fit_cards(cards: Array) -> void:
+	await get_tree().process_frame
+	var need := 160.0
+	for c in cards:
+		if is_instance_valid(c):
+			need = maxf(need, (c.get_child(0) as Control).get_combined_minimum_size().y + 24.0)
+	for c in cards:
+		if is_instance_valid(c):
+			c.custom_minimum_size.y = need
 
 
 ## Shows the outcome, then a card to go on.

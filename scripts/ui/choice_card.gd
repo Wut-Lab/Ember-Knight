@@ -22,6 +22,7 @@ static func make(title: String, desc: String, width := 260.0) -> Button:
 	t.add_theme_font_override("font", Style.display_font(600))
 	t.add_theme_font_size_override("font_size", 30)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long name takes a second line
+	t.add_theme_constant_override("line_spacing", -12)   # the display font's lines sit far apart
 	t.custom_minimum_size = Vector2(width - 32, 0)
 	t.add_theme_color_override("font_color", Style.ACCENT)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
