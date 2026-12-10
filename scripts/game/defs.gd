@@ -90,6 +90,12 @@ const DICE := {
 	## Soot Die (bought for 40 Essence, SHOP_DICE): built for the Ash Oaths. Ashes
 	## left showing pay out; Ash Wards catch you if that gamble goes wrong.
 	"soot": {"name": "Soot Die", "faces": ["ward", "ashes", "spark", "torch", "ashes", "ward"]},
+	## Ember Pit Die (bought for 40 Essence, SHOP_DICE): Torches with a Pine Log to
+	## stretch them, a Cinder Spitter, and Ashes for the Ash Oaths.
+	"ember_pit": {"name": "Ember Pit Die", "faces": ["torch", "ashes", "cinder", "pine", "ashes", "torch"]},
+	## Scorched Die (unlocked by rolling 75 Ashes or Cinder Spitters): Spitter volleys
+	## hit three spirits, and the Brazier sets every one of them smouldering.
+	"scorched": {"name": "Scorched Die", "faces": ["cinder+", "brazier", "ashes", "ward", "pine", "cinder"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
@@ -182,7 +188,7 @@ const OATHS := {
 		"desc": "Embers find new fuel.\n\nWhen a smouldering spirit is banished, its burn jumps to the nearest spirit close by, fresh and at full strength. A burn jumps at most 3 times.",
 	},
 	"healing_ash": {
-		"needs": ["ashes"],
+		"needs": ["ashes", "cinder"],
 		"rarity": "common",
 		"name": "Oath of the Healing Ash",
 		"icon": "ash_heal",
@@ -198,7 +204,7 @@ const OATHS := {
 		"desc": "The fire grows stronger the longer it burns.\n\nKindle and Pine Logs put on the fire heal +1 flame for every two nights passed (at least +1, at most +4).",
 	},
 	"ash_buckets": {
-		"needs": ["ashes"],
+		"needs": ["ashes", "cinder"],
 		"rarity": "common",
 		"name": "Oath of Ash Buckets",
 		"icon": "ash_heal",
@@ -206,7 +212,7 @@ const OATHS := {
 		"desc": "Sweep the ashes back into the fire.\n\nWhen a wave starts, each Ashes die still showing heals 1 flame.",
 	},
 	"banked_fire": {
-		"needs": ["ashes"],
+		"needs": ["ashes", "cinder"],
 		"rarity": "rare",
 		"name": "Oath of the Banked Fire",
 		"icon": "hearth",
@@ -358,7 +364,7 @@ const OATHS := {
 		"desc": "When the fire falters, the walls rise.\n\nWhen an Ash Ward pulses, every Ember Wall is mended to full, and a level-1 Ember Wall rises across each trail that has none, about 200 from the fire. Unlocked by buying the Watchman's Die.",
 	},
 	"ash_clouds": {
-		"needs": ["ashes"],
+		"needs": ["ashes", "cinder"],
 		"name": "Oath of Ash Clouds",
 		"rarity": "uncommon",
 		"icon": "ash_cloud",
@@ -479,10 +485,11 @@ const OATHS := {
 ## Oaths that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
 const LOCKED_OATHS := ["dawn_offerings", "steady_hands", "ash_clouds", "gambler", "warmth", "ashen_rampart"]
 ## Dice that only reach the Dawn Offerings once unlocked (Defs.UNLOCKS).
-const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox"]
+const LOCKED_DICE := ["crazy", "mender", "stalwart", "tinderbox", "scorched"]
 ## Single dice sold in the Caravan's Dice tab: only offered at dawn once bought.
 const SHOP_DICE := {
 	"hearth": {"cost": 50, "desc": "A little of everything, and a Spark to speed it up."},
+	"ember_pit": {"cost": 40, "desc": "Torches with a Pine Log to stretch them, and a Cinder Spitter for the close ones."},
 	"soot": {"cost": 40, "desc": "Leave the Ashes showing for the Ash Oaths; the Wards catch you if it goes wrong."},
 	"watchman": {"cost": 70, "desc": "Hold the line. Walls and steam stall them; a Ward for the bad moments.", "unlocks": "ashen_rampart"},
 }
@@ -548,6 +555,8 @@ const UNLOCKS := {
 		"hint": "Roll 50 Ashes."},
 	"mender": {"type": "die", "ref": "mender", "stat": "flame_healed", "goal": 200,
 		"hint": "Heal 200 flame across all runs."},
+	"scorched": {"type": "die", "ref": "scorched", "stat": "ash_faces_rolled", "goal": 75,
+		"hint": "Roll 75 Ashes or Cinder Spitters."},
 	"tinderbox": {"type": "die", "ref": "tinderbox", "stat": "big_banish_waves", "goal": 1,
 		"hint": "Banish 15 spirits in one wave."},
 	"gambler": {"type": "oath", "ref": "gambler", "stat": "big_reroll_waves", "goal": 1,
