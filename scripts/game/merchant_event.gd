@@ -17,6 +17,7 @@ var _split: BoxContainer   ## merchant | shop (side by side; stacked in portrait
 var _stall: Control        ## the merchant's space (placeholder)
 var _shop: VBoxContainer
 var _cards: Array = []
+var _shelves: Array = []   ## shelf labels and rows, hidden once a choice is made
 var _rows: Array = []   ## each shelf's cards, fitted to their own tallest
 var _bought := false
 
@@ -60,14 +61,14 @@ func _ready() -> void:
 	_art = _stall   # road_event redraws _art each frame
 	_shop = VBoxContainer.new()
 	_shop.alignment = BoxContainer.ALIGNMENT_CENTER
-	_shop.add_theme_constant_override("separation", 10)
+	_shop.add_theme_constant_override("separation", 6)
 	_shop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_split.add_child(_shop)
 	var h := Label.new()
 	h.text = "Merchant"
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_theme_font_override("font", Style.display_font())
-	h.add_theme_font_size_override("font_size", 50)
+	h.add_theme_font_size_override("font_size", 44)
 	h.add_theme_color_override("font_color", LANTERN)
 	_shop.add_child(h)
 	_sub = Label.new()
@@ -77,40 +78,63 @@ func _ready() -> void:
 	_sub.custom_minimum_size.x = 800
 	_sub.add_theme_font_size_override("font_size", 21)
 	_shop.add_child(_sub)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_color", LANTERN.darkened(0.15))
+	_status.add_theme_font_size_override("font_size", 20)
+	_shop.add_child(_status)   # flame and Essence up top, where they're always in view
 	_row = HFlowContainer.new()   # unused shelf slot road_event expects; holds the result card
 	_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shelf("DICE", _die_cards(_stock_dice()))
 	_shelf("OATHS", _oath_cards(_stock_oaths()))
-	var mend := ChoiceCard.make("Mend", "Trade a die from your bag:  +%d flame" % roundi(MEND), 390.0)
+	var mend := ChoiceCard.make("Mend", "Trade a die from your bag:  +%d flame" % roundi(MEND), 250.0)
 	mend.pressed.connect(_mend)
-	var leave := ChoiceCard.make("Ride On", "Tip your hat and keep going.", 390.0)
-	leave.pressed.connect(func(): _buy(leave, func(): _result("You tip your hat and ride on.")))
-	_shelf("", [mend, leave])
+	var leave := ChoiceCard.make("Ride On", "Tip your hat and keep going.", 250.0)
+	leave.pressed.connect(func(): _buy(leave, 0, func(): _result("You tip your hat and ride on.")))
+	_shelf("", [mend, _dust_card(), leave])
 	_shop.add_child(_row)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.add_theme_color_override("font_color", Style.MUTE)
-	_status.add_theme_font_size_override("font_size", 20)
-	_shop.add_child(_status)
 	_update_status()
 	_fit_rows()
-	if not _cards.is_empty():
-		_cards[0].grab_focus.call_deferred()
+	var first := _cards.filter(func(c): return not c.disabled)
+	if not first.is_empty():
+		first[0].grab_focus.call_deferred()
 	if Run.autoplay:
-		var pick: Button = _cards[Run.rng.randi() % _cards.size()]
+		var open := _cards.filter(func(c): return not c.disabled)
+		var pick: Button = open[Run.rng.randi() % open.size()]
 		get_tree().create_timer(1.2).timeout.connect(pick.emit_signal.bind("pressed"))
 
 
+func _update_status() -> void:
+	_status.text = "Flame %d / %d   ·   Essence %d" % [roundi(Run.flame), roundi(Run.max_flame), Profile.purse]
+
+
 func _stock_dice() -> Array:
-	var open := Defs.MERCHANT_DICE.filter(func(id): return Run.pool.count(id) < Defs.MAX_DIE_COPIES)
-	open.shuffle()
-	return open.slice(0, SHELF)
+	return _pick3(Defs.MERCHANT_DICE.filter(func(id): return Run.copies(id) < Defs.MAX_DIE_COPIES))
 
 
 func _stock_oaths() -> Array:
-	var open := Defs.MERCHANT_OATHS.filter(func(id): return not Run.has_oath(id))
-	open.shuffle()
-	return open.slice(0, SHELF)
+	return _pick3(Defs.MERCHANT_OATHS.filter(func(id): return not Run.has_oath(id)))
+
+
+func _pick3(open: Array) -> Array:
+	var out := []
+	while out.size() < SHELF and not open.is_empty():
+		out.append(open.pop_at(Run.rng.randi() % open.size()))
+	return out
+
+
+## The price line under a card; greyed out when the purse can't cover it.
+func _price(c: Button, price: int) -> void:
+	var d: Label = c.get_child(0).get_child(c.get_child(0).get_child_count() - 1)
+	d.text += "\n%d Essence" % price
+	if Profile.purse < price:
+		d.text += "  (you have %d)" % Profile.purse
+		_grey(c)
+
+
+func _grey(c: Button) -> void:
+	c.disabled = true
+	c.modulate = Color(0.75, 0.75, 0.75, 0.6)
 
 
 ## A labelled shelf of cards.
@@ -122,16 +146,18 @@ func _shelf(title: String, cards: Array) -> void:
 		lab.add_theme_color_override("font_color", Style.MUTE)
 		lab.add_theme_font_size_override("font_size", 18)
 		_shop.add_child(lab)
+		_shelves.append(lab)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("h_separation", 16)
-	row.add_theme_constant_override("v_separation", 12)
+	row.add_theme_constant_override("v_separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for c in cards:
 		c.custom_minimum_size.y = 0
 		row.add_child(c)
 		_cards.append(c)
 	_shop.add_child(row)
+	_shelves.append(row)
 	_rows.append(cards)
 
 
@@ -141,7 +167,7 @@ func _fit_rows() -> void:
 	for cards in _rows:
 		var need := 64.0
 		for c in cards:
-			need = maxf(need, (c.get_child(0) as Control).get_combined_minimum_size().y + 20.0)
+			need = maxf(need, (c.get_child(0) as Control).get_combined_minimum_size().y + 22.0)
 		for c in cards:
 			c.custom_minimum_size.y = need
 
@@ -150,6 +176,7 @@ func _die_cards(ids: Array) -> Array:
 	var out := []
 	for id in ids:
 		var d: Dictionary = Defs.DICE[id]
+		var price := Defs.merchant_die_price(id)
 		var c := ChoiceCard.make(d["name"], DawnScreen._tally(d["faces"]), 250.0)
 		var pic := DrawProxy.new()   # the die itself, above its name
 		pic.custom_minimum_size = Vector2(0, 46)
@@ -158,7 +185,8 @@ func _die_cards(ids: Array) -> Array:
 		pic.draw_fn = func(ci): DieView.draw_die(ci, Vector2(ci.size.x / 2, 24), 38.0, faces, 0, false, false, _t)
 		c.get_child(0).add_child(pic)
 		c.get_child(0).move_child(pic, 0)
-		c.pressed.connect(func(): _buy(c, func():
+		_price(c, price)
+		c.pressed.connect(func(): _buy(c, price, func():
 			Run.pool.append(id)
 			_result("He wraps the %s in oilcloth and presses it into your hand." % d["name"])))
 		out.append(c)
@@ -172,7 +200,9 @@ func _oath_cards(ids: Array) -> Array:
 		var rar: Dictionary = Defs.RARITY[o.get("rarity", "common")]
 		var c := ChoiceCard.make(o["name"], "%s Oath:  %s" % [rar["name"], o["short"]], 250.0)
 		(c.get_child(0).get_child(0) as Label).add_theme_color_override("font_color", rar["color"])
-		c.pressed.connect(func(): _buy(c, func():
+		var price: int = Defs.MERCHANT_OATH_PRICE[o.get("rarity", "common")]
+		_price(c, price)
+		c.pressed.connect(func(): _buy(c, price, func():
 			Run.oaths.append(id)
 			_result("You swear the %s. He nods, as if he knew you would." % o["name"])))
 		out.append(c)
@@ -180,13 +210,12 @@ func _oath_cards(ids: Array) -> Array:
 
 
 ## One purchase: the chosen card stays lit, the rest fade.
-func _buy(card: Button, then: Callable) -> void:
-	if _bought:
+func _buy(_card: Button, price: int, then: Callable) -> void:
+	if _bought or not Profile.spend_purse(price):
 		return
 	_bought = true
-	for c in _cards:
-		c.disabled = true
-		c.modulate.a = 1.0 if c == card else 0.35
+	for n in _shelves:   # the shelf gives way to the outcome and Onward
+		n.visible = false
 	AudioDirector.play_sfx("chime", -4.0)
 	then.call()
 
@@ -195,32 +224,90 @@ func _buy(card: Button, then: Callable) -> void:
 func _mend() -> void:
 	if _bought:
 		return
-	var kinds := []
-	for id in Run.pool:
-		if not id in kinds:
-			kinds.append(id)
-	_sub.text = "\"Any die will do. I'll find it a home.\"  Which do you give up?"
+	_step("\"Any die will do. I'll find it a home.\"  Which do you give up?",
+		Run.bag_kinds().map(func(id): return [Run.die_name(id), "x%d in your bag" % Run.owned(id), func():
+			_bought = false
+			_buy(null, 0, func():
+				Run.pool.erase(id)
+				Run.loadout.erase(id)
+				Run.heal(MEND)
+				_result("You hand over the %s. The fire drinks deep." % Run.die_name(id)))]))
+
+
+## Moth Dust: one face of one bag die gains a "+" (blank -> "+" -> "++"),
+## for flame. A die takes it at most MOTH_DUST_MAX times; never on Ashes.
+func _dust_card() -> Button:
+	var c := ChoiceCard.make("Moth Dust", "Dust one face of a die in your bag:  it gains a \"+\".\n%d flame" % roundi(Defs.MOTH_DUST_FLAME), 250.0)
+	c.pressed.connect(_moth_dust)
+	var d: Label = c.get_child(0).get_child(1)
+	if Run.flame <= Defs.MOTH_DUST_FLOOR:
+		d.text = "He folds his wings over the jar.  \"Not tonight, friend. I like you alive.\""
+		_grey(c)
+	elif _dustable().is_empty():
+		d.text = "\"Your dice are dusted as deep as they'll go.\""
+		_grey(c)
+	return c
+
+
+## Bag entries that can still take dust.
+func _dustable() -> Array:
+	return Run.bag_kinds().filter(func(id): return Run.dust.get(id, []).size() < Defs.MOTH_DUST_MAX and not _faces_to_dust(id).is_empty())
+
+
+## A die's faces that can take dust: [face, index of its first copy], one per kind.
+func _faces_to_dust(id: String) -> Array:
+	var out := []
+	var seen := []
+	var faces := Run.die_faces(id)
+	for i in faces.size():
+		var f: String = faces[i]
+		if Defs.base_face(f) != "ashes" and Defs.face_levels(f) < 3 and not f in seen:
+			seen.append(f)
+			out.append([f, i])
+	return out
+
+
+func _moth_dust() -> void:
+	if _bought:
+		return
+	_step("He unstoppers a jar of silver dust.  \"Which die, friend?\"",
+		_dustable().map(func(id): return [Run.die_name(id), DawnScreen._tally(Run.die_faces(id)), func(): _dust_face(id)]))
+
+
+func _dust_face(id: String) -> void:
+	_step("\"And which face?\"", _faces_to_dust(id).map(func(e):
+		var name: String = Defs.FACE_INFO[Defs.base_face(e[0])]["name"]
+		return [name + "+".repeat(Defs.face_levels(e[0]) - 1), "becomes  " + name + "+".repeat(Defs.face_levels(e[0])), func():
+			_bought = false
+			_buy(null, 0, func():
+				Run.flame = maxf(1.0, Run.flame - Defs.MOTH_DUST_FLAME)
+				var tag := Run.dust_face(id, e[1])
+				_result("He breathes the dust onto your die. It glitters, then settles: your %s." % Run.die_name(tag)))]))
+
+
+## A second step (Mend, Moth Dust): the shelf waits greyed behind a row of
+## choices. opts: [title, desc, Callable].
+func _step(text: String, opts: Array) -> void:
+	_bought = true
+	_sub.text = text
+	for n in _shelves:   # the shelf gives way to this choice
+		n.visible = false
 	for c in _row.get_children():
 		c.queue_free()
-	var opts := []
-	for id in kinds:
-		var c := ChoiceCard.make(Defs.DICE[id]["name"], "x%d in your bag" % Run.pool.count(id), 190.0)
-		c.pressed.connect(func():
-			for o in opts:
-				o.queue_free()
-			_bought = false
-			_buy(null, func():
-				Run.pool.erase(id)
-				Run.heal(MEND)
-				_result("You hand over the %s. The fire drinks deep." % Defs.DICE[id]["name"])))
+	var made := []
+	for o in opts:
+		var c := ChoiceCard.make(o[0], o[1], 200.0)
+		c.custom_minimum_size.y = 80
+		c.pressed.connect(o[2])
 		_row.add_child(c)
-		opts.append(c)
-	for c in _cards:   # the shelf waits behind the choice
-		c.disabled = true
-		c.modulate.a = 0.35
-	_bought = true
-	if Run.autoplay:
-		get_tree().create_timer(1.2).timeout.connect(opts[0].emit_signal.bind("pressed"))
+		made.append(c)
+	_row.add_theme_constant_override("h_separation", 12)
+	_row.add_theme_constant_override("v_separation", 12)
+	_fit_cards(made)
+	if not made.is_empty():
+		made[0].grab_focus.call_deferred()
+	if Run.autoplay and not made.is_empty():
+		get_tree().create_timer(1.2).timeout.connect(made[0].emit_signal.bind("pressed"))
 
 
 ## Portrait: the merchant stands above his shop.

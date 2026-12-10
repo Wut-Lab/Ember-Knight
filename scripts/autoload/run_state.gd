@@ -48,6 +48,7 @@ var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for t
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
 var kit := ""                  ## Defs.KITS id picked at the start ("" = Default)
+var dust := {}                 ## Moth Dust: "<die id>~<n>" (its own bag slot) -> face indices dusted (a "+" each, max 2)
 var essence_earned := 0        ## Essence earned this run (History)
 var best_wave := 0             ## most spirits banished in one wave this run (History)
 var fell_to := ""              ## the last spirit kind to hurt the fire (History: what put it out)
@@ -114,6 +115,7 @@ func new_run() -> void:
 	spare_parts = 0
 	kit = ""
 	essence_earned = 0
+	dust = {}
 	best_wave = 0
 	fell_to = ""
 	forged = []
@@ -170,7 +172,7 @@ func kit_offer() -> Array:
 func apply_loadout() -> void:
 	dice.clear()
 	for id in loadout:
-		dice.append(Array(Defs.DICE[id]["faces"]).duplicate())
+		dice.append(die_faces(id))
 	_apply_forge()
 
 
@@ -179,10 +181,10 @@ func apply_loadout() -> void:
 func _apply_forge() -> void:
 	if not has_rider("smith"):
 		return
-	if forged.size() != 2 or not forged[0] in loadout or not _forgeable(Defs.DICE[forged[0]]["faces"][int(forged[1])]):
+	if forged.size() != 2 or not forged[0] in loadout or not _forgeable(die_faces(forged[0])[int(forged[1])]):
 		var options := []
 		for id in loadout:
-			var faces: Array = Defs.DICE[id]["faces"]
+			var faces: Array = die_faces(id)
 			for j in faces.size():
 				if _forgeable(faces[j]) and not [id, j] in options:
 					options.append([id, j])
@@ -202,14 +204,69 @@ static func _forgeable(f: String) -> bool:
 func forge_text() -> String:
 	if forged.size() != 2:
 		return ""
-	var f: String = Defs.DICE[forged[0]]["faces"][int(forged[1])] + "+"
-	var die: String = Defs.DICE[forged[0]]["name"]
+	var f: String = die_faces(forged[0])[int(forged[1])] + "+"
+	var die: String = die_name(forged[0])
 	return "%s%s on %s %s" % [Defs.FACE_INFO[Defs.base_face(f)]["name"], "+".repeat(Defs.face_levels(f) - 1),
 		"an" if die[0] in "AEIOU" else "a", die]
 
 
+## Bag entries exactly matching id (a dusted die is its own entry).
 func owned(id: String) -> int:
 	return pool.count(id)
+
+
+## Dice of this kind in the bag, dusted copies included (the 3-copy rule).
+func copies(kind: String) -> int:
+	return pool.filter(func(x): return die_base(x) == kind).size()
+
+
+## A bag entry's die kind: "torch~2" (a dusted Torchbearer Die) -> "torch".
+static func die_base(id: String) -> String:
+	return id.get_slice("~", 0)
+
+
+## A bag entry's faces, Moth Dust included.
+func die_faces(id: String) -> Array:
+	var faces: Array = Array(Defs.DICE.get(die_base(id), {}).get("faces", [])).duplicate()
+	for i in dust.get(id, []):
+		faces[int(i)] += "+"
+	return faces
+
+
+## A bag entry's name: "Torchbearer Die+" once dusted, "++" twice.
+func die_name(id: String) -> String:
+	return Defs.DICE[die_base(id)]["name"] + "+".repeat(dust.get(id, []).size())
+
+
+## Unique bag entries, in the game's die order (dusted copies after their kind).
+func bag_kinds() -> Array:
+	var out := []
+	for k in Defs.DICE.keys():
+		for id in pool:
+			if die_base(id) == k and not id in out:
+				out.append(id)
+	return out
+
+
+## Moth Dust: one face of one bag die gains a "+". The die becomes its own
+## entry (its own bag slot) if it wasn't already. Returns the entry's id.
+func dust_face(id: String, face: int) -> String:
+	var tag := id
+	if not dust.has(id):
+		var n := 1
+		while dust.has("%s~%d" % [die_base(id), n]) or ("%s~%d" % [die_base(id), n]) in pool:
+			n += 1
+		tag = "%s~%d" % [die_base(id), n]
+		pool[pool.find(id)] = tag
+		var li := loadout.find(id)
+		if forged.size() == 2 and forged[0] == id and li != -1:   # the Smith's "+" stays on this copy
+			forged[0] = tag
+		if li != -1:
+			loadout[li] = tag
+		dust[tag] = []
+	dust[tag].append(face)
+	apply_loadout()
+	return tag
 
 
 func has_rider(id: String) -> bool:
@@ -367,7 +424,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -388,7 +445,8 @@ func checkpoint() -> void:
 	_checkpoint["night_flames"] = night_flames.duplicate()
 	_checkpoint["riders"] = riders.duplicate()
 	for k in EXTRA_KEYS:
-		_checkpoint[k] = get(k).duplicate() if get(k) is Array else get(k)
+		_checkpoint[k] = get(k).duplicate(true) if get(k) is Array or get(k) is Dictionary else get(k)
+	_checkpoint["purse"] = Profile.purse   # replaying a night from the save can't earn its Essence twice
 	# The RNG is saved too, so Save and Quit can't reroll anything (fog, ambush,
 	# wave modifiers, spawns, dice). Strings: JSON would round 64-bit ints.
 	_checkpoint["rng_seed"] = str(rng.seed)
@@ -428,9 +486,12 @@ func load_run() -> bool:
 	chosen_stops.assign(d["chosen_stops"])
 	spirits_banished = int(d["spirits_banished"])
 	nights_survived = int(d["nights_survived"])
+	dust = Dictionary(d.get("dust", {}))
+	if d.has("purse"):
+		Profile.purse = int(d["purse"])
 	pool.clear()
 	for id in d.get("pool", []):  # older saves have no pool: use the starter set
-		if Defs.DICE.has(id):
+		if Defs.DICE.has(die_base(id)):
 			pool.append(id)
 	if pool.size() < Defs.LOADOUT_SIZE:
 		pool.clear()

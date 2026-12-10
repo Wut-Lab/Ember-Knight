@@ -40,7 +40,7 @@ func _pick_die() -> void:
 	_picker.add_theme_constant_override("h_separation", 14)
 	_picker.add_theme_constant_override("v_separation", 14)
 	for id in Run.pool:
-		if Defs.DICE.has(id) and not id in _kinds:
+		if not id in _kinds:
 			_kinds.append(id)
 	# Faces filter above the dice; its panel opens to their right.
 	var col := VBoxContainer.new()
@@ -70,7 +70,7 @@ func _fill_picker() -> void:
 		_picker.remove_child(c)
 		c.queue_free()
 	for id in _filter.apply(_kinds):
-		var c := ChoiceCard.make(Defs.DICE[id]["name"], "Owned %d" % Run.pool.count(id), 210.0)
+		var c := ChoiceCard.make(Run.die_name(id), "Owned %d" % Run.pool.count(id), 210.0)
 		c.custom_minimum_size.y = 90
 		c.pressed.connect(_give.bind(id))
 		_picker.add_child(c)
@@ -81,17 +81,17 @@ func _fill_picker() -> void:
 func _give(id: String) -> void:
 	var back := ""
 	for d in Defs.dawn_dice(Run.rng, Run.pool):
-		if d != id:
+		if d != Run.die_base(id):
 			back = d
 			break
 	Run.pool.erase(id)   # one copy
 	_paid_to = 1.0
 	if back == "":   # nothing left in the river: he keeps it and lets you pass
-		_finish("He weighs your %s, drops it into the river, and poles you across." % Defs.DICE[id]["name"])
+		_finish("He weighs your %s, drops it into the river, and poles you across." % Run.die_name(id))
 		return
 	Run.pool.append(back)
 	AudioDirector.play_sfx("dice_roll", -4.0)
-	_finish("He drops your %s into the river and fishes out another, dripping: a %s.\n%s" % [Defs.DICE[id]["name"], Defs.DICE[back]["name"], _tally(Defs.DICE[back]["faces"])])
+	_finish("He drops your %s into the river and fishes out another, dripping: a %s.\n%s" % [Run.die_name(id), Run.die_name(back), _tally(Run.die_faces(back))])
 
 
 func _ford() -> void:

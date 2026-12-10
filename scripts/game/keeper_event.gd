@@ -58,8 +58,9 @@ func _offer(b: String, cost: float) -> void:
 	if old_oath != "" and Run.has_oath(old_oath):
 		Run.oaths.erase(old_oath)
 		if old_oath == "ash_queen":   # her die goes with her Oath
-			Run.pool.erase(Defs.ASH_QUEEN_DIE)
-			Run.loadout.erase(Defs.ASH_QUEEN_DIE)
+			for id in Run.pool.filter(func(x): return Run.die_base(x) == Defs.ASH_QUEEN_DIE).slice(0, 1):   # dusted or not
+				Run.pool.erase(id)
+				Run.loadout.erase(id)
 	var oath_id: String = Defs.FONT_OATHS.get(b, "")
 	if Defs.OATHS.has(oath_id) and not Run.has_oath(oath_id):
 		Run.oaths.append(oath_id)

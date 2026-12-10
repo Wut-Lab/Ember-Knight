@@ -98,7 +98,7 @@ func apply(ids: Array) -> Array:
 static func hits(id: String, fs: Array) -> int:
 	var n := 0
 	for f in fs:
-		n += Defs.face_count(Defs.DICE[id]["faces"], f)
+		n += Defs.face_count(Run.die_faces(id), f)
 	return n
 
 
@@ -115,7 +115,7 @@ func _faces() -> Array:
 	var out := []
 	for f in FILTERS:
 		for id in ids:
-			if Defs.face_count(Defs.DICE[id]["faces"], f[0]) > 0:
+			if Defs.face_count(Run.die_faces(id), f[0]) > 0:
 				out.append(f)
 				break
 	return out

@@ -129,6 +129,21 @@ const MERCHANT_DICE := ["torch", "blazing", "artillery", "woodpile", "healing", 
 	"forge", "fire_support", "pedlar", "fireside"]
 const MERCHANT_OATHS := ["simplicity", "warm_coals", "sturdy_stones", "roaring_forge", "bright_beacon", "deep_burns",
 	"giant_slayer", "crossfire", "healthy_nights", "shifting_embers", "long_road", "fine_wares"]
+## Merchant prices, paid from the run's Essence purse (Profile.purse).
+const MERCHANT_DIE_PRICE := [8, 11, 14]   ## plain; one "+" face; a "++" face or two "+" faces
+const MERCHANT_OATH_PRICE := {"common": 8, "uncommon": 12, "rare": 18}
+const MOTH_DUST_FLAME := 15.0   ## Moth Dust costs light, not Essence ...
+const MOTH_DUST_FLOOR := 50.0   ## ... and he won't sell it at this much flame or less
+const MOTH_DUST_MAX := 2        ## times one die can be dusted
+
+
+static func merchant_die_price(id: String) -> int:
+	var extra := 0
+	for f in DICE[id]["faces"]:
+		extra += face_levels(f) - 1
+	return MERCHANT_DIE_PRICE[mini(extra, 2)]
+
+
 const LONG_ROAD_GAIN := 2.0   ## Oath of the Long Road: max flame +this at each dawn ...
 const LONG_ROAD_CAP := 20.0   ## ... up to this much in all
 const FONT_DICE := ["ash"]   ## dice only an Oath from the Four Fonts gives
@@ -1001,6 +1016,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 
 ## Up to DAWN_DICE die kinds, leaving out any owned MAX_DIE_COPIES times.
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
+	dice_owned = dice_owned.map(func(x): return str(x).get_slice("~", 0))   # dusted dice count as their kind
 	var pool := []
 	for id in DICE:
 		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
@@ -1013,7 +1029,7 @@ static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 ## Dawn after a Swamp Turnpike night: one swamp die (SWAMP_DICE) and one from
 ## the normal pool.
 static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: Array = SWAMP_DICE) -> Array:
-	var bog := own.filter(func(id): return dice_owned.count(id) < MAX_DIE_COPIES)
+	var bog := own.filter(func(id): return Run.copies(id) < MAX_DIE_COPIES)
 	var out := []
 	if not bog.is_empty():
 		out.append(bog[rng.randi() % bog.size()])
@@ -1050,8 +1066,8 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 static func owned_faces() -> Dictionary:
 	var have := {}
 	for k in Run.pool:
-		have[k] = true
-		for f in DICE[k]["faces"]:
+		have[Run.die_base(k)] = true
+		for f in Run.die_faces(k):
 			have[base_face(f)] = true
 	return have
 
@@ -1547,7 +1563,7 @@ const LEG_REWARD_DIE := "ember"
 static func ap_focus() -> String:
 	var n := {}
 	for id in Run.pool:
-		for f in DICE.get(id, {}).get("faces", []):
+		for f in Run.die_faces(id):
 			var b := base_face(f)
 			if b != "ashes" and not b in FIRE_FACES and not b in SUPPORT_FACES:
 				n[b] = n.get(b, 0) + 1
@@ -1563,7 +1579,7 @@ static func ap_focus() -> String:
 static func ap_die_value(id: String) -> float:
 	var focus := ap_focus()
 	var v := 0.0
-	for f in DICE.get(id, {}).get("faces", []):
+	for f in Run.die_faces(id):
 		var b := base_face(f)
 		if b == "ashes":
 			continue
@@ -1818,7 +1834,7 @@ static func moira_spirits(night: int) -> Array:
 
 ## After banishing Moira: up to `n` Mist dice (unowned copies left) or Oaths (unsworn).
 static func mist_offer(rng: RandomNumberGenerator, kind: String, n: int = MIST_OFFER) -> Array:
-	var pool: Array = MIST_DICE.filter(func(id): return Run.pool.count(id) < MAX_DIE_COPIES) if kind == "die" \
+	var pool: Array = MIST_DICE.filter(func(id): return Run.copies(id) < MAX_DIE_COPIES) if kind == "die" \
 		else MIST_OATHS.filter(func(id): return not id in Run.oaths)
 	var out := []
 	while out.size() < n and not pool.is_empty():

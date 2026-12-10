@@ -378,7 +378,7 @@ func _recap_strip() -> Control:
 		{"icon": "flame", "value": absi(lost), "prefix": "−" if lost >= 0 else "+", "label": "flame lost" if lost >= 0 else "flame gained",
 			"note": "struck %d×" % r["hits"] if r["hits"] > 0 else "untouched!"},
 		{"icon": "wisp", "value": Run.spirits_banished - int(r["banished"]), "prefix": "", "label": "spirits banished", "note": ""},
-		{"icon": "gem", "value": Profile.essence - int(r["essence"]), "prefix": "+", "label": "Essence earned", "note": ""},
+		{"icon": "gem", "value": Profile.purse - int(r["essence"]), "prefix": "+", "label": "Essence earned", "note": ""},
 		{"icon": "hourglass", "value": roundi(r["low"]), "prefix": "", "label": "closest call", "note": "lowest flame"},
 	]
 	var p := DrawProxy.new()

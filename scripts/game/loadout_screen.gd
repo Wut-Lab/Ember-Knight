@@ -78,7 +78,7 @@ func _ready() -> void:
 	frow.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(frow)
 	_filter = FaceFilter.new(250.0)
-	_filter.source = func(): return Defs.DICE.keys().filter(func(id): return Run.owned(id) > 0)
+	_filter.source = func(): return Run.bag_kinds()
 	_filter.changed.connect(_refresh)
 	_filter.opened.connect(func(open: bool): _grid.columns = 3 if open else 5)
 	frow.add_child(_filter)
@@ -171,7 +171,7 @@ func _refresh() -> void:
 		c.queue_free()
 	_extra = 0.0
 	for id in _bag_ids():
-		if _name_lines(Defs.DICE[id]["name"]).size() > 1:
+		if _name_lines(Run.die_name(id)).size() > 1:
 			_extra = NAME_LINE
 	# Exactly two rows of cards show; the rest scroll.
 	_scroll.custom_minimum_size.y = 2 * (112 + _extra) + 40
@@ -190,7 +190,7 @@ func _refresh() -> void:
 
 ## Owned die kinds carrying any ticked face, those with the most of them first.
 func _bag_ids() -> Array:
-	return _filter.apply(Defs.DICE.keys().filter(func(id): return Run.owned(id) > 0))
+	return _filter.apply(Run.bag_kinds())
 
 
 func _slot_button(i: int) -> Button:
@@ -217,9 +217,9 @@ func _slot_button(i: int) -> Button:
 				ci.draw_arc(c, 40, a0, a0 + TAU / 32.0, 4, Color(1, 1, 1, 0.3), 3.0, true)
 			_text(ci, "Slot %d" % (i + 1), Vector2(0, 132), 170, 18, Style.MUTE)
 		else:
-			DieView.draw_die(ci, c, 76.0, Defs.DICE[id]["faces"], 0, true, false, 0.0)
+			DieView.draw_die(ci, c, 76.0, Run.die_faces(id), 0, true, false, 0.0)
 			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-			_text(ci, Defs.DICE[id]["name"], Vector2(0, 132), 170, 18, Style.FG)
+			_text(ci, Run.die_name(id), Vector2(0, 132), 170, 18, Style.FG)
 	b.add_child(art)
 	return b
 
@@ -282,20 +282,20 @@ func _bag_card(id: String) -> Button:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw_fn = func(ci: CanvasItem):
 		var e := _extra
-		DieView.draw_die(ci, Vector2(44, 56 + e * 0.5), 54.0, Defs.DICE[id]["faces"], 0, false, false, 0.0)
+		DieView.draw_die(ci, Vector2(44, 56 + e * 0.5), 54.0, Run.die_faces(id), 0, false, false, 0.0)
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		# A long name wraps to a second line; every card grows to match.
-		var lines := _name_lines(Defs.DICE[id]["name"])
+		var lines := _name_lines(Run.die_name(id))
 		var y0 := 30.0 + (e - (lines.size() - 1) * NAME_LINE) * 0.5
 		for k in lines.size():
 			_text(ci, lines[k], Vector2(82, y0 + k * NAME_LINE), 116, 17, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
 		ci.draw_set_transform(Vector2(0, e))
 		# Face tally: one small icon per face kind with its count, squeezed to fit.
-		var kinds := Defs.DIE_FACES.filter(func(f): return Defs.face_count(Defs.DICE[id]["faces"], f) > 0)
+		var kinds := Defs.DIE_FACES.filter(func(f): return Defs.face_count(Run.die_faces(id), f) > 0)
 		var step := minf(36.0, 112.0 / maxf(kinds.size(), 1))
 		var x := 84.0
 		for f in kinds:
-			var n: int = Defs.face_count(Defs.DICE[id]["faces"], f)
+			var n: int = Defs.face_count(Run.die_faces(id), f)
 			Icons.draw(ci, f, Vector2(x + 9, 54), 20.0 if step >= 34 else 17.0, Color(Defs.FACE_INFO[f]["color"]))
 			_text(ci, "%d" % n, Vector2(x + (19 if step >= 34 else 16), 61), 16, 16, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
 			x += step

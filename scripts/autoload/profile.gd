@@ -4,12 +4,15 @@ extends Node
 ## as `Profile`.
 
 signal essence_changed(total: int, gained: int)
+signal purse_changed(total: int, gained: int)   ## the run's Essence
 signal unlocked(id: String)
 
 const Defs := preload("res://scripts/game/defs.gd")
 const SAVE_PATH := "user://profile.save"
 
 var essence := 0
+var purse := 0              ## Essence earned this run, not yet banked: spent at the merchant,
+							## added to `essence` when the run ends (won, lost or abandoned)
 var unlocks: Array = []      ## Defs.UNLOCKS ids earned
 var fresh: Array = []        ## non-hidden unlocks earned since the last "Something New!" (not saved)
 var stats := {}             ## stat name -> count, for unlock progress
@@ -27,15 +30,40 @@ var fought := {}            ## History: boss id -> times met in battle
 
 func _ready() -> void:
 	_load()
+	if purse > 0 and not Run.has_save():   # the app closed mid-run with no save: keep what it earned
+		bank_purse()
 
 
+## Essence earned during a run goes into the run's purse (bank_purse adds it
+## to the pool when the run ends).
 func add_essence(n: int) -> void:
 	if n <= 0 or Run.dev_mode:   # Dev Corner runs earn nothing
 		return
-	essence += n
+	purse += n
 	Run.essence_earned += n
 	_save()
-	essence_changed.emit(essence, n)
+	purse_changed.emit(purse, n)
+
+
+## Spends n of the run's purse if there is enough; returns whether it did.
+func spend_purse(n: int) -> bool:
+	if purse < n:
+		return false
+	purse -= n
+	_save()
+	purse_changed.emit(purse, 0)
+	return true
+
+
+## The run is over: what's left in the purse joins the pool. Returns it.
+func bank_purse() -> int:
+	var n := purse
+	purse = 0
+	essence += n
+	_save()
+	if n > 0:
+		essence_changed.emit(essence, n)
+	return n
 
 
 ## Spends n Essence if there is enough; returns whether it did.
@@ -184,7 +212,7 @@ func record_run(won: bool) -> void:
 	var stop := Run.current_stop()
 	runs.push_front({"date": Time.get_date_string_from_system(), "won": won,
 		"nights": Run.nights_survived, "stop": stop, "fell_to": "" if won else Run.fell_to,
-		"kit": Run.kit, "dice": Run.pool.duplicate(), "oaths": Run.oaths.duplicate(),
+		"kit": Run.kit, "dice": Run.pool.map(func(x): return Run.die_base(x)), "oaths": Run.oaths.duplicate(),
 		"riders": Run.riders.duplicate(), "essence": Run.essence_earned,
 		"banished": Run.spirits_banished, "best_wave": Run.best_wave})
 	runs.resize(mini(runs.size(), Defs.HISTORY_RUNS))
@@ -245,7 +273,7 @@ func add_stat(name: String, n := 1) -> void:
 func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"essence": essence, "unlocks": unlocks, "stats": stats,
+		f.store_string(JSON.stringify({"essence": essence, "purse": purse, "unlocks": unlocks, "stats": stats,
 			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits, "dice_bought": dice_bought,
 			"runs": runs, "banished": banished, "fought": fought}))
 
@@ -257,6 +285,7 @@ func _load() -> void:
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
 		essence = int(d.get("essence", 0))
+		purse = int(d.get("purse", 0))
 		unlocks = Array(d.get("unlocks", []))
 		stats = d.get("stats", {})
 		members = Array(d.get("members", []))

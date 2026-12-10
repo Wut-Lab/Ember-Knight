@@ -10,14 +10,20 @@ var _pulse := 0.0
 var _gain := 0
 var _gain_t := 0.0
 var _t := 0.0
+var run_purse := false   ## in a run: show the run's purse (banked when the run ends)
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(96, 56)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shown = Profile.essence
-	Profile.essence_changed.connect(_on_changed)
-	tooltip_text = "Essence: kept between runs."
+	if run_purse:
+		_shown = Profile.purse
+		Profile.purse_changed.connect(_on_changed)
+		tooltip_text = "Essence this run: spend it at the merchant. What's left joins your pool when the run ends."
+	else:
+		_shown = Profile.essence
+		Profile.essence_changed.connect(_on_changed)
+		tooltip_text = "Essence: kept between runs."
 
 
 func _on_changed(total: int, gained: int) -> void:

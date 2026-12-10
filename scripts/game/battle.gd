@@ -179,7 +179,7 @@ func _ready() -> void:
 		_warmth.call_deferred()
 	if not ambush:   # tonight's numbers for the dawn recap
 		Run.recap = {"flame": Run.flame, "banished": Run.spirits_banished,
-			"essence": Profile.essence, "hits": 0, "low": Run.flame}
+			"essence": Profile.purse, "hits": 0, "low": Run.flame}
 	board = Board.new()
 	board.layout_seed = Run.layout_seed
 	board.stop = Run.current_stop()
@@ -586,7 +586,7 @@ func _wave_cleared() -> void:
 		Run.nights_survived += 1
 		Profile.add_stat("nights_won")
 		Profile.add_stat("night_%d_won" % (Run.night + 1))
-		if Run.loadout.count("crazy") >= 2:
+		if Run.loadout.filter(func(x): return Run.die_base(x) == "crazy").size() >= 2:
 			Profile.add_stat("crazy_pair_nights")   # unlocks the Gambler's Set kit
 		char_unit.set_mood("happy")
 		var gained := Defs.essence_for_night(Run.flame, Run.night, not _boss_slept)
@@ -2173,7 +2173,7 @@ func _warmth() -> void:
 		return
 	var n := 0
 	for id in Run.pool:
-		if "mend" in Defs.DICE[id]["faces"]:
+		if "mend" in Run.die_faces(id):
 			n += 1
 	if n > 0:
 		Run.heal(Defs.WARMTH_HEAL * n)
@@ -2744,7 +2744,9 @@ func _build_hud() -> void:
 	right.offset_top = 14
 	right.add_theme_constant_override("separation", 10)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right.add_child(EssenceTracker.new())
+	var purse := EssenceTracker.new()
+	purse.run_purse = true
+	right.add_child(purse)
 	var oaths := _small_button("Oaths", func(): oaths_requested.emit())
 	oaths.custom_minimum_size.x = 96
 	right.add_child(oaths)

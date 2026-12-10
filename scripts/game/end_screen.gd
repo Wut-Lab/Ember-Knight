@@ -8,6 +8,7 @@ const Defs := preload("res://scripts/game/defs.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 
 var won := false
+var banked := 0   ## the run's leftover Essence, just added to the pool
 
 
 func _ready() -> void:
@@ -35,6 +36,8 @@ func _ready() -> void:
 	root.add_child(sub)
 	var stats := Label.new()
 	stats.text = "Spirits banished: %d" % Run.spirits_banished
+	if banked > 0:
+		stats.text += "\n+%d Essence added to your pool" % banked
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats.add_theme_color_override("font_color", Style.MUTE)
 	stats.add_theme_font_size_override("font_size", 20)

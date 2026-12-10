@@ -71,6 +71,7 @@ func _ready() -> void:
 		return
 	var fresh := not (Run.resume and Run.load_run())
 	if fresh:
+		Profile.bank_purse()   # an unfinished run's Essence, if a new run replaces it
 		Run.clear_save()
 		Run.new_run()
 	Run.resume = false
@@ -281,6 +282,7 @@ func _save_and_quit() -> void:
 
 
 func _abandon() -> void:
+	Profile.bank_purse()
 	Run.clear_save()
 	_to_title()
 
@@ -290,6 +292,7 @@ func _end(won: bool) -> void:
 	Profile.record_run(won)
 	var e := EndScreen.new()
 	e.won = won
+	e.banked = Profile.bank_purse()
 	e.play_again.connect(func():
 		Run.new_run()
 		Run.clear_save()

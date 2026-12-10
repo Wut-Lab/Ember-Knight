@@ -62,7 +62,7 @@ func stats() -> Dictionary:
 	if kind == "torch" and battle.pine_logs > 0:   # Pine Logs on the fire this wave
 		st["range"] *= 1.0 + Defs.PINE_TORCH_RANGE * battle.pine_logs
 	if kind == "torch" and Run.has_oath("gathered_flame"):
-		st["damage"] += Run.owned(Defs.GATHERED_FLAME_DIE)
+		st["damage"] += Run.copies(Defs.GATHERED_FLAME_DIE)
 	if kind == "mortar" and Run.has_oath("crossfire"):
 		st["damage"] += Defs.CROSSFIRE_MORTAR
 	if kind == "mortar" and Run.has_oath("decimation"):
