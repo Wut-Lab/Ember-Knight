@@ -9,6 +9,7 @@ A tower defense roguelike. You play as **Char**, the spirit of a campfire, who d
 <br>
 
 ## <a href="https://wut-lab.github.io/Ember-Knight/">Play</a>
+## <a href="https://github.com/Wut-Lab/Ember-Knight/discussions/1">General Discussion</a>
 <br>
 <br>
 
