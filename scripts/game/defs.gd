@@ -1006,10 +1006,10 @@ const PLENTY_REROLL_CHANCE := 0.33   ## ...chance a skipped row gets a free rero
 ## Commons only, the second Commons and Uncommons. A Unique can still slip into
 ## those early dawns with UNIQUE_EARLY_CHANCE, for the odd god run.
 const RARITY := {
-	"common": {"name": "Common", "color": Color("#d9d0c4"), "weight": 55},
+	"common": {"name": "Common", "color": Color("#ffffff"), "weight": 55},
 	"uncommon": {"name": "Uncommon", "color": Color("#8fd17f"), "weight": 28},
 	"rare": {"name": "Rare", "color": Color("#7fb2ff"), "weight": 14},
-	"unique": {"name": "Unique", "color": Color("#ffb238"), "weight": 3},
+	"unique": {"name": "Unique", "color": Color("#ff7ad9"), "weight": 3},
 }
 const RARITY_ORDER := ["common", "uncommon", "rare", "unique"]
 const UNIQUE_EARLY_CHANCE := 0.02

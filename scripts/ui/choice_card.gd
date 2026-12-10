@@ -2,6 +2,7 @@ extends RefCounted
 ## A big tappable card (title + description) used for map stops and the dawn screen.
 
 const Style := preload("res://scripts/ui/ui_style.gd")
+const Defs := preload("res://scripts/game/defs.gd")
 
 
 static func make(title: String, desc: String, width := 260.0) -> Button:
@@ -27,6 +28,20 @@ static func make(title: String, desc: String, width := 260.0) -> Button:
 	t.add_theme_color_override("font_color", Style.ACCENT)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(t)
+	# An Oath's rarity ("Rare Oath:  ...") gets a line of its own, in its colour.
+	for r in Defs.RARITY_ORDER:
+		var pre: String = Defs.RARITY[r]["name"] + " Oath:  "
+		if desc.begins_with(pre):
+			desc = desc.trim_prefix(pre)
+			var tag := Label.new()
+			tag.text = Defs.RARITY[r]["name"] + " Oath"
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tag.add_theme_font_override("font", Style.BODY_MEDIUM)
+			tag.add_theme_font_size_override("font_size", 18)
+			tag.add_theme_color_override("font_color", Defs.RARITY[r]["color"])
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(tag)
+			break
 	var d := Label.new()
 	d.text = desc
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

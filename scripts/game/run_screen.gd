@@ -29,6 +29,7 @@ const MERCHANTS := {
 }
 const RiderScreen := preload("res://scripts/game/rider_screen.gd")
 const KitScreen := preload("res://scripts/game/kit_screen.gd")
+const TravelScreen := preload("res://scripts/game/travel_screen.gd")
 
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 
@@ -175,7 +176,7 @@ func _on_stop_chosen(id: String) -> void:
 		if forced != null:
 			events = [forced]
 	if events.is_empty():
-		_merchant_or_loadout()
+		_travel(_merchant_or_loadout)
 		return
 	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
@@ -194,8 +195,15 @@ func _on_stop_chosen(id: String) -> void:
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
 		_mist = ambush and e.get("mist_fight") == true
-		_merchant_or_loadout())
-	_show(e)
+		_travel(_merchant_or_loadout))
+	_travel(func(): _show(e))
+
+
+## "Traveling...": a tip on the road, then on to what comes next.
+func _travel(then: Callable) -> void:
+	var t := TravelScreen.new()
+	t.done.connect(then)
+	_show(t)
 
 
 ## The Merchant, after any road event: always right after night 6, and maybe
@@ -211,7 +219,7 @@ func _merchant_or_loadout() -> void:
 	m.second = second
 	m.done.connect(func(ambush: bool):
 		_ambush = _ambush or ambush
-		_to_loadout())
+		_travel(_to_loadout))
 	_show(m)
 
 
