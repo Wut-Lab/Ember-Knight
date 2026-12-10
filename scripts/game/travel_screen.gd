@@ -8,19 +8,27 @@ signal done
 const Defs := preload("res://scripts/game/defs.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 
+const Board := preload("res://scripts/game/board.gd")
+const Spirit := preload("res://scripts/game/spirit.gd")
+const EmberDrop := preload("res://scripts/game/ember_drop.gd")
+const DieView := preload("res://scripts/game/die_view.gd")
+const Icons := preload("res://scripts/game/icons.gd")
+const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
+
 const MIN_TIME := 3.0
 
-## Always in the pool.
+## Always in the pool: [text, pictures]. A picture is "spirit:<kind>",
+## "ember", "gate", "die:<face>", "die_held:<face>" or "icon:<name>".
 const TIPS := [
-	"Most spirits drift down a trail to the fire and bite Char's flame when they reach it. Banish them on the way in.",
-	"Plain Wisps are weak on their own, but they come in numbers. A wide spread of defenses handles a crowd better than one big one.",
-	"Banished spirits sometimes leave an Ember. Tap it before it fades (about 4 seconds) to give Char back 5 flame.",
-	"Where a trail forks, tap the fork before the wave to build a gate, then tap the gate to choose which way spirits go. During a wave it needs a few seconds to cool down between flips.",
-	"Place a die on a defense of the same kind to level it up, up to level 3.",
-	"Tap a die to hold it. Held dice stay put when you reroll the rest.",
-	"Char's flame carries over from night to night. Dawn brings some of it back, but not all.",
-	"The goal: keep the fire burning down the Long Road. That's 12 nights in 3 legs, with a boss at the end of each leg. Survive the last night to win.",
-	"Essence you don't spend on the road isn't lost. Whatever's left in your purse when a run ends goes into your Essence pool.",
+	["Most spirits drift down a trail to the fire and bite Char's flame when they reach it. Banish them on the way in.", ["spirit:wisp", "icon:flare"]],
+	["Plain Wisps are weak on their own, but they come in numbers. A wide spread of defenses handles a crowd better than one big one.", ["spirit:wisp", "spirit:wisp", "spirit:wisp"]],
+	["Banished spirits sometimes leave an Ember. Tap it before it fades (about 4 seconds) to give Char back 5 flame.", ["ember"]],
+	["Where a trail forks, tap the fork before the wave to build a gate, then tap the gate to choose which way spirits go. During a wave it needs a few seconds to cool down between flips.", ["gate"]],
+	["Place a die on a defense of the same kind to level it up, up to level 3.", ["die:torch", "die:torch"]],
+	["Tap a die to hold it. Held dice stay put when you reroll the rest.", ["die_held:kindle"]],
+	["Char's flame carries over from night to night. Dawn brings some of it back, but not all.", ["icon:flare"]],
+	["The goal: keep the fire burning down the Long Road. That's 12 nights in 3 legs, with a boss at the end of each leg. Survive the last night to win.", ["icon:flare", "icon:night_watch"]],
+	["Essence you don't spend on the road isn't lost. Whatever's left in your purse when a run ends goes into your Essence pool.", ["icon:essence"]],
 ]
 
 ## Shown once the player has met that spirit (banished it, or faced the boss).
@@ -47,6 +55,16 @@ const SPIRIT_TIPS := {
 	"phantom": "Frederick, the Phantom, haunts the middle of a trail, bolting the fire and raising Phantom Wisps that race through his fog.",
 }
 
+## Extra pictures beside a spirit tip's own portrait.
+const SPIRIT_PICS := {
+	"trickster_wisp": ["gate"],
+	"gnawing_wisp": ["die:torch"],
+	"helio": ["spirit:sun_ray"],
+	"ember_king": ["spirit:crown_guard"],
+	"ana": ["spirit:ash_wisp"],
+	"phantom": ["spirit:phantom_wisp"],
+}
+
 static var _recent: Array = []   ## tips shown lately (this session), so they don't repeat back to back
 
 var _t := 0.0
@@ -55,27 +73,29 @@ var _bar: ColorRect
 var _bar_bg: ColorRect
 var _title: Label
 var _root: VBoxContainer
+var _arts: Array = []   ## drawn pictures, redrawn each frame (they flicker)
+var _board: Node2D   ## never in the tree: the portraits draw against it
 
 
-## Every tip the player can see right now.
+## Every tip the player can see right now, as [text, pictures].
 static func tip_pool() -> Array:
 	var out: Array = TIPS.duplicate()
 	for k in SPIRIT_TIPS:
 		if Profile.banished.get(k, 0) > 0 or Profile.seen_boss(k):
-			out.append(SPIRIT_TIPS[k])
+			out.append([SPIRIT_TIPS[k], ["spirit:" + k] + SPIRIT_PICS.get(k, [])])
 	return out
 
 
-static func pick_tip() -> String:
+static func pick_tip() -> Array:
 	var pool := tip_pool()
-	var fresh := pool.filter(func(t): return not t in _recent)
+	var fresh := pool.filter(func(t): return not t[0] in _recent)
 	if fresh.is_empty():
 		_recent.clear()
 		fresh = pool
 	# A tip about something just met is more useful than a general one.
 	var met := fresh.filter(func(t): return not t in TIPS)
-	var tip: String = (met if not met.is_empty() and randf() < 0.5 else fresh).pick_random()
-	_recent.append(tip)
+	var tip: Array = (met if not met.is_empty() and randf() < 0.5 else fresh).pick_random()
+	_recent.append(tip[0])
 	return tip
 
 
@@ -116,8 +136,15 @@ func _ready() -> void:
 	head.add_theme_font_size_override("font_size", 20)
 	head.add_theme_color_override("font_color", Style.ACCENT2)
 	v.add_child(head)
+	var picked := pick_tip()
+	var pics := HBoxContainer.new()
+	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	pics.add_theme_constant_override("separation", 14)
+	for p in picked[1]:
+		pics.add_child(_pic(p))
+	v.add_child(pics)
 	var tip := Label.new()
-	tip.text = pick_tip()
+	tip.text = picked[0]
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.add_theme_font_size_override("font_size", 28)
@@ -144,6 +171,95 @@ func _ready() -> void:
 	_fit.call_deferred()
 
 
+const PX := 112.0
+
+## One framed picture for a tip, drawn live like the battle draws it.
+func _pic(token: String) -> Control:
+	var pic := Panel.new()
+	pic.custom_minimum_size = Vector2(PX, PX)
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#110e17")
+	frame.border_color = Style.LINE
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(10)
+	pic.add_theme_stylebox_override("panel", frame)
+	var what := token.get_slice(":", 0)
+	var arg := token.get_slice(":", 1)
+	if what == "spirit" or what == "ember":
+		if not _board:
+			_board = Board.new()
+		var holder := Node2D.new()
+		pic.add_child(holder)
+		if what == "spirit":
+			var sp := Spirit.new()
+			sp.setup_portrait(_board, arg)
+			var r := 26.0
+			var k: float = r / (15.0 * sp.size_k * _board.view_scale)
+			holder.scale = Vector2(k, k)
+			holder.position = Vector2(PX / 2, PX / 2 + 1.7 * r)
+			holder.add_child(sp)
+		else:
+			var e := EmberDrop.new()
+			e.setup(_board, Vector2.ZERO)
+			e.life = 1e9
+			e.position = Vector2.ZERO
+			holder.scale = Vector2(4.4, 4.4) / _board.view_scale
+			holder.position = Vector2(PX / 2, PX * 0.7)
+			holder.add_child(e)
+		return pic
+	var art := DrawProxy.new()
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c := Vector2(PX, PX) / 2
+	match what:
+		"die", "die_held":
+			var faces := [arg, arg, arg, arg, arg, arg]
+			var held := what == "die_held"
+			art.draw_fn = func(ci): DieView.draw_die(ci, c, 58.0, faces, 0, held, false, _t)
+		"icon":
+			art.draw_fn = func(ci): Icons.draw(ci, arg, c, 70.0, Style.ACCENT, _t)
+		"gate":
+			art.draw_fn = _draw_gate
+	pic.add_child(art)
+	_arts.append(art)
+	return pic
+
+
+## A fork in the trail with Char's gate barring one way, its ring burning ready.
+func _draw_gate(ci: CanvasItem) -> void:
+	var c := Vector2(PX * 0.42, PX * 0.6)
+	var road := Color("#5a4430")
+	ci.draw_line(Vector2(-4, PX * 0.86), c, road, 14.0, true)                 # the trail in
+	ci.draw_line(c, Vector2(PX * 0.62, PX * 0.12), road, 14.0, true)          # on toward the fire
+	ci.draw_line(c, Vector2(PX + 4, PX * 0.7), road, 12.0, true)              # the fork
+	var pulse := 0.5 + 0.5 * sin(_t * 3.0)
+	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.56))
+	ci.draw_circle(Vector2.ZERO, 30.0, Color(1, 0.6, 0.25, 0.12 + 0.1 * pulse))
+	ci.draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 40, Color("#ff9a3c"), 4.0, true)
+	ci.draw_set_transform(Vector2.ZERO)
+	var wood := Color("#c88a50")
+	var barred := (Vector2(PX * 0.62, PX * 0.12) - c).normalized()
+	var across := barred.orthogonal()
+	var bc := c + barred * 22.0
+	for side: float in [-1.0, 1.0]:
+		var post: Vector2 = bc + across * 15.0 * side
+		ci.draw_line(post, post - Vector2(0, 17), wood.darkened(0.3), 4.0, true)
+	ci.draw_line(bc - across * 17.0 - Vector2(0, 6), bc + across * 17.0 - Vector2(0, 6), wood, 4.5, true)
+	ci.draw_line(bc - across * 17.0 - Vector2(0, 13), bc + across * 17.0 - Vector2(0, 13), wood, 4.0, true)
+	var open := (Vector2(PX + 4, PX * 0.7) - c).normalized()
+	var go := c + open * 32.0
+	ci.draw_line(go, go - open.rotated(0.6) * 11.0, Color("#ffd27a"), 3.5, true)
+	ci.draw_line(go, go - open.rotated(-0.6) * 11.0, Color("#ffd27a"), 3.5, true)
+
+
+func _exit_tree() -> void:
+	if _board:
+		_board.free()
+		_board = null
+
+
 func _fit() -> void:
 	# Upright phones: a size up, so the tip reads at arm's length.
 	var k := clampf(size.x / 820.0, 1.0, 1.45) if size.y > size.x else 1.0
@@ -162,6 +278,8 @@ func _fit() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	for a in _arts:
+		a.queue_redraw()
 	if Run.autoplay:   # the bot doesn't read tips
 		_t = maxf(_t, MIN_TIME)
 	_title.text = "Traveling" + ".".repeat(1 + int(_t * 2.5) % 3)

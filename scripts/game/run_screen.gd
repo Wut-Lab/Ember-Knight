@@ -195,11 +195,12 @@ func _on_stop_chosen(id: String) -> void:
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
 		_mist = ambush and e.get("mist_fight") == true
-		_travel(_merchant_or_loadout))
+		_merchant_or_loadout())
 	_travel(func(): _show(e))
 
 
-## "Traveling...": a tip on the road, then on to what comes next.
+## "Traveling...": a tip on the road (once a night, right after the stop is
+## picked), then on to what comes next.
 func _travel(then: Callable) -> void:
 	var t := TravelScreen.new()
 	t.done.connect(then)
@@ -219,7 +220,7 @@ func _merchant_or_loadout() -> void:
 	m.second = second
 	m.done.connect(func(ambush: bool):
 		_ambush = _ambush or ambush
-		_travel(_to_loadout))
+		_to_loadout())
 	_show(m)
 
 
