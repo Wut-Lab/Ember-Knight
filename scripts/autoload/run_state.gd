@@ -7,6 +7,7 @@ const Defs := preload("res://scripts/game/defs.gd")
 var night := 0                 ## 0-based; Defs.NIGHTS nights per run
 var flame := Defs.MAX_FLAME
 var max_flame := Defs.MAX_FLAME
+var long_road := 0.0   ## max flame the Oath of the Long Road has added so far
 var pool: Array = []           ## die kinds owned this run (Defs.DICE ids, repeats allowed)
 var loadout: Array = []        ## die kinds in tonight's slots (Defs.LOADOUT_SIZE)
 var forged: Array = []         ## Simon, the Smith: [die id, face index] forged "+" this run
@@ -81,6 +82,7 @@ func new_run() -> void:
 	dawn_rerolls = []
 	mine_bonus = 0.0
 	max_flame = Defs.MAX_FLAME
+	long_road = 0.0
 	flame = max_flame
 	pool.clear()
 	for i in Defs.STARTING_DICE:
@@ -324,6 +326,14 @@ func healthy_bonus() -> float:
 	return clampf(floorf(night / 2.0), 1.0, Defs.HEALTHY_NIGHTS_MAX)
 
 
+## Oath of the Long Road: max flame grows a little each dawn, up to its cap.
+func walk_long_road() -> void:
+	if has_oath("long_road") and long_road < Defs.LONG_ROAD_CAP:
+		var g := minf(Defs.LONG_ROAD_GAIN, Defs.LONG_ROAD_CAP - long_road)
+		long_road += g
+		max_flame += g
+
+
 ## Flame healed at dawn (Hearth-Bound takes from it).
 func dawn_heal() -> float:
 	return minf(Defs.DAWN_HEAL_MAX, Defs.DAWN_HEAL - (Defs.HEARTH_DAWN_PENALTY if has_oath("hearth_bound") else 0.0) \
@@ -357,7 +367,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}

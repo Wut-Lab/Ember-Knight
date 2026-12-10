@@ -238,6 +238,7 @@ func _on_night_over(survived: bool) -> void:
 	if Run.night + 1 >= Defs.NIGHTS:
 		_end(true)
 		return
+	Run.walk_long_road()
 	Run.heal(Run.dawn_heal())
 	if Defs.ends_leg(Run.night):   # leg done: +1 slot from next night, a die to fill it, and a big heal
 		Run.pool.append(Defs.LEG_REWARD_DIE)

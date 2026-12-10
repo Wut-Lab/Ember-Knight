@@ -91,6 +91,11 @@ const DICE := {
 	## left showing pay out; Ash Wards catch you if that gamble goes wrong.
 	"soot": {"name": "Soot Die", "faces": ["ward", "ashes", "spark", "torch", "ashes", "ward"]},
 	## Woodpile Die: Pine Logs stretch Torch reach, and it brings its own Torches.
+	## Merchant dice (MERCHANT_ONLY_DICE): only sold by the merchant.
+	## Pedlar's Die: a little of everything, no blanks, one "+".
+	"pedlar": {"name": "Pedlar's Die", "faces": ["torch+", "vent", "mortar", "guide", "pine", "kindle"]},
+	## Fireside Die: all for Char and the fire. Heals, levels Char, and its Sparks reroll the rest.
+	"fireside": {"name": "Fireside Die", "faces": ["kindle", "pine", "spark", "kindle", "pine", "spark"]},
 	"woodpile": {"name": "Woodpile Die", "faces": ["pine", "torch", "pine", "ashes", "torch", "pine+"]},
 	## Swamp dice (SWAMP_DICE): only offered at dawn after a Swamp Turnpike night.
 	## Bog Die: Mire patches on the trails hold spirits for the Torches.
@@ -117,6 +122,15 @@ const DICE := {
 	"shrouding": {"name": "Shrouding Die", "faces": ["vent", "vent", "vent", "vent+", "mortar", "mortar"]},
 }
 const MIST_DICE := ["mistweaver", "mourners", "shrouding"]
+## The merchant's shelves (12 dice, 12 Oaths; Commons, Uncommons and Rares
+## only). The *_ONLY ones are sold nowhere else (never offered at dawn).
+const MERCHANT_ONLY_DICE := ["pedlar", "fireside"]
+const MERCHANT_DICE := ["torch", "blazing", "artillery", "woodpile", "healing", "mason", "ward", "wayfinder",
+	"forge", "fire_support", "pedlar", "fireside"]
+const MERCHANT_OATHS := ["simplicity", "warm_coals", "sturdy_stones", "roaring_forge", "bright_beacon", "deep_burns",
+	"giant_slayer", "crossfire", "healthy_nights", "shifting_embers", "long_road", "fine_wares"]
+const LONG_ROAD_GAIN := 2.0   ## Oath of the Long Road: max flame +this at each dawn ...
+const LONG_ROAD_CAP := 20.0   ## ... up to this much in all
 const FONT_DICE := ["ash"]   ## dice only an Oath from the Four Fonts gives
 const MIST_OATHS := ["mothers_veil", "lingering_mist", "endless_fog"]
 const SWAMP_DICE := ["bog", "will_o_wisp", "bone"]
@@ -212,6 +226,23 @@ const OATHS := {
 		"icon": "hearth",
 		"short": "Each Ashes left gives +6% damage for the wave.",
 		"desc": "Ash smothers the coals, and they burn hotter beneath.\n\nWhen a wave starts, each Ashes die still showing gives every defense and Char +6% damage for that wave (up to +30%).",
+	},
+	## Merchant Oaths (merchant_only): sold only by the merchant.
+	"long_road": {
+		"rarity": "common",
+		"name": "Oath of the Long Road",
+		"merchant_only": true,
+		"icon": "heart",
+		"short": "Max flame +2 at each dawn (up to +20).",
+		"desc": "Every mile walked hardens the flame.\n\nAt each dawn, the fire's maximum flame rises by 2, up to +20.",
+	},
+	"fine_wares": {
+		"rarity": "rare",
+		"name": "Oath of Fine Wares",
+		"merchant_only": true,
+		"icon": "smith",
+		"short": "Every \"+\" face works one level higher.",
+		"desc": "Only the best goods, polished and true.\n\nEvery \"+\" face works one level higher: a Torch+ places a level-3 Torch, and a \"+\" on a defense already built adds three levels (still capped at level 3). Faces already at \"++\" gain nothing more on defenses.",
 	},
 	"simplicity": {
 		"rarity": "common",
@@ -972,7 +1003,7 @@ const UNIQUE_EARLY_CHANCE := 0.02
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
 	var pool := []
 	for id in DICE:
-		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
+		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
 	while out.size() < DAWN_DICE and not pool.is_empty():
@@ -997,7 +1028,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var have := owned_faces()
 	var out := []
@@ -1048,7 +1079,7 @@ static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Diction
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():

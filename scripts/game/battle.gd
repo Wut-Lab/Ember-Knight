@@ -2081,37 +2081,40 @@ func _try_place(d, local: Vector2) -> bool:
 	var target := _target_at(local, d.face)
 	if target == -1:
 		return false
+	var lv: int = d.levels
+	if lv > 1 and Run.has_oath("fine_wares"):   # every "+" face works one level higher
+		lv += 1
 	if target == -2 and d.face == "pine":
 		pine_logs += 1
-		_fire_heal(Run.pine_heal() * (1.0 + Defs.PINE_PLUS_HEAL * (d.levels - 1)))
+		_fire_heal(Run.pine_heal() * (1.0 + Defs.PINE_PLUS_HEAL * (lv - 1)))
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["pine"], 130.0)
 	elif target == -2 and d.face == "mend":
 		_fire_heal(Defs.MEND_HEAL)
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["mend"], 130.0)
 	elif target == -2 and d.face == "reliquary":
-		shield += Defs.RELIQUARY[mini(d.levels, 3) - 1]
+		shield += Defs.RELIQUARY[mini(lv, 3) - 1]
 		board.shield = shield
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["reliquary"], 130.0)
 	elif target == -2 and d.face == "spark":
-		sparks += d.levels
+		sparks += lv
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["spark"], 130.0)
 		for i in 8:   # a quick crackle round the ring
 			_add_fx("spark", Vector2(0, -90).rotated(TAU * i / 8.0), Color("#fff3c0"))
 		d.placed = true   # so it can't reroll itself
 		_spark_reroll()
 	elif target == -2 and d.face == "ward":
-		wards += d.levels
+		wards += lv
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["ward"], 130.0)
 	elif target == -2:
 		char_unit.kindle_up()
 		_fire_heal(Run.kindle_heal() * (Defs.GAMBLER_KINDLE if d.rerolled and Run.has_oath("gambler") else 1.0))
 		_add_fx("ring", Vector2.ZERO, Defs.FIRE_GLOW["kindle"], 130.0)
 	elif target == -3:
-		_build_wall(d.levels)
+		_build_wall(lv)
 	elif target == -4:
-		_build_mire(d.levels)
+		_build_mire(lv)
 	else:
-		_build_defense(d.face, target, d.levels)
+		_build_defense(d.face, target, lv)
 	d.placed = true
 	d.held = false
 	_reroll_streak = 0
