@@ -11,6 +11,8 @@ const SHELF := 3        ## dice and Oaths on the shelf
 const MEND := 15.0      ## flame for trading away a die
 const LANTERN := Color("#ffcf7a")
 
+const BAR := 30.0       ## scroll bar width: thick enough to grab with a thumb
+var _scroll: ScrollContainer
 var _split: BoxContainer   ## merchant | shop (side by side; stacked in portrait)
 var _stall: Control        ## the merchant's space (placeholder)
 var _shop: VBoxContainer
@@ -32,11 +34,24 @@ func _ready() -> void:
 	_root.alignment = BoxContainer.ALIGNMENT_CENTER
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_scroll = ScrollContainer.new()   # a short screen scrolls; the bar sits on the right
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_style_bar(_scroll.get_v_scroll_bar())
+	_root.add_child(_scroll)
+	var inner := VBoxContainer.new()   # centres the shop when it fits
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll.add_child(inner)
 	_split = BoxContainer.new()
+	_split.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_split.alignment = BoxContainer.ALIGNMENT_CENTER
 	_split.add_theme_constant_override("separation", 28)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_split)
+	inner.add_child(_split)
 	_stall = DrawProxy.new()
 	_stall.custom_minimum_size = Vector2(320, 560)
 	_stall.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -211,7 +226,7 @@ func _mend() -> void:
 ## Portrait: the merchant stands above his shop.
 func _fit_screen() -> void:
 	var tall := get_viewport_rect().size.y > get_viewport_rect().size.x
-	var w := get_viewport_rect().size.x / (minf(_portrait_k(), 1.35) if tall else 1.0) - 40.0
+	var w := get_viewport_rect().size.x / (minf(_portrait_k(), 1.35) if tall else 1.0) - 40.0 - BAR
 	_split.vertical = tall   # sized before fitting, or the old layout's width sticks
 	_stall.custom_minimum_size = Vector2(w, 460) if tall else Vector2(320, 560)
 	_sub.custom_minimum_size.x = minf(800.0, w)
@@ -220,6 +235,24 @@ func _fit_screen() -> void:
 		var k := minf(_root.scale.x, 1.35)
 		_root.scale = Vector2(k, k)
 		_root.size = _fit / k
+
+
+## A wide, rounded, lantern-coloured bar.
+func _style_bar(bar: VScrollBar) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0, 0, 0, 0.35)
+	track.set_corner_radius_all(int(BAR / 2))
+	track.content_margin_left = BAR / 2
+	track.content_margin_right = BAR / 2
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("scroll_focus", track)
+	for st in [["grabber", 0.45], ["grabber_highlight", 0.7], ["grabber_pressed", 0.85]]:
+		var g := StyleBoxFlat.new()
+		g.bg_color = Color(LANTERN, st[1])
+		g.set_corner_radius_all(int(BAR / 2) - 3)
+		g.set_expand_margin_all(-3)
+		bar.add_theme_stylebox_override(st[0], g)
+	bar.custom_minimum_size.x = BAR
 
 
 func _portrait_k() -> float:
