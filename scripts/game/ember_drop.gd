@@ -78,6 +78,8 @@ func _draw() -> void:
 			continue                              # back facets are hidden
 		var shade := 0.19 + 0.08 * clampf(-cos(mid - 0.6), 0.0, 1.0)   # lit from the upper left
 		var quad := PackedVector2Array([top[i], top[j], bot[j], bot[i]])
+		if Geometry2D.triangulate_polygon(quad).is_empty():
+			continue                              # an edge-on facet twists into a bow-tie: nothing to see
 		# Each facet warms toward the ground, where the glow bounces up into it.
 		var warm := Color(shade + 0.1 * pulse, shade * 0.8 + 0.02, shade * 0.7, alpha)
 		draw_polygon(quad, PackedColorArray([Color(shade, shade * 0.9, shade * 0.86, alpha), Color(shade, shade * 0.9, shade * 0.86, alpha), warm, warm]))
