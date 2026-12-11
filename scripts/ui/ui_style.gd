@@ -67,14 +67,15 @@ static func bold_font() -> Font:
 	return f
 
 
-## Text as BBCode with every stop's modifier name (Defs.STOPS "hook") in bold,
-## so the reason to pick a place stands out on its card and in its tip.
+## Text as BBCode with every stop's modifier name (Defs.STOPS "hook") in bold
+## and its own colour, so the reason to pick a place stands out on its card
+## and in its tip.
 static func bold_hooks(text: String) -> String:
 	var out := text.replace("[", "[lb]")
 	for id in Defs.STOPS:
 		var hook: String = Defs.STOPS[id].get("hook", "")
 		if hook != "":
-			out = out.replace(hook, "[b]%s[/b]" % hook)
+			out = out.replace(hook, "[b][color=%s]%s[/color][/b]" % [Defs.STOPS[id].get("hook_color", "#ffffff"), hook])
 	return out
 
 
