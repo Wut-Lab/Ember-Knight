@@ -694,7 +694,7 @@ def main():
            'const HORSE_ANCHOR := Vector2(%s, %s)' % (f(horse_anchor[0]), f(horse_anchor[1])), '',
            'const STAGECOACH_SVG := """%s"""' % coach_svg, '',
            'const HORSE_SVG := """%s"""' % horse_svg, '']
-    path = os.path.join(root, "scripts", "game", "camp_art.gd")
+    path = os.path.join(root, "scripts", "game", "art", "camp_art.gd")
     with open(path, "w") as fh:
         fh.write("\n".join(out))
     print("wrote", path)
