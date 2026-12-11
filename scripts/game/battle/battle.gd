@@ -434,8 +434,10 @@ func _start_prep() -> void:
 		_hint.text = "Boss wave!  %s %s.  Place your dice, then Fight!" % [bd["name"].get_slice(",", 0), bd["blurb"]]
 	else:
 		_hint.text = "Place your dice, then Fight!"
-	if _gates_left > 0 and not board.links.is_empty():
+	if _gates_left > 0 and board.links.any(func(L): return not L["gate"]):
 		_hint.text += "   Tap a glowing fork to cobble a gate (%d left)." % _gates_left
+	if board.stop == "town" and wave == 0:
+		_hint.text += "   Spirits stop to read the signposts: the town's gates are already hung."
 	if _shift_ready:
 		_hint.text += "   " + _shift_hint()
 	if built > 0:

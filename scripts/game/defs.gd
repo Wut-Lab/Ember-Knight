@@ -1705,6 +1705,8 @@ const STOPS := {
 		"icon": "swamp", "unlock": "swamp", "min_night": 4},
 	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tougher spirits and Bellringers; double Essence and a stronger dawn heal.",
 		"icon": "altar", "unlock": "chapel", "min_night": 8},
+	"town": {"name": "Abandoned Town", "desc": "A deserted town. 4-5 cobbled streets turn hard corners into the square round camp. Gates already hang at its crossroads, and spirits stop to read the signposts there.",
+		"min_night": 2},
 }
 ## Quiet Lakeside: a lake fills one side, its near shore this far from the fire.
 ## Spirits crossing the water drift slower. 2-3 land trails + 1 water crossing.
@@ -1744,6 +1746,14 @@ const MUD_ESSENCE := 1           ## Essence for each Mud Wisp banished
 const SWAMP_POOLS_MIN := 1
 const SWAMP_POOLS_MAX := 3
 const SWAMP_ORBS := 5
+## Abandoned Town: streets on a square grid, ending in a cobbled courtyard
+## this far (half-width) round the fire. 1-2 alleys cut across between
+## streets, each with a gate already hung and a signpost every spirit stops
+## at for TOWN_SIGN_PAUSE seconds: a crossroads to build a kill zone round.
+const TOWN_COURT := 125.0
+const TOWN_ALLEYS_MIN := 1
+const TOWN_ALLEYS_MAX := 2
+const TOWN_SIGN_PAUSE := 1.2
 const STOP_CHOICES_MIN := 2   ## camps offered each night, drawn from STOPS
 const STOP_CHOICES_MAX := 3
 ## Cliff Edge: the drop runs behind the stagecoach. Its edge sits this far

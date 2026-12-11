@@ -183,7 +183,7 @@ func _build_layout() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = layout_seed
 	for attempt in 30:   # a hill reshapes its spiral until a shortcut fits
-		for a in [paths, path_lengths, tiles, tile_defense, links, shapes, dock, tile_group, _patches, _slabs, pools]:
+		for a in [paths, path_lengths, tiles, tile_defense, links, shapes, dock, tile_group, _patches, _slabs, pools, _setts, _houses, _ruins, _town_rubble]:
 			a.clear()
 		if not _build_once(r):
 			continue
@@ -202,6 +202,8 @@ func _build_once(r: RandomNumberGenerator) -> bool:
 		return _build_cliff(r)
 	if stop == "lake":
 		return _build_lake(r)
+	if stop == "town":
+		return _build_town(r)
 	var hill := stop == "hill"
 	var n := 4 if r.randf() < FOUR_LANE_CHANCE else 3
 	if hill:   # Hillside Clearing: 3 trails spiral round the camp, all the same way
@@ -315,6 +317,89 @@ func _build_cliff(r: RandomNumberGenerator) -> bool:
 	return _finish(r, 3 * (n + 1))
 
 
+## Abandoned Town: 4-5 streets run in from the dark on a square grid, each
+## turning one or two hard corners, and end in the courtyard round the camp.
+func _build_town(r: RandomNumberGenerator) -> bool:
+	var n := r.randi_range(4, 5)
+	var streets := []
+	for attempt in 40:
+		streets.clear()
+		var rot := r.randf() * TAU
+		for i in n:
+			var d := Vector2.from_angle(rot + TAU * i / n + deg_to_rad(r.randf_range(-10.0, 10.0)))
+			streets.append(_resample(_street(d, r)))
+		if _streets_apart(streets):
+			break
+		streets.clear()
+	if streets.is_empty():
+		return false
+	for pts in streets:
+		shapes.append("street")
+		paths.append(pts)
+		var length := 0.0
+		for k in range(1, pts.size()):
+			length += pts[k].distance_to(pts[k - 1])
+		path_lengths.append(length)
+	lane_count = n
+	return _finish(r, mini(3 * n, 13))
+
+
+## One street's corners, coming in from direction d: straight in along the
+## nearer axis, a jog (or two, like steps) across, then into the courtyard.
+func _street(d: Vector2, r: RandomNumberGenerator) -> PackedVector2Array:
+	var hor := absf(d.x) >= absf(d.y)
+	var ax := Vector2(signf(d.x), 0.0) if hor else Vector2(0.0, signf(d.y))   # out from camp
+	var cx := Vector2(0.0, 1.0) if hor else Vector2(1.0, 0.0)                 # across
+	var lim := VIEW_FIT.x if hor else VIEW_FIT.y
+	var c := Defs.TOWN_COURT
+	var s_al := maxf(absf(d.dot(ax)) * SPAWN_RADIUS * 0.9, lim + 120.0)
+	var s_cr := clampf(d.dot(cx) * SPAWN_RADIUS * 0.9, -(VIEW_FIT.y if hor else VIEW_FIT.x) + 50.0, (VIEW_FIT.y if hor else VIEW_FIT.x) - 50.0)
+	var e_cr := clampf(s_cr * 0.3 + r.randf_range(-25.0, 25.0), -c * 0.6, c * 0.6)
+	var at := func(al: float, cr: float) -> Vector2: return ax * al + cx * cr
+	var pts := PackedVector2Array([at.call(s_al, s_cr)])
+	if absf(s_cr - e_cr) < 30.0 and absf(s_cr) < c * 0.6:   # lined up already: dead straight
+		e_cr = s_cr
+	if absf(s_cr - e_cr) >= 30.0:
+		if absf(s_cr - e_cr) > 120.0 and r.randf() < 0.4:   # two jogs, like steps
+			var j1 := r.randf_range(c + 150.0, lim - 30.0)
+			var j2 := r.randf_range(c + 50.0, j1 - 80.0)
+			var m := lerpf(s_cr, e_cr, r.randf_range(0.35, 0.65))
+			pts.append_array(PackedVector2Array([at.call(j1, s_cr), at.call(j1, m), at.call(j2, m), at.call(j2, e_cr)]))
+		else:
+			var j := r.randf_range(c + 70.0, lim - 50.0)
+			pts.append_array(PackedVector2Array([at.call(j, s_cr), at.call(j, e_cr)]))
+	var e: Vector2 = at.call(c, e_cr)
+	pts.append(e)
+	pts.append(e.normalized() * (FIRE_RADIUS - 6.0))
+	return pts
+
+
+## Corners joined by points every ~15 units; the corners stay sharp.
+func _resample(corners: PackedVector2Array) -> PackedVector2Array:
+	var pts := PackedVector2Array([corners[0]])
+	for k in range(1, corners.size()):
+		var a := corners[k - 1]
+		var b := corners[k]
+		var steps := maxi(1, ceili(a.distance_to(b) / 15.0))
+		for j in range(1, steps + 1):
+			pts.append(a.lerp(b, float(j) / steps))
+	return pts
+
+
+## No two streets come within a block of each other outside the courtyard.
+func _streets_apart(streets: Array) -> bool:
+	var c := Defs.TOWN_COURT + 10.0
+	for i in streets.size():
+		for j in range(i + 1, streets.size()):
+			for p: Vector2 in streets[i]:
+				if maxf(absf(p.x), absf(p.y)) < c:
+					continue
+				for q: Vector2 in streets[j]:
+					if maxf(absf(q.x), absf(q.y)) >= c and p.distance_to(q) < 90.0:
+						return false
+	return true
+
+
 func _tile_spot_ok(p: Vector2) -> bool:
 	if Defs.COACH_ZONE.grow(10.0).has_point(p):
 		return false
@@ -326,6 +411,9 @@ func _tile_spot_ok(p: Vector2) -> bool:
 		return false
 	if absf(p.x) > VIEW_FIT.x - 10.0:
 		return false
+	for H in _houses:
+		if _house_lot(H).grow(TILE_RADIUS + 8.0).has_point(p):
+			return false
 	for t in tiles:
 		if p.distance_to(t) < TILE_RADIUS * 2.3:
 			return false
@@ -353,6 +441,8 @@ const TILE_SPACING := TILE_RADIUS * 2.3
 func _finish(r: RandomNumberGenerator, want: int) -> bool:
 	if Defs.has_forks(stop):
 		_build_forks(r)
+	if stop == "town":
+		_place_houses()
 	_scatter_tiles(r, want)
 	if tiles.size() < want - 1:
 		return false
@@ -637,13 +727,14 @@ var tile_group: Array[int] = []   ## group id per tile
 var links: Array = []
 
 
-## How many forks a stop's map gets with this seed (for the loadout screen).
+## How many bare forks (no gate hung yet) a stop's map gets with this seed
+## (for the loadout screen).
 static func fork_count(stop_id: String, seed_: int) -> int:
 	var b = load("res://scripts/game/battle/board.gd").new()
 	b.stop = stop_id
 	b.layout_seed = seed_
 	b._build_layout()
-	var n: int = b.links.size()
+	var n: int = b.links.filter(func(L): return not L["gate"]).size()
 	b.free()
 	return n
 
@@ -676,6 +767,9 @@ func _dist_at(i: int, f: float) -> float:
 func _build_forks(r: RandomNumberGenerator) -> void:
 	if stop == "lake":
 		_build_lake_branches(r)
+		return
+	if stop == "town":
+		_build_alleys(r)
 		return
 	var n := lane_count
 	var want := r.randi_range(Defs.FORKS_MIN, Defs.FORKS_MAX)
@@ -860,6 +954,84 @@ func _add_fork(fk: Array) -> void:
 	path_lengths.append(length)
 	links.append({"from": a, "to": b, "at": _dist_at(a, fk[2]), "path": paths.size() - 1,
 		"pts": fk[4], "gate": false, "cross": false, "cool": 0.0})
+
+
+## Town forks: 1-2 alleys cut square across from a street to the next one
+## (meeting it at a T, nearer the fire), each with its gate already hung and
+## a signpost the spirits stop to read.
+func _build_alleys(r: RandomNumberGenerator) -> void:
+	var cands := []   # [from, point index, to, index past the merge, merge point]
+	for a in lane_count:
+		var pa := paths[a]
+		for k in range(1, pa.size() - 1):
+			var p := pa[k]
+			if absf(p.x) > VIEW_FIT.x - 40.0 or absf(p.y) > VIEW_FIT.y - 40.0 or p.length() < 190.0:
+				continue
+			var along := (pa[k + 1] - pa[k - 1]).normalized()
+			for u in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+				if absf(u.dot(along)) < 0.2:   # square off the street, never at a corner
+					var hit := _alley_hit(a, p, u)
+					if not hit.is_empty():
+						cands.append([a, k] + hit)
+	var want := r.randi_range(Defs.TOWN_ALLEYS_MIN, Defs.TOWN_ALLEYS_MAX)
+	for attempt in 60:
+		if links.size() >= want or cands.is_empty():
+			break
+		var c: Array = cands[r.randi() % cands.size()]
+		var p: Vector2 = paths[c[0]][c[1]]
+		var ok := true
+		for L in links:   # a second alley: well apart, and never crossing the first
+			var q: PackedVector2Array = L["pts"]
+			if q[0].distance_to(p) < 130.0 or q[q.size() - 1].distance_to(c[4]) < 80.0 \
+					or Geometry2D.segment_intersects_segment(p, c[4], q[0], q[q.size() - 1]) != null:
+				ok = false
+		if ok:
+			_add_alley(c, r)
+
+
+## Where an alley from p (on street a) heading u first meets another street,
+## square on: [street, index past the merge, merge point], or [] if it doesn't.
+func _alley_hit(a: int, p: Vector2, u: Vector2) -> Array:
+	var best := []
+	var best_t := 280.0
+	for b in lane_count:
+		var pb := paths[b]
+		for k in range(1, pb.size()):
+			var x = Geometry2D.segment_intersects_segment(p + u * 20.0, p + u * 280.0, pb[k - 1], pb[k])
+			if x != null and p.distance_to(x) < best_t:
+				best_t = p.distance_to(x)
+				best = [b, k, x, absf(u.dot((pb[k] - pb[k - 1]).normalized()))]
+	if best.is_empty() or best[0] == a or best_t < 70.0 or best[3] > 0.2:
+		return []
+	var x: Vector2 = best[2]
+	if x.length() > p.length() - 30.0 or maxf(absf(x.x), absf(x.y)) < Defs.TOWN_COURT + 20.0:
+		return []
+	for j in 9:
+		if Defs.COACH_ZONE.has_point(p.lerp(x, j / 8.0)):
+			return []
+	return best.slice(0, 3)
+
+
+func _add_alley(c: Array, r: RandomNumberGenerator) -> void:
+	var a: int = c[0]
+	var ka: int = c[1]
+	var b: int = c[2]
+	var p := paths[a][ka]
+	var x: Vector2 = c[4]
+	var pts := _resample(PackedVector2Array([p, x]))
+	var route := paths[a].slice(0, ka)
+	route.append_array(pts)
+	route.append_array(paths[b].slice(c[3]))
+	paths.append(route)
+	var length := 0.0
+	for k in range(1, route.size()):
+		length += route[k].distance_to(route[k - 1])
+	path_lengths.append(length)
+	var at := 0.0
+	for k in range(1, ka + 1):
+		at += paths[a][k].distance_to(paths[a][k - 1])
+	links.append({"from": a, "to": b, "at": at, "path": paths.size() - 1,
+		"pts": pts, "gate": true, "cross": r.randf() < 0.5, "cool": 0.0, "sign": true})
 
 
 ## Called by a spirit each step: does it hit a fork, and which way does it go?
@@ -1623,6 +1795,405 @@ func _draw_candle(C: Array) -> void:
 
 
 # ------------------------------------------------------------ lake art
+# ------------------------------------------------------------ town art
+var _houses: Array = []   ## [front-centre base (world), width, depth, wall height, seed]
+var _ruins: Array = []    ## broken walls round tiles: [tile, radius, start angle, span, seed]
+var _setts: Array = []    ## cobbles on the streets and courtyard: [world, size, shade]
+var _town_rubble: Array = []   ## [world, size]
+var _street_d := PackedFloat32Array()   ## distance to the nearest street, per STREET_CELL cell (for placing props)
+const STREET_CELL := 12.0
+const STREET_ORIGIN := Vector2(-560.0, -500.0)
+const STREET_GRID := Vector2i(94, 84)
+
+
+## Stamps each street and alley point's distance into the cells round it.
+func _build_street_field() -> void:
+	_street_d.resize(STREET_GRID.x * STREET_GRID.y)
+	_street_d.fill(INF)
+	var trails: Array = paths.slice(0, lane_count)
+	for L in links:
+		trails.append(L["pts"])
+	var reach := 6
+	for p in trails:
+		for q: Vector2 in p:
+			var g := Vector2i(((q - STREET_ORIGIN) / STREET_CELL).floor())
+			for gy in range(maxi(0, g.y - reach), mini(STREET_GRID.y, g.y + reach + 1)):
+				for gx in range(maxi(0, g.x - reach), mini(STREET_GRID.x, g.x + reach + 1)):
+					var k := gy * STREET_GRID.x + gx
+					var d := q.distance_to(STREET_ORIGIN + (Vector2(gx, gy) + Vector2(0.5, 0.5)) * STREET_CELL)
+					if d < _street_d[k]:
+						_street_d[k] = d
+
+
+## Is this spot clear of streets, tiles (but `own`), the courtyard and the coach?
+func _town_clear(w: Vector2, m: float, own := -1) -> bool:
+	if maxf(absf(w.x), absf(w.y)) < Defs.TOWN_COURT + m or Defs.COACH_ZONE.grow(m).has_point(w):
+		return false
+	if absf(w.x) > VIEW_FIT.x + 90.0 or absf(w.y) > VIEW_FIT.y + 30.0:
+		return false
+	for i in tiles.size():
+		if i != own and tiles[i].distance_to(w) < TILE_RADIUS + m:
+			return false
+	var g := Vector2i(((w - STREET_ORIGIN) / STREET_CELL).floor())
+	if g.x >= 0 and g.y >= 0 and g.x < STREET_GRID.x and g.y < STREET_GRID.y \
+			and _street_d[g.y * STREET_GRID.x + g.x] < 26.0 + m + STREET_CELL * 0.71:
+		return false
+	for H in _houses:
+		if _house_lot(H).grow(m).has_point(w):
+			return false
+	return true
+
+
+## A house's footprint plus the ground its walls and roof hide on screen.
+func _house_lot(H: Array) -> Rect2:
+	var c: Vector2 = H[0]
+	return Rect2(c.x - H[1] / 2.0, c.y - H[5], H[1], H[5])
+
+
+## 1-2 empty houses, staked out once the streets and alleys are in and
+## before the tiles, so the tiles keep clear of them (and of their roofs).
+func _place_houses() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = layout_seed + 59
+	_build_street_field()
+	# 1-2 empty houses, ideally set back behind the camp, with nothing hidden behind their roofs.
+	var want := r.randi_range(1, 2)
+	for attempt in 600:
+		if _houses.size() >= want:
+			break
+		var wid := r.randf_range(96.0, 130.0)
+		var dep := r.randf_range(50.0, 66.0)
+		var h := r.randf_range(52.0, 70.0)
+		var c := Vector2(r.randf_range(-VIEW_FIT.x + wid * 0.4, VIEW_FIT.x - wid * 0.4),
+			r.randf_range(-VIEW_FIT.y + 110.0, -40.0) if attempt < 300 else r.randf_range(-VIEW_FIT.y + 110.0, VIEW_FIT.y - 10.0))
+		var back := dep + (h + dep * K * 0.5 + 18.0) / K   # how far back its walls and roof reach on screen
+		var ok := true
+		for gx in 6:
+			for gy in 5:
+				var q := c + Vector2(lerpf(-wid / 2.0, wid / 2.0, gx / 5.0), -lerpf(0.0, back, gy / 4.0))
+				if q.y > -VIEW_FIT.y - 20.0 and not _town_clear(q, 14.0 if gy < 2 else 2.0):
+					ok = false
+		if ok:
+			_houses.append([c, wid, dep, h, r.randi(), back])
+
+
+func _build_town_art() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = layout_seed + 61
+	# Broken walls on some tiles' far side from the street; scenery only.
+	var order := range(tiles.size())
+	for i in range(order.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var t = order[i]
+		order[i] = order[j]
+		order[j] = t
+	var walls_want := r.randi_range(3, 5)
+	for i in order:
+		if _ruins.size() >= walls_want:
+			break
+		var t := tiles[i]
+		var near := Vector2.ZERO
+		for p in paths.slice(0, lane_count):
+			for q in p:
+				if near == Vector2.ZERO or q.distance_to(t) < near.distance_to(t):
+					near = q
+		var span := deg_to_rad(r.randf_range(70.0, 130.0))
+		var a0 := (t - near).angle() - span / 2.0
+		var rad := TILE_RADIUS + 18.0
+		var ok := true
+		for k in 9:
+			if not _town_clear(t + Vector2.from_angle(a0 + span * k / 8.0) * rad, 10.0, i):
+				ok = false
+		if ok:
+			_ruins.append([t, rad, a0, span, r.randi()])
+			for k in r.randi_range(1, 3):   # fallen stones by its broken ends
+				var e := t + Vector2.from_angle(a0 + (span + r.randf_range(0.1, 0.4) if k % 2 else -r.randf_range(0.1, 0.4))) * (rad + r.randf_range(-6.0, 10.0))
+				if _town_clear(e, 4.0, i):
+					_town_rubble.append([e, r.randf_range(3.0, 6.0)])
+	for attempt in 40:   # loose rubble about the town
+		var e := Vector2(r.randf_range(-VIEW_FIT.x, VIEW_FIT.x), r.randf_range(-VIEW_FIT.y, VIEW_FIT.y))
+		if _town_rubble.size() < 14 and _town_clear(e, 8.0):
+			_town_rubble.append([e, r.randf_range(3.0, 6.5)])
+	# Setts: rows across each street and alley, a staggered grid over the courtyard.
+	var trails: Array = paths.slice(0, lane_count)
+	for L in links:
+		trails.append(L["pts"])
+	var court := Defs.TOWN_COURT
+	for p: PackedVector2Array in trails:
+		for k in range(1, p.size()):
+			var a := p[k - 1]
+			var dir := (p[k] - a).normalized()
+			var t := 0.0
+			while t < a.distance_to(p[k]):
+				for o in [-14.0, 0.0, 14.0]:
+					var q: Vector2 = a + dir * t + dir.orthogonal() * (o + r.randf_range(-2.5, 2.5))
+					if maxf(absf(q.x), absf(q.y)) > court and light_at(q) > 0.03:
+						_setts.append([q, r.randf_range(4.2, 5.8), r.randf()])
+				t += 12.0
+	var row := 0
+	var y := -court
+	while y < court:
+		var x := -court + (6.5 if row % 2 else 0.0)
+		while x < court:
+			_setts.append([Vector2(x, y) + Vector2(r.randf_range(-1.5, 1.5), r.randf_range(-1.5, 1.5)), r.randf_range(4.6, 6.0), r.randf()])
+			x += 13.0
+		y += 11.0
+		row += 1
+
+
+## The courtyard: a paved square round the camp, its edge set with kerbstones.
+func _draw_town_ground() -> void:
+	if _setts.is_empty():
+		_build_town_art()
+	var c := Defs.TOWN_COURT
+	var lit := fire_glow
+	var sq := PackedVector2Array([proj(Vector2(-c, -c)), proj(Vector2(c, -c)), proj(Vector2(c, c)), proj(Vector2(-c, c))])
+	_ci.draw_colored_polygon(sq, Color(Color("#3b342c").lerp(Color("#6a5d4c"), clampf(lit, 0.0, 1.0)), 0.85))
+	sq.append(sq[0])
+	_ci.draw_polyline(sq, Color(0.08, 0.06, 0.05, 0.5), 5.0 * view_scale)
+	_ci.draw_polyline(sq, Color(0.75, 0.68, 0.58, 0.18 * lit), 1.6 * view_scale)
+
+
+## Setts over the streets and courtyard: a dark joint, a paler rounded top.
+func _draw_cobbles() -> void:
+	for S in _setts:
+		var lit := light_at(S[0]) * fire_glow
+		if lit < 0.04:
+			continue
+		var c := proj(S[0])
+		var sz: float = S[1] * view_scale
+		_sett(c, sz + 1.2 * view_scale, Color(0.06, 0.05, 0.05, 0.3 * lit), _ci)
+		var top := Color("#5e5548").lerp(Color("#a6977f"), S[2] * 0.6 + 0.2)
+		_sett(c + Vector2(0, -0.7 * view_scale), sz, top, _ci, 0.26 * lit)
+
+
+## A little rounded cobble (an 8-sided ellipse, cheap to draw by the hundred).
+func _sett(c: Vector2, rx: float, col: Color, ci: CanvasItem, alpha := -1.0) -> void:
+	if alpha >= 0.0:
+		col.a = alpha
+	var pts := PackedVector2Array()
+	for k in 8:
+		var a := TAU * k / 8.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * rx * K))
+	ci.draw_colored_polygon(pts, col)
+
+
+## Houses, broken walls and rubble, back to front.
+func _draw_town_props() -> void:
+	if _setts.is_empty():
+		_build_town_art()
+	var s := view_scale
+	var items: Array = []
+	for H in _houses:
+		items.append([H[0].y, 0, H])
+	for R in _ruins:
+		items.append([R[0].y - R[1] * 0.5, 1, R])
+	for R in _town_rubble:
+		items.append([R[0].y, 2, R])
+	items.sort_custom(func(a, b): return a[0] < b[0])
+	for it in items:
+		match it[1]:
+			0: _draw_house(it[2])
+			1: _draw_ruin(it[2])
+			2:
+				var R: Array = it[2]
+				var lit := maxf(light_at(R[0]) * fire_glow, 0.2)
+				var c := proj(R[0])
+				_ellipse_xy(c + Vector2(2.5, 1.5) * s, R[1] * 1.15 * s, R[1] * 0.55 * s, Color(0, 0, 0, 0.35))
+				_ellipse_xy(c, R[1] * s, R[1] * 0.75 * s, Color("#221e1c").lerp(Color("#7c7064"), lit))
+				_ellipse_xy(c + Vector2(-0.8, -1.0) * s, R[1] * 0.55 * s, R[1] * 0.35 * s, Color(1, 0.95, 0.85, 0.12 * lit))
+
+
+## An empty house: a stone plinth and timber-framed walls, the tops leaning
+## out a touch as if seen from above the camp (so the side toward the fire
+## shows), a sagging roof with a hole torn in it, dark doorway and windows.
+## Moonlight from the upper left: shadows fall right; the fire warms the faces toward it.
+func _draw_house(H: Array) -> void:
+	var s := view_scale
+	var c: Vector2 = H[0]
+	var wid: float = H[1]
+	var dep: float = H[2]
+	var h: float = H[3] * s
+	var r := RandomNumberGenerator.new()
+	r.seed = H[4]
+	var lit := maxf(light_at(c) * fire_glow, 0.22)
+	var lean := Vector2(clampf(c.x / VIEW_FIT.x, -1.0, 1.0) * 0.16 * h, -h)
+	var fl := proj(c + Vector2(-wid / 2.0, 0.0))
+	var fr := proj(c + Vector2(wid / 2.0, 0.0))
+	var bl := proj(c + Vector2(-wid / 2.0, -dep))
+	var br := proj(c + Vector2(wid / 2.0, -dep))
+	# Cast shadow (to the right and a little forward), then the contact shadow.
+	var off := Vector2(H[3] * 0.55, H[3] * 0.12)
+	var foot := [Vector2(-wid / 2.0, 0.0), Vector2(wid / 2.0, 0.0), Vector2(wid / 2.0, -dep), Vector2(-wid / 2.0, -dep)]
+	var sh := PackedVector2Array()
+	for f in foot:
+		sh.append(proj(c + f))
+		sh.append(proj(c + f + off))
+	sh = Geometry2D.convex_hull(sh)
+	sh.remove_at(sh.size() - 1)   # the hull repeats its first point
+	draw_colored_polygon(sh, Color(0, 0, 0, 0.38))
+	var warm := 0.3 if c.y < 0.0 else 0.08   # facing the fire, its front catches the glow
+	var plaster := Color("#2c2723").lerp(Color("#9c8a72"), lit).lerp(Color("#c98a4e"), warm * lit)
+	var timber := Color("#1c140e").lerp(Color("#5a3e28"), lit)
+	var stone := Color("#221f1d").lerp(Color("#6f665c"), lit)
+	# The side toward the camp.
+	var rh := (dep * K * 0.5 + 18.0) * s
+	var high := lean * (1.0 + rh / h)   # the ridge leans out further, being higher
+	var inner_l := c.x > 0.0
+	var a := fl if inner_l else fr
+	var b := bl if inner_l else br
+	if absf(lean.x) > 1.0:
+		var side := plaster.darkened(0.28).lerp(Color("#c98a4e"), 0.12 * lit)
+		draw_colored_polygon(PackedVector2Array([a, b, b + lean, a + lean]), side)
+		var ridge_side := a.lerp(b, 0.5) + high
+		draw_colored_polygon(PackedVector2Array([a + lean, b + lean, ridge_side]), side.darkened(0.1))   # gable
+		draw_line(a + lean, b + lean, timber, 2.5 * s)
+		draw_line(b, b + lean, timber, 3.0 * s)
+	# Front wall: plinth, plaster, timber frame.
+	var F := func(u: float, v: float) -> Vector2: return fl.lerp(fr, u) + lean * v
+	draw_colored_polygon(PackedVector2Array([fl, fr, fr + lean, fl + lean]), plaster)
+	draw_colored_polygon(PackedVector2Array([fl, fr, F.call(1.0, 0.16), F.call(0.0, 0.16)]), stone)
+	for k in 7:   # plinth joints
+		var u := (k + 0.5) / 7.0
+		draw_line(F.call(u, 0.0), F.call(u, 0.16), Color(0, 0, 0, 0.3), 1.2 * s)
+	draw_line(F.call(0.0, 0.08), F.call(1.0, 0.08), Color(0, 0, 0, 0.25), 1.2 * s)
+	draw_line(fl, fr, Color(0, 0, 0, 0.55), 3.5 * s)   # contact shadow
+	for u in [0.0, 0.5, 1.0]:
+		draw_line(F.call(u, 0.16), F.call(u, 1.0), timber, 4.0 * s)
+	draw_line(F.call(0.0, 0.58), F.call(1.0, 0.58), timber, 3.0 * s)
+	draw_line(F.call(0.0, 1.0), F.call(1.0, 1.0), timber, 4.0 * s)
+	draw_line(F.call(0.04, 0.6), F.call(0.46, 0.96), timber, 2.4 * s)   # a brace
+	# Doorway (its door hanging off one hinge), and windows, one boarded up.
+	var du := r.randf_range(0.6, 0.72)
+	var hole := Color("#0b0908")
+	draw_colored_polygon(PackedVector2Array([F.call(du, 0.0), F.call(du + 0.14, 0.0), F.call(du + 0.14, 0.52), F.call(du, 0.52)]), hole)
+	var door := timber.lightened(0.15)
+	draw_colored_polygon(PackedVector2Array([F.call(du + 0.14, 0.5), F.call(du + 0.2, 0.44), F.call(du + 0.23, 0.02), F.call(du + 0.16, 0.06)]), door)
+	draw_line(F.call(du + 0.16, 0.2), F.call(du + 0.22, 0.18), Color(0, 0, 0, 0.35), 1.2 * s)
+	for k in 2:
+		var wu := 0.12 + 0.22 * k
+		draw_colored_polygon(PackedVector2Array([F.call(wu, 0.66), F.call(wu + 0.12, 0.66), F.call(wu + 0.12, 0.88), F.call(wu, 0.88)]), hole)
+		draw_line(F.call(wu, 0.66), F.call(wu + 0.12, 0.66), timber, 2.5 * s)   # sill
+		if k == 1 or r.randf() < 0.3:   # boarded across
+			draw_line(F.call(wu - 0.02, 0.84), F.call(wu + 0.14, 0.7), door, 3.0 * s)
+			draw_line(F.call(wu - 0.02, 0.72), F.call(wu + 0.14, 0.86), door.darkened(0.15), 3.0 * s)
+		else:   # a cold glint on what glass is left
+			draw_line(F.call(wu + 0.02, 0.86), F.call(wu + 0.05, 0.8), Color(0.75, 0.82, 1.0, 0.22), 1.4 * s)
+	var crack := PackedVector2Array([F.call(0.28, 0.58), F.call(0.31, 0.45), F.call(0.27, 0.34), F.call(0.3, 0.2)])
+	draw_polyline(crack, Color(0, 0, 0, 0.35), 1.3 * s)
+	# Roof: front slope up to the ridge, one end sagging, a hole with rafters showing.
+	var eave_l := fl + lean + Vector2(-8.0, 5.0) * s
+	var eave_r := fr + lean + Vector2(8.0, 5.0) * s
+	var ridge_l := fl.lerp(bl, 0.5) + high + Vector2(-8.0 * s, 0.0)
+	var ridge_r := fr.lerp(br, 0.5) + high + Vector2(8.0 * s, 0.0)
+	if r.randf() < 0.5:
+		ridge_r.y += rh * 0.35
+	else:
+		ridge_l.y += rh * 0.35
+	var R := func(u: float, t: float) -> Vector2: return eave_l.lerp(eave_r, u).lerp(ridge_l.lerp(ridge_r, u), t)
+	var roof := Color("#1f1b1d").lerp(Color("#62555a"), lit)
+	draw_colored_polygon(PackedVector2Array([eave_l, eave_r, ridge_r, ridge_l]), roof)
+	for t in [0.22, 0.44, 0.66, 0.86]:   # rows of slates
+		draw_line(R.call(0.0, t), R.call(1.0, t), Color(0, 0, 0, 0.28), 1.3 * s)
+	draw_colored_polygon(PackedVector2Array([R.call(0.0, 0.8), R.call(1.0, 0.8), ridge_r, ridge_l]), Color(0.72, 0.8, 1.0, 0.08))   # moonlit near the ridge
+	var hu := r.randf_range(0.22, 0.6)
+	var torn := PackedVector2Array()
+	for k in 10:
+		var ang := TAU * k / 10.0
+		var j := r.randf_range(0.7, 1.15)
+		torn.append(R.call(hu + cos(ang) * 0.13 * j, 0.52 + sin(ang) * 0.3 * j))
+	draw_colored_polygon(torn, Color("#0a0708"))
+	for k in 3:   # bare rafters across the hole
+		var ru := hu - 0.08 + 0.08 * k
+		draw_line(R.call(ru, 0.24), R.call(ru + 0.02, 0.8), timber.lightened(0.1), 2.2 * s)
+	draw_line(eave_l, eave_r, timber, 3.0 * s)
+	draw_line(ridge_l, ridge_r, Color(0.78, 0.84, 1.0, 0.3 * lit + 0.1), 1.6 * s)   # rim of moonlight
+	# A stone chimney at the sound end of the ridge, its top crumbled.
+	var ch := (ridge_l if ridge_r.y > ridge_l.y else ridge_r).lerp(ridge_l.lerp(ridge_r, 0.5), 0.25)
+	var cw := 9.0 * s
+	draw_colored_polygon(PackedVector2Array([ch + Vector2(-cw, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.2, -18 * s), ch + Vector2(-cw, -15 * s)]), stone)
+	draw_colored_polygon(PackedVector2Array([ch + Vector2(cw * 0.3, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.3, -16 * s)]), stone.darkened(0.3))
+
+
+## A broken stone wall arcing part-way round a tile: ragged top, a gap knocked
+## out of it, the face toward the viewer shaded, joints picked out.
+func _draw_ruin(R: Array) -> void:
+	var s := view_scale
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = R[4]
+	var t: Vector2 = R[0]
+	var rad: float = R[1]
+	var span: float = R[3]
+	var n := maxi(4, int(span / 0.15))
+	var lit := maxf(light_at(t) * fire_glow, 0.22)
+	var stone := Color("#24211f").lerp(Color("#857868"), lit)
+	var hs := []
+	for k in n + 1:
+		var f := float(k) / n
+		hs.append((7.0 + 9.0 * sin(f * PI) + rnd.randf_range(-3.0, 3.0)) * s * (0.4 if k == 0 or k == n else 1.0))
+	var gap := rnd.randi_range(1, n - 2) if rnd.randf() < 0.6 else -1
+	var segs := []
+	for k in n:
+		if k != gap:
+			segs.append(k)
+	segs.sort_custom(func(x, y): return sin(R[2] + span * (x + 0.5) / n) < sin(R[2] + span * (y + 0.5) / n))
+	for k in segs:
+		var a0: float = R[2] + span * k / n
+		var a1: float = R[2] + span * (k + 1) / n
+		var out := Vector2.from_angle((a0 + a1) / 2.0)
+		var th := 4.0 if out.y > 0.0 else -4.0   # thickness toward the viewer
+		var p0 := proj(t + Vector2.from_angle(a0) * (rad + th))
+		var p1 := proj(t + Vector2.from_angle(a1) * (rad + th))
+		var q0 := proj(t + Vector2.from_angle(a0) * (rad - th))
+		var q1 := proj(t + Vector2.from_angle(a1) * (rad - th))
+		var h0: float = hs[k]
+		var h1: float = hs[k + 1]
+		draw_line(p0 + Vector2(5, 2) * s, p1 + Vector2(5, 2) * s, Color(0, 0, 0, 0.3), 6.0 * s)   # cast shadow
+		var up0 := Vector2(0, -h0)
+		var up1 := Vector2(0, -h1)
+		var face := stone.darkened(0.22 if out.x > 0.0 else 0.08)
+		if absf(p1.x - p0.x) > 0.5:   # edge-on, the face is just a line
+			draw_colored_polygon(PackedVector2Array([p0, p1, p1 + up1, p0 + up0]), face)
+		draw_line(p0.lerp(p0 + up0, 0.5), p1.lerp(p1 + up1, 0.5), Color(0, 0, 0, 0.25), 1.1 * s)
+		draw_line(p0, p0 + up0, Color(0, 0, 0, 0.22), 1.1 * s)
+		draw_line(p0, p1, Color(0, 0, 0, 0.45), 2.0 * s)   # contact
+		var cap := Geometry2D.convex_hull(PackedVector2Array([p0 + up0, p1 + up1, q1 + up1, q0 + up0]))
+		cap.remove_at(cap.size() - 1)   # the hull repeats its first point
+		if cap.size() >= 3:
+			draw_colored_polygon(cap, stone.lightened(0.12))
+
+
+## Abandoned Town: a signpost at the alley's mouth, across the street from it,
+## one arm pointing on down the street and one down the alley.
+func _draw_signpost(L: Dictionary, lit: float) -> void:
+	var s := view_scale
+	var pts: PackedVector2Array = L["pts"]
+	var w := pts[0]
+	var u := (pts[1] - pts[0]).normalized()
+	var base := proj(w - u * 60.0)
+	var wood := Color("#3e2a1c").lerp(Color("#b07a48"), lit)
+	var top := base - Vector2(0, 52 * s)
+	_ellipse_xy(base + Vector2(10, 3) * s, 17 * s, 5 * s, Color(0, 0, 0, 0.3))   # cast shadow
+	_ellipse_xy(base, 5 * s, 2 * s, Color(0, 0, 0, 0.5))                         # contact
+	draw_line(base, top, wood.darkened(0.35), 5 * s, true)
+	draw_line(base + Vector2(-1.4 * s, 0), top + Vector2(-1.4 * s, 0), Color(0.78, 0.84, 1.0, 0.18 * lit + 0.06), 1.2 * s)   # moonlit edge
+	draw_line(top + Vector2(-4 * s, 0), top + Vector2(4 * s, 0), wood.darkened(0.45), 3 * s)
+	var c := proj(w)
+	var dirs := [proj(path_point(L["from"], L["at"] + 40.0)) - c, proj(pts[2]) - c]
+	for j in 2:
+		var sx := 1.0 if dirs[j].x >= 0.0 else -1.0
+		var y := (-44.0 + 12.0 * j) * s
+		var o := base + Vector2(-sx * 5 * s, y)
+		var ln := 30.0 * s
+		var board := PackedVector2Array([o + Vector2(0, -4.5 * s), o + Vector2(sx * ln, -4.5 * s), o + Vector2(sx * (ln + 7 * s), 0),
+			o + Vector2(sx * ln, 4.5 * s), o + Vector2(0, 4.5 * s)])
+		draw_colored_polygon(board, wood.darkened(0.12 * j))
+		draw_line(board[0], board[1], Color(1, 0.92, 0.75, 0.25 * lit), 1.2 * s)   # top edge catching the light
+		draw_line(board[4], board[3], Color(0, 0, 0, 0.35), 1.2 * s)
+		draw_line(o + Vector2(sx * 8 * s, 0), o + Vector2(sx * 22 * s, 0), Color(0.08, 0.05, 0.03, 0.55), 1.4 * s)   # carved letters
+		draw_circle(o + Vector2(sx * 3 * s, 0), 1.1 * s, Color(0.75, 0.7, 0.6, 0.6))   # nail
+
+
 var _pads: Array = []      ## lily pads: [world, size, has flower]
 var _reeds: Array = []     ## reed clumps: [world, height]
 var _ripples: Array = []   ## [world, phase]
@@ -1847,6 +2418,8 @@ func _draw_ground_rings() -> void:
 			col = Color("#0a0c0b").lerp(Color("#4a4434"), clampf(lit, 0.0, 1.0))
 		elif stop == "chapel":   # cold old stone
 			col = Color("#09090c").lerp(Color("#4d4742"), clampf(lit, 0.0, 1.0))
+		elif stop == "town":   # dusty yards and old paving
+			col = Color("#0a090b").lerp(Color("#554839"), clampf(lit, 0.0, 1.0))
 		_ellipse(Vector2.ZERO, rad, col)
 
 
@@ -1862,6 +2435,8 @@ func _draw_ground_on() -> void:
 		_draw_swamp_ground()
 	elif stop == "chapel":
 		_draw_chapel_floor()
+	elif stop == "town":
+		_draw_town_ground()
 	_draw_group_patches()
 	# Trails, lighter packed dirt, fading into the dark.
 	var trails: Array = paths.slice(0, lane_count)
@@ -1877,6 +2452,9 @@ func _draw_ground_on() -> void:
 			var lit := light_at(mid) * fire_glow
 			var col := Color("#17110f").lerp(Color("#7a5236"), clampf(lit, 0.0, 1.0))
 			col.a = 0.55 + 0.45 * lit
+			if stop == "town":   # packed grey streets
+				col = Color("#141214").lerp(Color("#6f6352"), clampf(lit, 0.0, 1.0))
+				col.a = 0.6 + 0.4 * lit
 			if stop == "chapel":   # dusty aisles worn into the flagstones
 				col = Color("#121116").lerp(Color("#6e6658"), clampf(lit, 0.0, 1.0))
 				col.a = 0.5 + 0.4 * lit
@@ -1898,6 +2476,8 @@ func _draw_ground_on() -> void:
 	for L in links:
 		if L.get("wake", false):
 			_draw_wake(L["pts"])
+	if stop == "town":
+		_draw_cobbles()
 	# Grass tufts and pebbles, only seen where the light reaches.
 	for tf in _tufts:
 		var w: Vector2 = tf[0]
@@ -1925,6 +2505,8 @@ func _draw() -> void:
 		_draw_swamp_trees()
 	elif stop == "chapel":
 		_draw_chapel_props()
+	elif stop == "town":
+		_draw_town_props()
 	# Tiles: flat stone slabs. Valid ones glow while a die is being placed.
 	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
 	for i in tiles.size():
@@ -2074,7 +2656,14 @@ func _slab_shape(i: int) -> Dictionary:
 	var ember = null
 	if r.randf() < 0.18:
 		ember = Vector2.from_angle(r.randf() * TAU) * TILE_RADIUS * r.randf_range(0.2, 0.6)
-	return {"edge": edge, "cracks": cracks, "moss": moss, "ember": ember, "rot": rot}
+	var setts := []   # Abandoned Town: a faint cobbled top
+	if stop == "town":
+		for gy in range(-3, 4):
+			for gx in range(-3, 4):
+				var q := Vector2(gx * 12.0 + (6.0 if gy % 2 != 0 else 0.0), gy * 10.4) + Vector2(r.randf_range(-1.5, 1.5), r.randf_range(-1.5, 1.5))
+				if q.length() < TILE_RADIUS * 0.66:
+					setts.append([q, r.randf_range(4.2, 5.4)])
+	return {"edge": edge, "cracks": cracks, "moss": moss, "ember": ember, "rot": rot, "setts": setts}
 
 
 ## Tile look per map: [side dark, side lit, top dark, top lit, moss dark, moss lit].
@@ -2085,6 +2674,7 @@ const SLAB_LOOK := {
 	"lake": ["#272624", "#5c5650", "#3b3936", "#8c8379", "#34472a", "#5f7a3e"],   # damp river stone
 	"chapel": ["#26252b", "#5e5a64", "#38363e", "#8a8590", "#2c2f38", "#4c5468"],  # worn grey marble, dusty
 	"swamp": ["#22241f", "#4e5148", "#33362f", "#74776a", "#2c3a22", "#55693a"],  # grey bog stone, thick moss
+	"town": ["#2a2624", "#615850", "#3f3934", "#8e8274", "#3a4424", "#66763a"],   # worn setts
 	"dock": ["#2a1d14", "#5e4430", "#3e2b1d", "#8a6644", "", ""],                # wooden decking
 }
 
@@ -2116,6 +2706,10 @@ func _draw_slab(i: int, w: Vector2, lit: float) -> void:
 	for e in S["edge"]:
 		hi.append(proj(w + e * 0.5 + Vector2(-6, -4)) + up)
 	draw_colored_polygon(hi, Color(1, 0.95, 0.85, 0.07 * lit))
+	for st in S["setts"]:
+		var sc := proj(w + st[0]) + up
+		_sett(sc, (st[1] + 1.3) * view_scale, Color(0.1, 0.08, 0.07, 0.16), self)
+		_sett(sc + Vector2(0, -0.6) * view_scale, st[1] * view_scale, Color(look[3]).lerp(Color(1, 0.95, 0.85), 0.25), self, 0.1 * lit)
 	var crack_c := Color("#241d1a", 0.75)
 	for L in S["cracks"]:
 		var pts := PackedVector2Array()
@@ -2181,6 +2775,8 @@ func _draw_forks(pulse: float) -> void:
 		var arrow := Color(1, 0.85, 0.6, 0.35 * lit)
 		draw_line(tip, tip - dir.rotated(0.6) * 12 * s, arrow, 3 * s, true)
 		draw_line(tip, tip - dir.rotated(-0.6) * 12 * s, arrow, 3 * s, true)
+		if L.get("sign", false):
+			_draw_signpost(L, lit)
 		if not L["gate"]:
 			var gc := Color("#ffb238")
 			gc.a = (0.3 + 0.4 * pulse) if gates_left > 0 else 0.25

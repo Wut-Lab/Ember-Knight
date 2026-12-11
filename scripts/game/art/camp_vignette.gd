@@ -29,6 +29,7 @@ static func draw(ci: CanvasItem, id: String, sz: Vector2, t: float, dawn := fals
 		"lake": _lake(ci, sz, t)
 		"swamp": _swamp(ci, sz, t)
 		"chapel": _chapel(ci, sz, t)
+		"town": _town(ci, sz, t)
 		_: _road(ci, sz, t)
 	if dawn:   # first light washes over everything
 		ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(1.0, 0.75, 0.5, 0.08))
@@ -241,6 +242,41 @@ static func _chapel(ci: CanvasItem, sz: Vector2, t: float) -> void:
 	for i in 4:
 		_tuft(ci, Vector2(sz.x * (0.06 + 0.24 * i), hy + 1), 5.0, i)
 	_fire(ci, Vector2(sz.x * 0.3, sz.y * 0.88), t)
+
+
+## Abandoned Town: two empty houses, one roof caved in, a cobbled street
+## running between them to the fire, a signpost at the corner.
+static func _town(ci: CanvasItem, sz: Vector2, t: float) -> void:
+	var hy := sz.y * 0.66
+	ci.draw_rect(Rect2(0, hy, sz.x, sz.y - hy), GROUND)
+	var road := PackedVector2Array([Vector2(sz.x * 0.34, sz.y), Vector2(sz.x * 0.47, hy), Vector2(sz.x * 0.57, hy), Vector2(sz.x * 0.7, sz.y)])
+	ci.draw_colored_polygon(road, Color("#3a342e"))
+	for i in 14:   # setts
+		var f := _r(i, 21)
+		var y := lerpf(hy + 3, sz.y - 2, f)
+		var half := lerpf(sz.x * 0.05, sz.x * 0.17, f)
+		var p := Vector2(sz.x * 0.52 + (_r(i, 22) - 0.5) * 2.0 * half, y)
+		ci.draw_circle(p, 0.8 + 1.2 * f, Color(STONE_LIT, 0.45))
+	for k in 2:   # houses: wall, roof (the right one caved in), dark windows
+		var x0 := sz.x * (0.04 if k == 0 else 0.7)
+		var w := sz.x * 0.25
+		var top := hy - sz.y * (0.24 if k == 0 else 0.2)
+		ci.draw_rect(Rect2(x0, top, w, hy - top + 2), Color("#2b2622"))
+		ci.draw_rect(Rect2(x0, hy - 4, w, 6), Color("#1f1c1a"))
+		var peak := top - sz.y * 0.13
+		var roof := PackedVector2Array([Vector2(x0 - 3, top), Vector2(x0 + w * 0.5, peak), Vector2(x0 + w + 3, top)])
+		if k == 1:
+			roof = PackedVector2Array([Vector2(x0 - 3, top), Vector2(x0 + w * 0.45, peak), Vector2(x0 + w * 0.6, top - 5), Vector2(x0 + w * 0.75, top - 2), Vector2(x0 + w + 3, top)])
+		ci.draw_colored_polygon(roof, Color("#221d20"))
+		ci.draw_line(roof[0], roof[1], Color(SHINE, 0.25), 1.0)
+		for j in 2:
+			ci.draw_rect(Rect2(x0 + w * (0.18 + 0.42 * j), top + 6, w * 0.2, 7), Color("#0b0908"))
+		ci.draw_line(Vector2(x0 + w * 0.6, top + 6), Vector2(x0 + w * 0.8, top + 13), Color("#5a3e28"), 1.2)
+	var sp := Vector2(sz.x * 0.62, hy + 6)   # signpost
+	ci.draw_line(sp, sp + Vector2(0, -22), Color("#4a3020"), 2.0)
+	ci.draw_colored_polygon(PackedVector2Array([sp + Vector2(-1, -21), sp + Vector2(9, -21), sp + Vector2(12, -18.5), sp + Vector2(9, -16), sp + Vector2(-1, -16)]), Color("#7a5232"))
+	ci.draw_colored_polygon(PackedVector2Array([sp + Vector2(1, -14), sp + Vector2(-9, -14), sp + Vector2(-12, -11.5), sp + Vector2(-9, -9), sp + Vector2(1, -9)]), Color("#6a4529"))
+	_fire(ci, Vector2(sz.x * 0.5, sz.y * 0.86), t)
 
 
 static func _oval(ci: CanvasItem, c: Vector2, r: Vector2, col: Color) -> void:

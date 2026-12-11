@@ -455,6 +455,9 @@ static func _camp_glyph(ci: CanvasItem, id: String, c: Vector2, col: Color) -> v
 			ci.draw_line(c + Vector2(0, 1), c + Vector2(4, -3), col, 1.2)
 		"chapel":
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-4, 6), c + Vector2(-4, -1), c + Vector2(0, -6), c + Vector2(4, -1), c + Vector2(4, 6)]), col, 1.6, true)
+		"town":   # a little house, its roof broken on one side
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-5, 6), c + Vector2(-5, 0), c + Vector2(-1, -5), c + Vector2(2, -2)]), col, 1.6, true)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(4, -1), c + Vector2(5, 0), c + Vector2(5, 6)]), col, 1.6, true)
 		_:   # road: two tracks running into the distance
 			ci.draw_line(c + Vector2(-5, 6), c + Vector2(-1, -5), col, 1.4)
 			ci.draw_line(c + Vector2(5, 6), c + Vector2(1, -5), col, 1.4)

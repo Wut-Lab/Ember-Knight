@@ -80,6 +80,8 @@ var trick_pause := 0.0     ## >0 (Trickster Wisp): stops this long at each gate,
 var _trick_t := 0.0        ## time left fiddling with the gate
 var _trick_link = null     ## the gate it's at
 var _tricked: Array = []   ## gates it has flipped
+var _sign_t := 0.0         ## Abandoned Town: time left reading a signpost
+var _signed: Array = []    ## signposts it has read
 var zap_range := 0.0       ## >0: stops this close to the fire and zaps it
 var zap_every := 2.0
 var _zap_t := 0.0
@@ -549,6 +551,10 @@ func _process(delta: float) -> void:
 		AudioDirector.play_sfx("glitch", -8.0)
 		queue_redraw()
 		return
+	if _sign_t > 0.0:   # at a signpost, reading the way
+		_sign_t -= delta
+		queue_redraw()
+		return
 	if _trick_t > 0.0:   # at a gate, flipping it
 		_trick_t -= delta
 		if _trick_t <= 0.0:
@@ -604,6 +610,16 @@ func _process(delta: float) -> void:
 			w.chew(damage * Defs.WALL_CHEW * delta)
 			queue_redraw()
 			return
+	if not buried and path_idx < board.lane_count:   # a signpost ahead: stop and read it
+		for L in board.links:
+			if L.get("sign", false) and L["from"] == path_idx and d0 < L["at"] and dist >= L["at"] and not _signed.has(L):
+				_signed.append(L)
+				_sign_t = Defs.TOWN_SIGN_PAUSE
+				dist = L["at"] - 0.1
+				world = board.path_point(path_idx, dist)
+				position = board.proj(world)
+				queue_redraw()
+				return
 	if trick_pause > 0.0 and path_idx < board.lane_count:   # a gate ahead: stop and flip it
 		for L in board.links:
 			if L["gate"] and L["from"] == path_idx and d0 < L["at"] and dist >= L["at"] and not _tricked.has(L):

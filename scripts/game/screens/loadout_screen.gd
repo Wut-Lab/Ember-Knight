@@ -177,7 +177,7 @@ func _refresh() -> void:
 	_scroll.custom_minimum_size.y = 2 * (112 + _extra) + 40
 	for i in _slots.size():
 		_slot_row.add_child(_slot_button(i))
-	if _filter.filters.is_empty() and Defs.has_forks(Run.current_stop()):
+	if _filter.filters.is_empty() and _forks > 0:
 		_grid.add_child(_gate_card())
 	for id in _bag_ids():
 		_grid.add_child(_bag_card(id))
