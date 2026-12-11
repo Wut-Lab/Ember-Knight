@@ -1,7 +1,7 @@
 # Ember Knight
 
 <p align="center">
-  <img src="docs/banner.png" alt="Ember Knight banner" width="600">
+  <img src="EKbanner.png" alt="Ember Knight banner" width="600">
 </p>
 
 A tower defense roguelike. You play as **Char**, the spirit of a campfire, who defends his family without question. Keep increasingly difficult waves of enemies from putting out the fire at night and leaving the stagecoach in the dark.
@@ -43,5 +43,5 @@ Build defenses, roll dice and swear oaths to protect the fire, then travel the r
 - `scripts/game/art/`: drawn art shared across screens (the camp, Char's outfits, caravan riders).
 - `shaders/`, `assets/`: shaders, audio, fonts and images.
 - `tools/`: art and audio generators, the balance curve dump, and a bench scene for screenshots.
-- `docs/`: images for this README.
+- `EKbanner.png`, `docs/`: images for this README and the discussions (kept out of the web build).
 - `.github/workflows/pages.yml`: builds the web version and publishes it to GitHub Pages.
