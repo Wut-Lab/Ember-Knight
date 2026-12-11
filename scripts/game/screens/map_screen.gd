@@ -245,13 +245,8 @@ func _camp_card(id: String) -> Button:
 	t.add_theme_color_override("font_color", Style.ACCENT)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(t)
-	var d := Label.new()
-	d.text = info["desc"]
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var d := Style.rich_label(Style.bold_hooks(info["desc"]), 16, Style.FG)   # its modifier in bold
 	d.custom_minimum_size.x = OPTION_W - VIG.x - 38
-	d.add_theme_font_size_override("font_size", 16)
-	d.add_theme_color_override("font_color", Style.FG)
-	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(d)
 	row.minimum_size_changed.connect(func():
 		b.custom_minimum_size.y = maxf(VIG.y + 20, row.get_combined_minimum_size().y + 20))

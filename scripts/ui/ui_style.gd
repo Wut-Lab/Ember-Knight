@@ -59,6 +59,41 @@ static func italic_font() -> Font:
 	return f
 
 
+## The body font, emboldened (faux bold: there's no bold cut).
+static func bold_font() -> Font:
+	var f := FontVariation.new()
+	f.base_font = BODY_MEDIUM
+	f.variation_embolden = 0.7
+	return f
+
+
+## Text as BBCode with every stop's modifier name (Defs.STOPS "hook") in bold,
+## so the reason to pick a place stands out on its card and in its tip.
+static func bold_hooks(text: String) -> String:
+	var out := text.replace("[", "[lb]")
+	for id in Defs.STOPS:
+		var hook: String = Defs.STOPS[id].get("hook", "")
+		if hook != "":
+			out = out.replace(hook, "[b]%s[/b]" % hook)
+	return out
+
+
+## A wrapping label that shows BBCode (bold uses bold_font()).
+static func rich_label(bbcode: String, font_size: int, color: Color) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.add_theme_font_override("bold_font", bold_font())
+	r.add_theme_font_size_override("normal_font_size", font_size)
+	r.add_theme_font_size_override("bold_font_size", font_size)
+	r.add_theme_color_override("default_color", color)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.text = bbcode
+	return r
+
+
 static func display_font(weight := 700) -> Font:
 	var f := FontVariation.new()
 	f.base_font = DISPLAY_FONT

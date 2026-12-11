@@ -1695,20 +1695,22 @@ static func essence_for_lost_night(night_idx: int) -> int:
 	return leg_of(night_idx) + 1
 
 # ------------------------------------------------------------ map stops
+## "hook": the name of the stop's modifier, shown in bold wherever its text appears.
 const STOPS := {
 	"road": {"name": "Old Road", "desc": "A plain night on the road. Well Travelled: road events are more likely on the way.",
-		"event_chance": 0.45},
-	"hill": {"name": "Hillside Clearing", "desc": "Camp on a hilltop. 3 trails spiral round the stagecoach. High Ground: Char and the defenses near the fire reach 5% farther."},
+		"hook": "Well Travelled", "event_chance": 0.45},
+	"hill": {"name": "Hillside Clearing", "desc": "Camp on a hilltop. 3 trails spiral round the stagecoach. High Ground: Char and the defenses near the fire reach 5% farther.",
+		"hook": "High Ground"},
 	"cliff": {"name": "Cliff Edge", "desc": "A sheer drop behind camp. 2-3 trails, front and sides. Barren Ledge: half Essence.",
-		"essence": 0.5},
+		"hook": "Barren Ledge", "essence": 0.5},
 	"lake": {"name": "Quiet Lakeside", "desc": "Camp by a calm lake. Spirits drift across the water; mist rises. Still Water: +7 flame at dawn.",
-		"mist_bonus": 0.15, "dawn_heal": 7.0},
+		"hook": "Still Water", "mist_bonus": 0.15, "dawn_heal": 7.0},
 	"swamp": {"name": "Swamp Turnpike", "desc": "A causeway through the bog. 3-4 trails wade murky pools under dead trees. Tougher spirits and Mud Wisps, richer spoils: double Essence.",
 		"icon": "swamp", "unlock": "swamp", "min_night": 4},
 	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tougher spirits and Bellringers; double Essence and a stronger dawn heal.",
 		"icon": "altar", "unlock": "chapel", "min_night": 8},
 	"town": {"name": "Abandoned Town", "desc": "A deserted town. 4-5 cobbled streets turn hard corners into the square round camp. Gates already hang at its crossroads, and spirits stop to read the signposts there. Scavenging: a free reroll of the dawn dice.",
-		"min_night": 2},
+		"hook": "Scavenging", "min_night": 2},
 }
 ## Quiet Lakeside: a lake fills one side, its near shore this far from the fire.
 ## Spirits crossing the water drift slower. 2-3 land trails + 1 water crossing.

@@ -34,13 +34,13 @@ const TIPS := [
 ## About tonight's stop (the Traveling screen comes right after it's picked):
 ## shown about half the time, with a picture of the place ("stop:<id>").
 const STOP_TIPS := {
-	"road": ["The Old Road is well travelled: road events turn up more often on the way. Take it when you're hoping for a shrine, a cache or a deal.", ["stop:road"]],
-	"hill": ["Spirits run the Hillside's long spirals fast. Hold the high ground: Char, and defenses close to the fire, reach a little farther up here.", ["stop:hill"]],
-	"cliff": ["Cliff Edge has the fewest trails, so it's a quiet night, but there's nothing to scavenge on a bare ledge: it pays half Essence.", ["stop:cliff"]],
-	"lake": ["Spirits slow to a drift crossing the lake, and the still water heals Char 7 more flame at dawn. Watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
+	"road": ["Well Travelled: road events turn up more often on the Old Road. Take it when you're hoping for a shrine, a cache or a deal.", ["stop:road"]],
+	"hill": ["High Ground: on the Hillside, Char and the defenses close to the fire reach 5% farther. Its spirits run the long spirals fast.", ["stop:hill"]],
+	"cliff": ["Barren Ledge: Cliff Edge has the fewest trails, so it's a quiet night, but it pays only half Essence.", ["stop:cliff"]],
+	"lake": ["Still Water: the lake heals Char 7 more flame at dawn. Spirits slow to a drift crossing it; watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
 	"swamp": ["The Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
 	"chapel": ["The Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
-	"town": ["Every spirit stops to read the Abandoned Town's signposts. Build round the crossroads, and flip their gates to steer spirits past your best defenses.", ["stop:town"]],
+	"town": ["Scavenging: the Abandoned Town gives a free reroll of the dawn dice. Its spirits stop to read the signposts, so build round the crossroads.", ["stop:town"]],
 }
 
 ## Shown once the player has met that spirit (banished it, or faced the boss).
@@ -159,12 +159,7 @@ func _ready() -> void:
 	for p in picked[1]:
 		pics.add_child(_pic(p))
 	v.add_child(pics)
-	var tip := Label.new()
-	tip.text = picked[0]
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.add_theme_font_size_override("font_size", 28)
-	tip.add_theme_color_override("font_color", Style.FG)
+	var tip := Style.rich_label("[center]%s[/center]" % Style.bold_hooks(picked[0]), 28, Style.FG)   # a stop's modifier in bold
 	v.add_child(tip)
 	# A thin lantern-coloured bar fills while the road rolls by.
 	_bar_bg = ColorRect.new()
