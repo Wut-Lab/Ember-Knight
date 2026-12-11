@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	for L in links:
 		L["cool"] = maxf(0.0, L["cool"] - delta)
-	_update_low()
+	_update_layers()
 	queue_redraw()
 
 
@@ -1108,6 +1108,16 @@ func _build_cliff_art() -> void:
 			_rail.append([pts, r.randi_range(0, pts.size() - 1)])
 
 
+## Mist drifting in the chasm (live, over the baked cliff).
+func _draw_cliff_mist() -> void:
+	var s := view_scale
+	for k in 9:
+		var mx := -700.0 + k * 170.0 + sin(_t * 0.15 + k * 1.7) * 60.0
+		var my := Defs.cliff_edge_y(mx) - 80.0 - (k % 3) * 30.0
+		var a := 0.08 + 0.04 * sin(_t * 0.4 + k)
+		_ellipse_xy(proj(Vector2(mx, my)), 150.0 * s, 26.0 * s, Color(0.55, 0.65, 0.85, a))
+
+
 ## Behind the stagecoach the ground ends at a rocky lip. Past it: a misty
 ## chasm and, far across, a dark ridge of pines.
 func _draw_cliff() -> void:
@@ -1121,7 +1131,7 @@ func _draw_cliff() -> void:
 		void_pts.append(proj(p))
 	void_pts.append(proj(Vector2(_rim[_rim.size() - 1].x, far)))
 	void_pts.append(proj(Vector2(_rim[0].x, far)))
-	draw_colored_polygon(void_pts, Color("#070a12"))
+	_ci.draw_colored_polygon(void_pts, Color("#070a12"))
 	# Far ridge and pines, faintly moonlit.
 	var ridge_col := Color("#1a2335")
 	var rp := PackedVector2Array()
@@ -1129,19 +1139,13 @@ func _draw_cliff() -> void:
 		rp.append(proj(p))
 	rp.append(proj(Vector2(_ridge[_ridge.size() - 1].x, far)))
 	rp.append(proj(Vector2(_ridge[0].x, far)))
-	draw_colored_polygon(rp, ridge_col)
+	_ci.draw_colored_polygon(rp, ridge_col)
 	for pn in _pines:
 		var bx: float = pn[0]
 		var by := proj(Vector2(bx, minf(-395.0 + sin(bx * 0.006 + 1.3) * 22.0 + sin(bx * 0.019) * 18.0, Defs.cliff_edge_y(bx) - 110.0)))
 		var h: float = pn[1] * s * K
 		var wdt := h * 0.42
-		draw_colored_polygon(PackedVector2Array([by + Vector2(-wdt, 2), by + Vector2(0, -h), by + Vector2(wdt, 2)]), ridge_col)
-	# Mist drifting in the chasm.
-	for k in 9:
-		var mx := -700.0 + k * 170.0 + sin(_t * 0.15 + k * 1.7) * 60.0
-		var my := Defs.cliff_edge_y(mx) - 80.0 - (k % 3) * 30.0
-		var a := 0.08 + 0.04 * sin(_t * 0.4 + k)
-		_ellipse_xy(proj(Vector2(mx, my)), 150.0 * s, 26.0 * s, Color(0.55, 0.65, 0.85, a))
+		_ci.draw_colored_polygon(PackedVector2Array([by + Vector2(-wdt, 2), by + Vector2(0, -h), by + Vector2(wdt, 2)]), ridge_col)
 	# The rock face dropping away below the lip, fading into the dark.
 	for k in 5:
 		var band := PackedVector2Array()
@@ -1151,12 +1155,12 @@ func _draw_cliff() -> void:
 		for j in range(_rim.size() - 1, -1, -1):
 			band.append(proj(_rim[j] + Vector2(0, -depth)))
 		var fc := Color("#3a2e28").lerp(Color("#070a12"), 1.0 - k / 4.0)
-		draw_colored_polygon(band, fc)
+		_ci.draw_colored_polygon(band, fc)
 	for j in range(0, _rim.size(), 2):   # cracks down the face
 		var p: Vector2 = _rim[j]
 		var lit := light_at(p) * fire_glow
 		var drop := 30.0 + float((j * 37) % 30)
-		draw_line(proj(p + Vector2(0, -4)), proj(p + Vector2(((j * 13) % 9) - 4.0, -drop)),
+		_ci.draw_line(proj(p + Vector2(0, -4)), proj(p + Vector2(((j * 13) % 9) - 4.0, -drop)),
 			Color(0, 0, 0, 0.35 + 0.2 * lit), 2.0 * s, true)
 	# The lip itself: a lit rim of rock.
 	var lip := PackedVector2Array()
@@ -1164,10 +1168,10 @@ func _draw_cliff() -> void:
 		lip.append(proj(p))
 	for j in range(_rim.size() - 1, -1, -1):
 		lip.append(proj(_rim[j] + Vector2(0, 14.0)))
-	draw_colored_polygon(lip, Color("#2a2523").lerp(Color("#6a5a4c"), light_at(Vector2(0, Defs.CLIFF_EDGE_Y)) * fire_glow))
+	_ci.draw_colored_polygon(lip, Color("#2a2523").lerp(Color("#6a5a4c"), light_at(Vector2(0, Defs.CLIFF_EDGE_Y)) * fire_glow))
 	for k in range(1, _rim.size()):
 		var lit := light_at(_rim[k]) * fire_glow
-		draw_line(proj(_rim[k - 1]), proj(_rim[k]), Color("#3a3230").lerp(Color("#b08a66"), lit), 3.0 * s, true)
+		_ci.draw_line(proj(_rim[k - 1]), proj(_rim[k]), Color("#3a3230").lerp(Color("#b08a66"), lit), 3.0 * s, true)
 	# Boulders along the edge, and an old rope railing where the path nears it.
 	for rk in _rocks:
 		_boulder(rk[0], rk[1], rk[2], Color("#7e7a76"))
@@ -1357,36 +1361,42 @@ func _draw_swamp_ground() -> void:
 			bank.append(proj(P[0] + (pool_point(P, a) - P[0]) * 1.08))
 			water.append(proj(pool_point(P, a)))
 		var lit := light_at(P[0]) * fire_glow
-		draw_colored_polygon(bank, Color("#161812").lerp(Color("#3a3628"), lit * 0.8))
-		draw_colored_polygon(water, Color("#0f1712").lerp(Color("#24302a"), lit * 0.6))
+		_ci.draw_colored_polygon(bank, Color("#161812").lerp(Color("#3a3628"), lit * 0.8))
+		_ci.draw_colored_polygon(water, Color("#0f1712").lerp(Color("#24302a"), lit * 0.6))
 		var inner := PackedVector2Array()
 		for k in 65:
 			inner.append(proj(P[0] + (pool_point(P, TAU * k / 64.0) - P[0]) * 0.6))
-		draw_colored_polygon(inner, Color(0.02, 0.04, 0.03, 0.35))
+		_ci.draw_colored_polygon(inner, Color(0.02, 0.04, 0.03, 0.35))
 		var far := PackedVector2Array()   # the water sits below the bank: its far lip throws a shadow
 		for k in range(32, 65):
 			far.append(water[k] + Vector2(0, 4.0 * s))
-		draw_polyline(far, Color(0, 0, 0, 0.35), 7.0 * s, true)
-		var g := proj(P[0] + Vector2(-P[1] * 0.3, -P[2] * 0.35))
-		draw_line(g - Vector2(16, 0) * s, g + Vector2(16, 0) * s, Color(MOON_RIM, 0.1 + 0.04 * sin(_t * 1.3 + P[3])), 2.0 * s, true)
+		_ci.draw_polyline(far, Color(0, 0, 0, 0.35), 7.0 * s, true)
 		# Scum and a slow bubble.
 		for k in 3:
 			var a: float = P[3] + k * 1.3
 			var c := proj(P[0] + Vector2(cos(a) * P[1] * 0.5, sin(a) * P[2] * 0.45))
 			_ellipse_xy(c, (14.0 + 4.0 * k) * s, (5.0 + k) * s * K, Color(0.3, 0.38, 0.24, 0.1 + 0.12 * lit))
-		var ph := fmod(_t * 0.3 + P[3], 1.0)
-		var bc := proj(P[0] + Vector2(P[1] * 0.2, -P[2] * 0.15))
-		_ring(bc, (3.0 + ph * 18.0) * s, (3.0 + ph * 18.0) * s * K, Color(0.6, 0.7, 0.6, 0.16 * (1.0 - ph)), 1.3 * s)
 		for k in range(1, water.size()):
-			draw_line(water[k - 1], water[k], Color(0.5, 0.56, 0.48, 0.1 + 0.25 * lit), 1.6 * s, true)
+			_ci.draw_line(water[k - 1], water[k], Color(0.5, 0.56, 0.48, 0.1 + 0.25 * lit), 1.6 * s, true)
 	for rd in _swamp_reeds:
 		var c := proj(rd[0])
 		var h: float = rd[1] * s
 		var lit := maxf(light_at(rd[0]) * fire_glow, 0.12)
 		var col := Color("#1a1e16").lerp(Color("#5d5c3a"), lit)
 		for b in 3:
-			var lean := (b - 1.0) * 0.22 + sin(_t * 0.6 + rd[0].x * 0.05) * 0.05
-			draw_line(c + Vector2((b - 1) * 2.0 * s, 0), c + Vector2(sin(lean), -cos(lean)) * h * (0.8 + 0.1 * b), col, 1.5 * s, true)
+			var lean := (b - 1.0) * 0.22
+			_ci.draw_line(c + Vector2((b - 1) * 2.0 * s, 0), c + Vector2(sin(lean), -cos(lean)) * h * (0.8 + 0.1 * b), col, 1.5 * s, true)
+
+
+## The moon's glint and a slow bubble on each pool (live, over the baked water).
+func _draw_swamp_live() -> void:
+	var s := view_scale
+	for P in pools:
+		var g := proj(P[0] + Vector2(-P[1] * 0.3, -P[2] * 0.35))
+		draw_line(g - Vector2(16, 0) * s, g + Vector2(16, 0) * s, Color(MOON_RIM, 0.1 + 0.04 * sin(_t * 1.3 + P[3])), 2.0 * s, true)
+		var ph := fmod(_t * 0.3 + P[3], 1.0)
+		var bc := proj(P[0] + Vector2(P[1] * 0.2, -P[2] * 0.15))
+		_ring(bc, (3.0 + ph * 18.0) * s, (3.0 + ph * 18.0) * s * K, Color(0.6, 0.7, 0.6, 0.16 * (1.0 - ph)), 1.3 * s)
 
 
 ## Dead trees and a grey haze over the ground, under the tiles.
@@ -1400,7 +1410,7 @@ func _draw_swamp_trees() -> void:
 		_draw_stump(S)
 	for T in _trees:
 		_draw_dead_tree(T)
-	draw_rect(Rect2(-2000, -2000, 4000, 4000), Color(0.42, 0.46, 0.44, 0.07))
+	_ci.draw_rect(Rect2(-2000, -2000, 4000, 4000), Color(0.42, 0.46, 0.44, 0.07))
 
 
 ## A few faint orbs drifting listlessly over the board (just for mood).
@@ -1413,9 +1423,9 @@ func _draw_swamp_orbs() -> void:
 		var c := proj(w) - Vector2(0, (30.0 + sin(_t * 0.5 + k) * 10.0) * s)
 		var glow := 0.6 + 0.4 * sin(_t * 0.7 + k * 1.9)
 		var sz: float = O[3] * s
-		draw_circle(c, 14.0 * sz, Color(0.7, 0.9, 0.85, 0.035 * glow))
-		draw_circle(c, 7.0 * sz, Color(0.75, 0.95, 0.9, 0.06 * glow))
-		draw_circle(c, 2.4 * sz, Color(0.85, 1.0, 0.95, 0.22 * glow))
+		_ci.draw_circle(c, 14.0 * sz, Color(0.7, 0.9, 0.85, 0.035 * glow))
+		_ci.draw_circle(c, 7.0 * sz, Color(0.75, 0.95, 0.9, 0.06 * glow))
+		_ci.draw_circle(c, 2.4 * sz, Color(0.85, 1.0, 0.95, 0.22 * glow))
 
 
 ## A Mire patch: a dark, wet mud splat across the trail with slow bubbles.
@@ -1429,8 +1439,14 @@ func _draw_mire(m: Dictionary) -> void:
 		var a := TAU * k / 24.0
 		var rr := r * (1.0 + 0.12 * sin(a * 3.0 + m["world"].x) + 0.08 * sin(a * 5.0))
 		pts.append(c + Vector2(cos(a) * rr, sin(a) * rr * K) * s)
-	draw_colored_polygon(pts, Color("#1e150c").lerp(Color("#5a4026"), lit))
+	_ci.draw_colored_polygon(pts, Color("#1e150c").lerp(Color("#5a4026"), lit))
 	_ellipse_xy(c + Vector2(-r * 0.15, -r * 0.08 * K) * s, r * 0.6 * s, r * 0.6 * K * s, Color("#3a2a18").lerp(Color("#7a5a36"), lit * 0.7))
+
+
+func _draw_mire_bubbles(m: Dictionary) -> void:
+	var s := view_scale
+	var r: float = Defs.MIRE[m["level"] - 1]["r"]
+	var c := proj(m["world"])
 	for k in 3:
 		var ph := fmod(_t * 0.5 + k * 0.37 + m["world"].y * 0.01, 1.0)
 		var bp := c + Vector2(cos(k * 2.1) * r * 0.45, sin(k * 2.1) * r * 0.45 * K) * s
@@ -1461,7 +1477,7 @@ func _draw_dead_tree(T: Array) -> void:
 			if k >= 2:
 				d.x = -d.x
 			if mode == 0:
-				draw_line(base, base + d, bark, 7.0 * s, true)
+				_ci.draw_line(base, base + d, bark, 7.0 * s, true)
 		_branch(r, base, -PI / 2 + T[2], T[1] * s, 18.0 * s, col, 0, [1, 0, 2][mode])
 		if mode == 1:
 			_shadow_end()
@@ -1479,11 +1495,11 @@ func _branch(r: RandomNumberGenerator, from: Vector2, ang: float, length: float,
 		var w := lerpf(width, width * 0.55, float(k + 1) / segs)
 		if mode == 2:   # just the trunk and the main limbs
 			if depth <= 1:
-				draw_line(p + Vector2(-w * 0.3, 0), q + Vector2(-w * 0.3, 0), col, maxf(w * 0.22, 1.0), true)
+				_ci.draw_line(p + Vector2(-w * 0.3, 0), q + Vector2(-w * 0.3, 0), col, maxf(w * 0.22, 1.0), true)
 		else:
-			draw_line(p, q, col, w, true)
+			_ci.draw_line(p, q, col, w, true)
 			if mode == 0:
-				draw_circle(q, w * 0.5, col)
+				_ci.draw_circle(q, w * 0.5, col)
 		if depth < 3 and k >= 1 and r.randf() < 0.55:
 			var side := -1.0 if r.randf() < 0.5 else 1.0
 			_branch(r, q, a + side * r.randf_range(0.5, 1.0), length * 0.45, w * 0.6, col, depth + 1, mode)
@@ -1721,14 +1737,14 @@ func _draw_chapel_props() -> void:
 					_boulder(R[0], R[1], R[2], Color("#7a7582"))
 			3: _draw_candle(it[2])
 			4: _draw_altar(it[2])
-	draw_rect(Rect2(-2000, -2000, 4000, 4000), Color(0.36, 0.38, 0.5, 0.05))
+	_ci.draw_rect(Rect2(-2000, -2000, 4000, 4000), Color(0.36, 0.38, 0.5, 0.05))
 
 
 func _draw_glass_pool(S: Array) -> void:
 	var s := view_scale
 	var c := proj(S[0])
 	var rx: float = S[1] * s
-	var shim := 0.8 + 0.2 * sin(_t * 0.6 + S[2])
+	var shim := 0.9
 	_ellipse_xy(c, rx * 1.15, rx * 1.15 * K, Color(1.0, 0.95, 0.8, 0.05 * shim))
 	var n := GLASS.size()
 	for k in n:   # a rose window, cast on the floor
@@ -1739,8 +1755,8 @@ func _draw_glass_pool(S: Array) -> void:
 			pts.append(c + Vector2(cos(a) * rx, sin(a) * rx * K))
 		var gc: Color = GLASS[k]
 		gc.a = 0.16 * shim
-		draw_colored_polygon(pts, gc)
-		draw_line(c, c + Vector2(cos(a0) * rx, sin(a0) * rx * K), Color(0, 0, 0, 0.18), 1.5 * s)
+		_ci.draw_colored_polygon(pts, gc)
+		_ci.draw_line(c, c + Vector2(cos(a0) * rx, sin(a0) * rx * K), Color(0, 0, 0, 0.18), 1.5 * s)
 	_ring(c, rx * 0.35, rx * 0.35 * K, Color(0, 0, 0, 0.16), 1.5 * s)
 	_ellipse_xy(c, rx * 0.32, rx * 0.32 * K, Color(1.0, 0.9, 0.6, 0.1 * shim))
 
@@ -1755,12 +1771,12 @@ func _draw_chapel_beams() -> void:
 		var up := Vector2(-260.0, -900.0) * s
 		var base := Color(1.0, 0.94, 0.82, 0.07 * shim)
 		var top := Color(1.0, 0.94, 0.82, 0.0)
-		draw_polygon(PackedVector2Array([c - Vector2(rx, 0), c + Vector2(rx, 0), c + up + Vector2(rx * 0.7, 0), c + up - Vector2(rx * 0.7, 0)]),
+		_ci.draw_polygon(PackedVector2Array([c - Vector2(rx, 0), c + Vector2(rx, 0), c + up + Vector2(rx * 0.7, 0), c + up - Vector2(rx * 0.7, 0)]),
 			PackedColorArray([base, base, top, top]))
 		for k in 6:   # dust motes
 			var f := fmod(_t * 0.03 + k * 0.17 + S[2], 1.0)
 			var p := c + up * f * 0.6 + Vector2(sin(_t * 0.4 + k * 2.3) * rx * 0.6, 0)
-			draw_circle(p, 1.3 * s, Color(1.0, 0.95, 0.85, 0.3 * sin(f * PI) * shim))
+			_ci.draw_circle(p, 1.3 * s, Color(1.0, 0.95, 0.85, 0.3 * sin(f * PI) * shim))
 
 
 ## A pew: a bench with a high back and solid ends. Broken ones are short and
@@ -1793,24 +1809,24 @@ func _draw_pew(P: Array) -> void:
 	var br := proj(rr) + up
 	var bm := bl.lerp(br, cut)
 	_prism(PackedVector2Array([bl, bm, bm + Vector2(0, -back_h), bl + Vector2(0, -back_h)]), 3.0 * s, dark.darkened(0.15), wood.lightened(0.1))
-	draw_line(bl + Vector2(0, -back_h - 2.0 * s), bm + Vector2(0, -back_h - 2.0 * s), Color(MOON_RIM, 0.14 + 0.08 * lit), 1.2 * s)
+	_ci.draw_line(bl + Vector2(0, -back_h - 2.0 * s), bm + Vector2(0, -back_h - 2.0 * s), Color(MOON_RIM, 0.14 + 0.08 * lit), 1.2 * s)
 	for k in 3:   # panel grooves
 		var f := (k + 1) / 4.0 * cut
 		var x := bl.lerp(br, f)
-		draw_line(x + Vector2(0, -2.0 * s), x + Vector2(0, -back_h + 3.0 * s), Color(0, 0, 0, 0.22), 1.1 * s)
+		_ci.draw_line(x + Vector2(0, -2.0 * s), x + Vector2(0, -back_h + 3.0 * s), Color(0, 0, 0, 0.22), 1.1 * s)
 	if P[3] == 2:   # a jagged snapped end
-		draw_line(bm, bm + Vector2(-4, -back_h * 0.7) * Vector2(s, 1), dark, 3.0 * s)
+		_ci.draw_line(bm, bm + Vector2(-4, -back_h * 0.7) * Vector2(s, 1), dark, 3.0 * s)
 	# seat, with its front board
 	var seat := PackedVector2Array([proj(l) + up, proj(rr) + up, proj(rr + d) + up, proj(l + d) + up])
-	draw_colored_polygon(PackedVector2Array([proj(l), proj(rr), proj(rr + d), proj(l + d)]), Color(0, 0, 0, 0.3))   # dark under the bench
-	draw_colored_polygon(seat, wood.lightened(0.12).lerp(Color("#c98a4e"), 0.12 * lit))
-	draw_colored_polygon(PackedVector2Array([proj(l + d) + up, proj(rr + d) + up, proj(rr + d) + up * 0.55, proj(l + d) + up * 0.55]), dark)
-	draw_line(proj(l + d) + up, proj(rr + d) + up, wood.lightened(0.18), 1.2 * s)
+	_ci.draw_colored_polygon(PackedVector2Array([proj(l), proj(rr), proj(rr + d), proj(l + d)]), Color(0, 0, 0, 0.3))   # dark under the bench
+	_ci.draw_colored_polygon(seat, wood.lightened(0.12).lerp(Color("#c98a4e"), 0.12 * lit))
+	_ci.draw_colored_polygon(PackedVector2Array([proj(l + d) + up, proj(rr + d) + up, proj(rr + d) + up * 0.55, proj(l + d) + up * 0.55]), dark)
+	_ci.draw_line(proj(l + d) + up, proj(rr + d) + up, wood.lightened(0.18), 1.2 * s)
 	# solid bench ends, the far one first
 	for e in ([rr, l] if (rr - l).y < 0.0 else [l, rr]):
 		var end := PackedVector2Array([proj(e), proj(e + d), proj(e + d) + up, proj(e) + up + Vector2(0, -back_h * (1.0 if e == l or cut == 1.0 else 0.0))])
 		_hull_fill(end, dark.darkened(0.15) if e == rr else wood.darkened(0.1))
-	draw_line(proj(l + d), proj(rr + d), Color(0, 0, 0, 0.45), 2.0 * s)   # contact
+	_ci.draw_line(proj(l + d), proj(rr + d), Color(0, 0, 0, 0.45), 2.0 * s)   # contact
 
 
 ## A snapped stone column on a square plinth, rounded by its shading (lit on
@@ -1832,12 +1848,12 @@ func _draw_pillar(P: Array) -> void:
 	var body := PackedVector2Array([base + Vector2(-hw, -8.0 * s), base + Vector2(hw, -8.0 * s)])
 	body.append_array(top)
 	_shadow_begin(base)
-	draw_colored_polygon(body, Color(0, 0, 0, 0.3))
-	draw_rect(Rect2(base + Vector2(-hw * 1.5, -10.0 * s), Vector2(hw * 3.0, 10.0 * s)), Color(0, 0, 0, 0.3))
+	_ci.draw_colored_polygon(body, Color(0, 0, 0, 0.3))
+	_ci.draw_rect(Rect2(base + Vector2(-hw * 1.5, -10.0 * s), Vector2(hw * 3.0, 10.0 * s)), Color(0, 0, 0, 0.3))
 	_shadow_end()
 	_prism(PackedVector2Array([base + Vector2(-hw * 1.5, 0), base + Vector2(hw * 1.5, 0), base + Vector2(hw * 1.5, -10.0 * s), base + Vector2(-hw * 1.5, -10.0 * s)]),
 		6.0 * s, shade, stone.lightened(0.05))
-	draw_colored_polygon(body, stone)
+	_ci.draw_colored_polygon(body, stone)
 	var bands := [[-1.0, -0.55, 0.12], [0.15, 0.6, -0.2], [0.6, 1.0, -0.38]]   # x from, x to, brighten
 	for B in bands:
 		var x0: float = B[0] * hw
@@ -1852,9 +1868,9 @@ func _draw_pillar(P: Array) -> void:
 		_hull_fill(band, c)
 	for k in 4:   # fluting
 		var x := lerpf(-hw * 0.7, hw * 0.5, k / 3.0)
-		draw_line(base + Vector2(x, -10.0 * s), base + Vector2(x, -h + 12.0 * s), Color(0, 0, 0, 0.16), 1.4 * s)
-	draw_polyline(top, stone.lightened(0.15), 1.4 * s)   # the broken face catches the light
-	draw_line(base + Vector2(-hw * 1.5, 0), base + Vector2(hw * 1.5, 0), Color(0, 0, 0, 0.5), 2.5 * s)
+		_ci.draw_line(base + Vector2(x, -10.0 * s), base + Vector2(x, -h + 12.0 * s), Color(0, 0, 0, 0.16), 1.4 * s)
+	_ci.draw_polyline(top, stone.lightened(0.15), 1.4 * s)   # the broken face catches the light
+	_ci.draw_line(base + Vector2(-hw * 1.5, 0), base + Vector2(hw * 1.5, 0), Color(0, 0, 0, 0.5), 2.5 * s)
 
 
 ## The broken altar: a heavy stone block split by a crack, its right end
@@ -1875,7 +1891,7 @@ func _draw_altar(A: Array) -> void:
 	_ellipse_xy(c + Vector2(8, 6) * s, 62.0 * s, 16.0 * s, Color(0, 0, 0, 0.35))
 	# step / plinth
 	var st := PackedVector2Array([proj(w + Vector2(-hw - 10, -dep - 8)), proj(w + Vector2(hw + 10, -dep - 8)), proj(w + Vector2(hw + 10, 10)), proj(w + Vector2(-hw - 10, 10))])
-	draw_colored_polygon(st, side)
+	_ci.draw_colored_polygon(st, side)
 	# the split: the left two-thirds stands, the right end has sunk and tipped
 	var sx := 8.0   # crack x (world, from centre)
 	var cr := [Vector2(sx, 0), Vector2(sx + 6, 0.35), Vector2(sx - 3, 0.65), Vector2(sx + 5, 1.0)]   # x, height fraction
@@ -1883,27 +1899,27 @@ func _draw_altar(A: Array) -> void:
 	var lf := PackedVector2Array([proj(w + Vector2(-hw, 0)), proj(w + Vector2(-hw, 0)) + Vector2(0, -H)])
 	for k in range(cr.size() - 1, -1, -1):
 		lf.append(proj(w + Vector2(cr[k].x, 0)) + Vector2(0, -H * cr[k].y))
-	draw_colored_polygon(lf, front)
+	_ci.draw_colored_polygon(lf, front)
 	# left block: top
 	var lt := PackedVector2Array([proj(w + Vector2(-hw, -dep)) + Vector2(0, -H), proj(w + Vector2(sx + 5, -dep)) + Vector2(0, -H),
 		proj(w + Vector2(sx + 5, 0)) + Vector2(0, -H), proj(w + Vector2(-hw, 0)) + Vector2(0, -H)])
-	draw_colored_polygon(lt, stone)
-	draw_line(lt[3], lt[2], stone.lightened(0.15), 2.0 * s)
+	_ci.draw_colored_polygon(lt, stone)
+	_ci.draw_line(lt[3], lt[2], stone.lightened(0.15), 2.0 * s)
 	# right chunk: lower and tilted
 	var drop := Vector2(4.0 * s, H * 0.45)
 	var rb := PackedVector2Array([proj(w + Vector2(sx + 10, 0)) + Vector2(0, -H * 0.55) + drop * 0.2, proj(w + Vector2(hw, 0)) + Vector2(0, -H) + drop,
 		proj(w + Vector2(hw, 0)) + Vector2(2 * s, 0), proj(w + Vector2(sx + 12, 0))])
-	draw_colored_polygon(rb, front.darkened(0.1))
+	_ci.draw_colored_polygon(rb, front.darkened(0.1))
 	var rt := PackedVector2Array([rb[0], proj(w + Vector2(sx + 14, -dep)) + Vector2(0, -H * 0.6) + drop * 0.2,
 		proj(w + Vector2(hw, -dep)) + Vector2(0, -H) + drop, rb[1]])
-	draw_colored_polygon(rt, stone.darkened(0.08))
+	_ci.draw_colored_polygon(rt, stone.darkened(0.08))
 	# crack line
 	var cl := PackedVector2Array()
 	for k in cr.size():
 		cl.append(proj(w + Vector2(cr[k].x, 0)) + Vector2(0, -H * cr[k].y))
-	draw_polyline(cl, Color(0, 0, 0, 0.6), 2.2 * s)
+	_ci.draw_polyline(cl, Color(0, 0, 0, 0.6), 2.2 * s)
 	# carved band across the front
-	draw_line(proj(w + Vector2(-hw + 6, 0)) + Vector2(0, -H * 0.5), proj(w + Vector2(sx - 6, 0)) + Vector2(0, -H * 0.5), Color(0, 0, 0, 0.22), 2.0 * s)
+	_ci.draw_line(proj(w + Vector2(-hw + 6, 0)) + Vector2(0, -H * 0.5), proj(w + Vector2(sx - 6, 0)) + Vector2(0, -H * 0.5), Color(0, 0, 0, 0.22), 2.0 * s)
 	# a torn, faded cloth hanging over the left end
 	var cloth := Color("#3a1418").lerp(Color("#8a3a3a"), lit * 0.8)
 	var c0 := proj(w + Vector2(-hw + 6, 0)) + Vector2(0, -H)
@@ -1913,13 +1929,13 @@ func _draw_altar(A: Array) -> void:
 		var f := 1.0 - (k + 1) / 6.0
 		torn.append(c0.lerp(c1, f) + Vector2(0, H * (0.55 + 0.2 * r.randf())))
 	torn.append(c0 + Vector2(0, H * 0.5))
-	draw_colored_polygon(torn, cloth)
-	draw_colored_polygon(PackedVector2Array([c0 + Vector2(0, -2 * s), c1 + Vector2(0, -2 * s), proj(w + Vector2(-8, -dep)) + Vector2(0, -H), proj(w + Vector2(-hw + 6, -dep)) + Vector2(0, -H)]), cloth.lightened(0.05))
+	_ci.draw_colored_polygon(torn, cloth)
+	_ci.draw_colored_polygon(PackedVector2Array([c0 + Vector2(0, -2 * s), c1 + Vector2(0, -2 * s), proj(w + Vector2(-8, -dep)) + Vector2(0, -H), proj(w + Vector2(-hw + 6, -dep)) + Vector2(0, -H)]), cloth.lightened(0.05))
 	# fallen chunks on the floor
 	for k in 3:
 		var p := proj(w + Vector2(hw + 14 + k * 11, 10 - k * 9 + r.randf_range(-3, 3)))
 		var sz := (8.0 - k * 2.0) * s
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-sz, 0), p + Vector2(-sz * 0.5, -sz * 0.9), p + Vector2(sz * 0.7, -sz * 0.6), p + Vector2(sz, 0)]), front)
+		_ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-sz, 0), p + Vector2(-sz * 0.5, -sz * 0.9), p + Vector2(sz * 0.7, -sz * 0.6), p + Vector2(sz, 0)]), front)
 
 
 ## A stub of candle with a small living flame; they light their own patch.
@@ -1927,11 +1943,18 @@ func _draw_candle(C: Array) -> void:
 	var s := view_scale
 	var c := proj(C[0])
 	var h: float = C[1] * s
+	_ci.draw_line(c, c + Vector2(0, -h), Color("#cfc4a8").darkened(0.25), 3.4 * s)
+	_ci.draw_circle(c + Vector2(0, -h), 1.7 * s, Color("#cfc4a8"))
+
+
+## A candle's flame and the light it throws (live, over the baked candle).
+func _draw_candle_flame(C: Array) -> void:
+	var s := view_scale
+	var c := proj(C[0])
+	var h: float = C[1] * s
 	var fl := 0.75 + 0.25 * sin(_t * 9.0 + C[2]) * sin(_t * 5.3 + C[2] * 2.0)
 	draw_circle(c + Vector2(0, -h), 22.0 * s * fl, Color(1.0, 0.7, 0.35, 0.05))
 	_ellipse_xy(c, 9.0 * s, 4.0 * s, Color(1.0, 0.75, 0.4, 0.12 * fl))
-	draw_line(c, c + Vector2(0, -h), Color("#cfc4a8").darkened(0.25), 3.4 * s)
-	draw_circle(c + Vector2(0, -h), 1.7 * s, Color("#cfc4a8"))
 	var tip := c + Vector2(sin(_t * 3.0 + C[2]) * 0.8 * s, -h - 7.0 * s * fl)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-2.2 * s, -h - 1.0 * s), tip, c + Vector2(2.2 * s, -h - 1.0 * s), c + Vector2(0, -h + 1.0 * s)]), Color(1.0, 0.78, 0.35, 0.95))
 	draw_circle(c + Vector2(0, -h - 2.5 * s), 1.3 * s, Color(1.0, 0.97, 0.85))
@@ -2174,7 +2197,7 @@ func _draw_house(H: Array) -> void:
 		sh.append(proj(c + f + off))
 	sh = Geometry2D.convex_hull(sh)
 	sh.remove_at(sh.size() - 1)   # the hull repeats its first point
-	draw_colored_polygon(sh, Color(0, 0, 0, 0.38))
+	_ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.38))
 	var warm := 0.3 if c.y < 0.0 else 0.08   # facing the fire, its front catches the glow
 	var plaster := Color("#2c2723").lerp(Color("#9c8a72"), lit).lerp(Color("#c98a4e"), warm * lit)
 	var timber := Color("#1c140e").lerp(Color("#5a3e28"), lit)
@@ -2187,43 +2210,43 @@ func _draw_house(H: Array) -> void:
 	var b := bl if inner_l else br
 	if absf(lean.x) > 1.0:
 		var side := plaster.darkened(0.28).lerp(Color("#c98a4e"), 0.12 * lit)
-		draw_colored_polygon(PackedVector2Array([a, b, b + lean, a + lean]), side)
+		_ci.draw_colored_polygon(PackedVector2Array([a, b, b + lean, a + lean]), side)
 		var ridge_side := a.lerp(b, 0.5) + high
-		draw_colored_polygon(PackedVector2Array([a + lean, b + lean, ridge_side]), side.darkened(0.1))   # gable
-		draw_line(a + lean, b + lean, timber, 2.5 * s)
-		draw_line(b, b + lean, timber, 3.0 * s)
+		_ci.draw_colored_polygon(PackedVector2Array([a + lean, b + lean, ridge_side]), side.darkened(0.1))   # gable
+		_ci.draw_line(a + lean, b + lean, timber, 2.5 * s)
+		_ci.draw_line(b, b + lean, timber, 3.0 * s)
 	# Front wall: plinth, plaster, timber frame.
 	var F := func(u: float, v: float) -> Vector2: return fl.lerp(fr, u) + lean * v
-	draw_colored_polygon(PackedVector2Array([fl, fr, fr + lean, fl + lean]), plaster)
-	draw_colored_polygon(PackedVector2Array([fl, fr, F.call(1.0, 0.16), F.call(0.0, 0.16)]), stone)
+	_ci.draw_colored_polygon(PackedVector2Array([fl, fr, fr + lean, fl + lean]), plaster)
+	_ci.draw_colored_polygon(PackedVector2Array([fl, fr, F.call(1.0, 0.16), F.call(0.0, 0.16)]), stone)
 	for k in 7:   # plinth joints
 		var u := (k + 0.5) / 7.0
-		draw_line(F.call(u, 0.0), F.call(u, 0.16), Color(0, 0, 0, 0.3), 1.2 * s)
-	draw_line(F.call(0.0, 0.08), F.call(1.0, 0.08), Color(0, 0, 0, 0.25), 1.2 * s)
-	draw_line(fl, fr, Color(0, 0, 0, 0.55), 3.5 * s)   # contact shadow
+		_ci.draw_line(F.call(u, 0.0), F.call(u, 0.16), Color(0, 0, 0, 0.3), 1.2 * s)
+	_ci.draw_line(F.call(0.0, 0.08), F.call(1.0, 0.08), Color(0, 0, 0, 0.25), 1.2 * s)
+	_ci.draw_line(fl, fr, Color(0, 0, 0, 0.55), 3.5 * s)   # contact shadow
 	for u in [0.0, 0.5, 1.0]:
-		draw_line(F.call(u, 0.16), F.call(u, 1.0), timber, 4.0 * s)
-	draw_line(F.call(0.0, 0.58), F.call(1.0, 0.58), timber, 3.0 * s)
-	draw_line(F.call(0.0, 1.0), F.call(1.0, 1.0), timber, 4.0 * s)
-	draw_line(F.call(0.04, 0.6), F.call(0.46, 0.96), timber, 2.4 * s)   # a brace
+		_ci.draw_line(F.call(u, 0.16), F.call(u, 1.0), timber, 4.0 * s)
+	_ci.draw_line(F.call(0.0, 0.58), F.call(1.0, 0.58), timber, 3.0 * s)
+	_ci.draw_line(F.call(0.0, 1.0), F.call(1.0, 1.0), timber, 4.0 * s)
+	_ci.draw_line(F.call(0.04, 0.6), F.call(0.46, 0.96), timber, 2.4 * s)   # a brace
 	# Doorway (its door hanging off one hinge), and windows, one boarded up.
 	var du := r.randf_range(0.6, 0.72)
 	var hole := Color("#0b0908")
-	draw_colored_polygon(PackedVector2Array([F.call(du, 0.0), F.call(du + 0.14, 0.0), F.call(du + 0.14, 0.52), F.call(du, 0.52)]), hole)
+	_ci.draw_colored_polygon(PackedVector2Array([F.call(du, 0.0), F.call(du + 0.14, 0.0), F.call(du + 0.14, 0.52), F.call(du, 0.52)]), hole)
 	var door := timber.lightened(0.15)
-	draw_colored_polygon(PackedVector2Array([F.call(du + 0.14, 0.5), F.call(du + 0.2, 0.44), F.call(du + 0.23, 0.02), F.call(du + 0.16, 0.06)]), door)
-	draw_line(F.call(du + 0.16, 0.2), F.call(du + 0.22, 0.18), Color(0, 0, 0, 0.35), 1.2 * s)
+	_ci.draw_colored_polygon(PackedVector2Array([F.call(du + 0.14, 0.5), F.call(du + 0.2, 0.44), F.call(du + 0.23, 0.02), F.call(du + 0.16, 0.06)]), door)
+	_ci.draw_line(F.call(du + 0.16, 0.2), F.call(du + 0.22, 0.18), Color(0, 0, 0, 0.35), 1.2 * s)
 	for k in 2:
 		var wu := 0.12 + 0.22 * k
-		draw_colored_polygon(PackedVector2Array([F.call(wu, 0.66), F.call(wu + 0.12, 0.66), F.call(wu + 0.12, 0.88), F.call(wu, 0.88)]), hole)
-		draw_line(F.call(wu, 0.66), F.call(wu + 0.12, 0.66), timber, 2.5 * s)   # sill
+		_ci.draw_colored_polygon(PackedVector2Array([F.call(wu, 0.66), F.call(wu + 0.12, 0.66), F.call(wu + 0.12, 0.88), F.call(wu, 0.88)]), hole)
+		_ci.draw_line(F.call(wu, 0.66), F.call(wu + 0.12, 0.66), timber, 2.5 * s)   # sill
 		if k == 1 or r.randf() < 0.3:   # boarded across
-			draw_line(F.call(wu - 0.02, 0.84), F.call(wu + 0.14, 0.7), door, 3.0 * s)
-			draw_line(F.call(wu - 0.02, 0.72), F.call(wu + 0.14, 0.86), door.darkened(0.15), 3.0 * s)
+			_ci.draw_line(F.call(wu - 0.02, 0.84), F.call(wu + 0.14, 0.7), door, 3.0 * s)
+			_ci.draw_line(F.call(wu - 0.02, 0.72), F.call(wu + 0.14, 0.86), door.darkened(0.15), 3.0 * s)
 		else:   # a cold glint on what glass is left
-			draw_line(F.call(wu + 0.02, 0.86), F.call(wu + 0.05, 0.8), Color(0.75, 0.82, 1.0, 0.22), 1.4 * s)
+			_ci.draw_line(F.call(wu + 0.02, 0.86), F.call(wu + 0.05, 0.8), Color(0.75, 0.82, 1.0, 0.22), 1.4 * s)
 	var crack := PackedVector2Array([F.call(0.28, 0.58), F.call(0.31, 0.45), F.call(0.27, 0.34), F.call(0.3, 0.2)])
-	draw_polyline(crack, Color(0, 0, 0, 0.35), 1.3 * s)
+	_ci.draw_polyline(crack, Color(0, 0, 0, 0.35), 1.3 * s)
 	# Roof: front slope up to the ridge, one end sagging, a hole with rafters showing.
 	var eave_l := fl + lean + Vector2(-8.0, 5.0) * s
 	var eave_r := fr + lean + Vector2(8.0, 5.0) * s
@@ -2235,27 +2258,27 @@ func _draw_house(H: Array) -> void:
 		ridge_l.y += rh * 0.35
 	var R := func(u: float, t: float) -> Vector2: return eave_l.lerp(eave_r, u).lerp(ridge_l.lerp(ridge_r, u), t)
 	var roof := Color("#1f1b1d").lerp(Color("#62555a"), lit)
-	draw_colored_polygon(PackedVector2Array([eave_l, eave_r, ridge_r, ridge_l]), roof)
+	_ci.draw_colored_polygon(PackedVector2Array([eave_l, eave_r, ridge_r, ridge_l]), roof)
 	for t in [0.22, 0.44, 0.66, 0.86]:   # rows of slates
-		draw_line(R.call(0.0, t), R.call(1.0, t), Color(0, 0, 0, 0.28), 1.3 * s)
-	draw_colored_polygon(PackedVector2Array([R.call(0.0, 0.8), R.call(1.0, 0.8), ridge_r, ridge_l]), Color(0.72, 0.8, 1.0, 0.08))   # moonlit near the ridge
+		_ci.draw_line(R.call(0.0, t), R.call(1.0, t), Color(0, 0, 0, 0.28), 1.3 * s)
+	_ci.draw_colored_polygon(PackedVector2Array([R.call(0.0, 0.8), R.call(1.0, 0.8), ridge_r, ridge_l]), Color(0.72, 0.8, 1.0, 0.08))   # moonlit near the ridge
 	var hu := r.randf_range(0.22, 0.6)
 	var torn := PackedVector2Array()
 	for k in 10:
 		var ang := TAU * k / 10.0
 		var j := r.randf_range(0.7, 1.15)
 		torn.append(R.call(hu + cos(ang) * 0.13 * j, 0.52 + sin(ang) * 0.3 * j))
-	draw_colored_polygon(torn, Color("#0a0708"))
+	_ci.draw_colored_polygon(torn, Color("#0a0708"))
 	for k in 3:   # bare rafters across the hole
 		var ru := hu - 0.08 + 0.08 * k
-		draw_line(R.call(ru, 0.24), R.call(ru + 0.02, 0.8), timber.lightened(0.1), 2.2 * s)
-	draw_line(eave_l, eave_r, timber, 3.0 * s)
-	draw_line(ridge_l, ridge_r, Color(0.78, 0.84, 1.0, 0.3 * lit + 0.1), 1.6 * s)   # rim of moonlight
+		_ci.draw_line(R.call(ru, 0.24), R.call(ru + 0.02, 0.8), timber.lightened(0.1), 2.2 * s)
+	_ci.draw_line(eave_l, eave_r, timber, 3.0 * s)
+	_ci.draw_line(ridge_l, ridge_r, Color(0.78, 0.84, 1.0, 0.3 * lit + 0.1), 1.6 * s)   # rim of moonlight
 	# A stone chimney at the sound end of the ridge, its top crumbled.
 	var ch := (ridge_l if ridge_r.y > ridge_l.y else ridge_r).lerp(ridge_l.lerp(ridge_r, 0.5), 0.25)
 	var cw := 9.0 * s
-	draw_colored_polygon(PackedVector2Array([ch + Vector2(-cw, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.2, -18 * s), ch + Vector2(-cw, -15 * s)]), stone)
-	draw_colored_polygon(PackedVector2Array([ch + Vector2(cw * 0.3, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.3, -16 * s)]), stone.darkened(0.3))
+	_ci.draw_colored_polygon(PackedVector2Array([ch + Vector2(-cw, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.2, -18 * s), ch + Vector2(-cw, -15 * s)]), stone)
+	_ci.draw_colored_polygon(PackedVector2Array([ch + Vector2(cw * 0.3, 6 * s), ch + Vector2(cw, 6 * s), ch + Vector2(cw, -14 * s), ch + Vector2(cw * 0.3, -16 * s)]), stone.darkened(0.3))
 
 
 ## A broken stone wall arcing part-way round a tile: ragged top, a gap knocked
@@ -2291,19 +2314,19 @@ func _draw_ruin(R: Array) -> void:
 		var q1 := proj(t + Vector2.from_angle(a1) * (rad - th))
 		var h0: float = hs[k]
 		var h1: float = hs[k + 1]
-		draw_line(p0 + Vector2(5, 2) * s, p1 + Vector2(5, 2) * s, Color(0, 0, 0, 0.3), 6.0 * s)   # cast shadow
+		_ci.draw_line(p0 + Vector2(5, 2) * s, p1 + Vector2(5, 2) * s, Color(0, 0, 0, 0.3), 6.0 * s)   # cast shadow
 		var up0 := Vector2(0, -h0)
 		var up1 := Vector2(0, -h1)
 		var face := stone.darkened(0.22 if out.x > 0.0 else 0.08)
 		if absf(p1.x - p0.x) > 0.5:   # edge-on, the face is just a line
-			draw_colored_polygon(PackedVector2Array([p0, p1, p1 + up1, p0 + up0]), face)
-		draw_line(p0.lerp(p0 + up0, 0.5), p1.lerp(p1 + up1, 0.5), Color(0, 0, 0, 0.25), 1.1 * s)
-		draw_line(p0, p0 + up0, Color(0, 0, 0, 0.22), 1.1 * s)
-		draw_line(p0, p1, Color(0, 0, 0, 0.45), 2.0 * s)   # contact
+			_ci.draw_colored_polygon(PackedVector2Array([p0, p1, p1 + up1, p0 + up0]), face)
+		_ci.draw_line(p0.lerp(p0 + up0, 0.5), p1.lerp(p1 + up1, 0.5), Color(0, 0, 0, 0.25), 1.1 * s)
+		_ci.draw_line(p0, p0 + up0, Color(0, 0, 0, 0.22), 1.1 * s)
+		_ci.draw_line(p0, p1, Color(0, 0, 0, 0.45), 2.0 * s)   # contact
 		var cap := Geometry2D.convex_hull(PackedVector2Array([p0 + up0, p1 + up1, q1 + up1, q0 + up0]))
 		cap.remove_at(cap.size() - 1)   # the hull repeats its first point
 		if cap.size() >= 3:
-			draw_colored_polygon(cap, stone.lightened(0.12))
+			_ci.draw_colored_polygon(cap, stone.lightened(0.12))
 
 
 ## Abandoned Town: a signpost at the alley's mouth, across the street from it,
@@ -2318,9 +2341,9 @@ func _draw_signpost(L: Dictionary, lit: float) -> void:
 	var top := base - Vector2(0, 52 * s)
 	_ellipse_xy(base + Vector2(10, 3) * s, 17 * s, 5 * s, Color(0, 0, 0, 0.3))   # cast shadow
 	_ellipse_xy(base, 5 * s, 2 * s, Color(0, 0, 0, 0.5))                         # contact
-	draw_line(base, top, wood.darkened(0.35), 5 * s, true)
-	draw_line(base + Vector2(-1.4 * s, 0), top + Vector2(-1.4 * s, 0), Color(0.78, 0.84, 1.0, 0.18 * lit + 0.06), 1.2 * s)   # moonlit edge
-	draw_line(top + Vector2(-4 * s, 0), top + Vector2(4 * s, 0), wood.darkened(0.45), 3 * s)
+	_ci.draw_line(base, top, wood.darkened(0.35), 5 * s, true)
+	_ci.draw_line(base + Vector2(-1.4 * s, 0), top + Vector2(-1.4 * s, 0), Color(0.78, 0.84, 1.0, 0.18 * lit + 0.06), 1.2 * s)   # moonlit edge
+	_ci.draw_line(top + Vector2(-4 * s, 0), top + Vector2(4 * s, 0), wood.darkened(0.45), 3 * s)
 	var c := proj(w)
 	var dirs := [proj(path_point(L["from"], L["at"] + 40.0)) - c, proj(pts[2]) - c]
 	for j in 2:
@@ -2330,11 +2353,11 @@ func _draw_signpost(L: Dictionary, lit: float) -> void:
 		var ln := 30.0 * s
 		var board := PackedVector2Array([o + Vector2(0, -4.5 * s), o + Vector2(sx * ln, -4.5 * s), o + Vector2(sx * (ln + 7 * s), 0),
 			o + Vector2(sx * ln, 4.5 * s), o + Vector2(0, 4.5 * s)])
-		draw_colored_polygon(board, wood.darkened(0.12 * j))
-		draw_line(board[0], board[1], Color(1, 0.92, 0.75, 0.25 * lit), 1.2 * s)   # top edge catching the light
-		draw_line(board[4], board[3], Color(0, 0, 0, 0.35), 1.2 * s)
-		draw_line(o + Vector2(sx * 8 * s, 0), o + Vector2(sx * 22 * s, 0), Color(0.08, 0.05, 0.03, 0.55), 1.4 * s)   # carved letters
-		draw_circle(o + Vector2(sx * 3 * s, 0), 1.1 * s, Color(0.75, 0.7, 0.6, 0.6))   # nail
+		_ci.draw_colored_polygon(board, wood.darkened(0.12 * j))
+		_ci.draw_line(board[0], board[1], Color(1, 0.92, 0.75, 0.25 * lit), 1.2 * s)   # top edge catching the light
+		_ci.draw_line(board[4], board[3], Color(0, 0, 0, 0.35), 1.2 * s)
+		_ci.draw_line(o + Vector2(sx * 8 * s, 0), o + Vector2(sx * 22 * s, 0), Color(0.08, 0.05, 0.03, 0.55), 1.4 * s)   # carved letters
+		_ci.draw_circle(o + Vector2(sx * 3 * s, 0), 1.1 * s, Color(0.75, 0.7, 0.6, 0.6))   # nail
 
 
 var _pads: Array = []      ## lily pads: [world, size, has flower]
@@ -2402,48 +2425,27 @@ func _draw_lake() -> void:
 	for k in 97:
 		var a := TAU * k / 96.0
 		bank.append(proj(lake_c + (lake_point(a) - lake_c) * 1.05))
-	draw_colored_polygon(bank, Color("#1c1915").lerp(Color("#3a3024"), light_at(lake_point(PI if lake_side > 0 else 0.0)) * fire_glow * 0.8))
-	draw_colored_polygon(shore, Color("#0c1422"))
+	_ci.draw_colored_polygon(bank, Color("#1c1915").lerp(Color("#3a3024"), light_at(lake_point(PI if lake_side > 0 else 0.0)) * fire_glow * 0.8))
+	_ci.draw_colored_polygon(shore, Color("#0c1422"))
 	for k in 3:
 		var inner := PackedVector2Array()
 		for j in 97:
 			var a := TAU * j / 96.0
 			inner.append(proj(lake_c + (lake_point(a) - lake_c) * (0.82 - k * 0.2)))
-		draw_colored_polygon(inner, Color(0.02, 0.04, 0.08, 0.35))
-	# Moon on the water: a broken shimmering column.
-	var moon := lake_c + Vector2(-lake_side * Defs.LAKE_RX * 0.5, -Defs.LAKE_RY * 0.5)
-	for k in 9:
-		var w := moon + Vector2(sin(_t * 1.3 + k * 1.7) * 6.0, k * 26.0)
-		if not in_lake(w):
-			continue
-		var half := (34.0 - k * 2.5) * (0.7 + 0.3 * sin(_t * 2.1 + k))
-		var c := proj(w)
-		draw_line(c - Vector2(half * s, 0), c + Vector2(half * s, 0), Color(0.75, 0.82, 1.0, 0.16 - k * 0.012), 3.0 * s, true)
-	# The campfire's glow mirrored by the near shore.
-	var near := lake_point(PI if lake_side > 0 else 0.0)
-	for k in 6:
-		var w := near + Vector2(lake_side * (24.0 + k * 22.0), sin(_t * 1.7 + k) * 5.0)
-		var half := (26.0 - k * 3.0) * (0.75 + 0.25 * sin(_t * 3.0 + k * 2.0))
-		var c := proj(w)
-		draw_line(c - Vector2(half * s, 0), c + Vector2(half * s, 0), Color(1.0, 0.6, 0.25, (0.3 - k * 0.045) * fire_glow), 3.0 * s, true)
-	# Slow ripples.
-	for rp in _ripples:
-		var ph := fmod(_t * 0.25 + rp[1], 1.0)
-		var c := proj(rp[0])
-		_ring(c, (6.0 + ph * 40.0) * s, (6.0 + ph * 40.0) * s * K, Color(0.6, 0.72, 0.95, 0.14 * (1.0 - ph)), 1.5 * s)
+		_ci.draw_colored_polygon(inner, Color(0.02, 0.04, 0.08, 0.35))
 	# Wet edge of the shore.
 	for k in range(1, shore.size()):
 		var lit := light_at(lake_point(TAU * k / 96.0)) * fire_glow
-		draw_line(shore[k - 1], shore[k], Color(0.45, 0.5, 0.6, 0.12 + 0.3 * lit), 2.0 * s, true)
+		_ci.draw_line(shore[k - 1], shore[k], Color(0.45, 0.5, 0.6, 0.12 + 0.3 * lit), 2.0 * s, true)
 	# Lily pads.
 	for pd in _pads:
 		var c := proj(pd[0])
 		var sz: float = pd[1] * s
 		var lit := maxf(light_at(pd[0]) * fire_glow, 0.15)
 		_ellipse_xy(c, sz, sz * K, Color("#16261a").lerp(Color("#3f6a3a"), lit))
-		draw_colored_polygon(PackedVector2Array([c, c + Vector2(sz, -sz * K * 0.35), c + Vector2(sz, sz * K * 0.35)]), Color("#0c1422"))
+		_ci.draw_colored_polygon(PackedVector2Array([c, c + Vector2(sz, -sz * K * 0.35), c + Vector2(sz, sz * K * 0.35)]), Color("#0c1422"))
 		if pd[2]:
-			draw_circle(c - Vector2(sz * 0.2, sz * 0.3), sz * 0.3, Color(0.95, 0.85, 0.9, 0.35 + 0.5 * lit))
+			_ci.draw_circle(c - Vector2(sz * 0.2, sz * 0.3), sz * 0.3, Color(0.95, 0.85, 0.9, 0.35 + 0.5 * lit))
 	# Stones at the water's edge, the rowboat, the dock.
 	for S in _stones:
 		_boulder(S[0], S[1], S[2], S[3])
@@ -2458,11 +2460,38 @@ func _draw_lake() -> void:
 		var lit := maxf(light_at(rd[0]) * fire_glow, 0.12)
 		var col := Color("#1e2418").lerp(Color("#6d6a3a"), lit)
 		for b in 4:
-			var lean := (b - 1.5) * 0.18 + sin(_t * 0.8 + rd[0].x * 0.05) * 0.06
+			var lean := (b - 1.5) * 0.18
 			var tip := c + Vector2(sin(lean), -cos(lean)) * h * (0.75 + 0.1 * b)
-			draw_line(c + Vector2((b - 1.5) * 2.0 * s, 0), tip, col, 1.6 * s, true)
+			_ci.draw_line(c + Vector2((b - 1.5) * 2.0 * s, 0), tip, col, 1.6 * s, true)
 			if b == 1:   # a cattail head
-				draw_line(tip + Vector2(0, h * 0.05), tip + Vector2(0, h * 0.25), Color("#3a2a1c").lerp(Color("#7a5232"), lit), 3.5 * s, true)
+				_ci.draw_line(tip + Vector2(0, h * 0.05), tip + Vector2(0, h * 0.25), Color("#3a2a1c").lerp(Color("#7a5232"), lit), 3.5 * s, true)
+
+
+## What moves on the lake every frame: the moon and fire on the water, ripples,
+## spirits' reflections and wakes, fireflies.
+func _draw_lake_live() -> void:
+	var s := view_scale
+	# Moon on the water: a broken shimmering column.
+	var moon := lake_c + Vector2(-lake_side * Defs.LAKE_RX * 0.5, -Defs.LAKE_RY * 0.5)
+	for k in 9:
+		var w := moon + Vector2(sin(_t * 1.3 + k * 1.7) * 6.0, k * 26.0)
+		if not in_lake(w):
+			continue
+		var half := (34.0 - k * 2.5) * (0.7 + 0.3 * sin(_t * 2.1 + k))
+		var c := proj(w)
+		_ci.draw_line(c - Vector2(half * s, 0), c + Vector2(half * s, 0), Color(0.75, 0.82, 1.0, 0.16 - k * 0.012), 3.0 * s, true)
+	# The campfire's glow mirrored by the near shore.
+	var near := lake_point(PI if lake_side > 0 else 0.0)
+	for k in 6:
+		var w := near + Vector2(lake_side * (24.0 + k * 22.0), sin(_t * 1.7 + k) * 5.0)
+		var half := (26.0 - k * 3.0) * (0.75 + 0.25 * sin(_t * 3.0 + k * 2.0))
+		var c := proj(w)
+		_ci.draw_line(c - Vector2(half * s, 0), c + Vector2(half * s, 0), Color(1.0, 0.6, 0.25, (0.3 - k * 0.045) * fire_glow), 3.0 * s, true)
+	# Slow ripples.
+	for rp in _ripples:
+		var ph := fmod(_t * 0.25 + rp[1], 1.0)
+		var c := proj(rp[0])
+		_ring(c, (6.0 + ph * 40.0) * s, (6.0 + ph * 40.0) * s * K, Color(0.6, 0.72, 0.95, 0.14 * (1.0 - ph)), 1.5 * s)
 	# Spirits on the water: a faint reflection and a wake.
 	for sp in spirits_ref:
 		if not is_instance_valid(sp) or sp.dead or not in_lake(sp.world):
@@ -2478,8 +2507,8 @@ func _draw_lake() -> void:
 		var w := lake_c + Vector2(sin(_t * 0.31 + k * 2.3) * Defs.LAKE_RX * 0.75, cos(_t * 0.23 + k * 1.1) * Defs.LAKE_RY * 0.6)
 		var c := proj(w) - Vector2(0, (18.0 + sin(_t + k) * 6.0) * s)
 		var glow := 0.5 + 0.5 * sin(_t * 2.3 + k * 1.9)
-		draw_circle(c, 5.0 * s, Color(0.85, 1.0, 0.45, 0.12 * glow))
-		draw_circle(c, 1.8 * s, Color(0.9, 1.0, 0.6, 0.35 + 0.5 * glow))
+		_ci.draw_circle(c, 5.0 * s, Color(0.85, 1.0, 0.45, 0.12 * glow))
+		_ci.draw_circle(c, 1.8 * s, Color(0.9, 1.0, 0.6, 0.35 + 0.5 * glow))
 
 
 ## A lake branch: a dashed line all the way to the fire, water-blue on the
@@ -2514,25 +2543,25 @@ func _draw_dock() -> void:
 			var c := proj(w)
 			if in_lake(w):
 				_ring(c + Vector2(0, 10 * s), 9 * s, 9 * s * K, Color(0.6, 0.72, 0.95, 0.18), 1.5 * s)
-			draw_line(c, c + Vector2(0, 12 * s), wood.darkened(0.5), 6 * s, true)
+			_ci.draw_line(c, c + Vector2(0, 12 * s), wood.darkened(0.5), 6 * s, true)
 	var deck := PackedVector2Array([proj(a + n), proj(b + n), proj(b - n), proj(a - n)])
 	var shadow := PackedVector2Array()
 	var edge := PackedVector2Array()
 	for p in deck:
 		shadow.append(p + Vector2(10, 9) * s)
 		edge.append(p + Vector2(0, 6 * s))
-	draw_colored_polygon(shadow, Color(0, 0, 0, 0.32))   # cast on the water, away from the moon
+	_ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.32))   # cast on the water, away from the moon
 	_hull_fill(deck + edge, wood.darkened(0.45))           # the deck's thickness
-	draw_colored_polygon(deck, wood)
+	_ci.draw_colored_polygon(deck, wood)
 	var steps := int(a.distance_to(b) / 17.0)
 	for k in range(1, steps):
 		var w := a + u * k * 17.0
-		draw_line(proj(w + n), proj(w - n), wood.darkened(0.35), 1.5 * s, true)
-	draw_polyline(PackedVector2Array([proj(a + n), proj(b + n), proj(b - n), proj(a - n)]), wood.lightened(0.15), 1.5 * s, true)
+		_ci.draw_line(proj(w + n), proj(w - n), wood.darkened(0.35), 1.5 * s, true)
+	_ci.draw_polyline(PackedVector2Array([proj(a + n), proj(b + n), proj(b - n), proj(a - n)]), wood.lightened(0.15), 1.5 * s, true)
 	for k in range(1, steps, 3):   # nail heads
 		var w := a + u * (k * 17.0 + 8.0)
 		for sd in [-0.75, 0.75]:
-			draw_circle(proj(w + n * sd), 1.0 * s, Color(0.1, 0.08, 0.06, 0.6))
+			_ci.draw_circle(proj(w + n * sd), 1.0 * s, Color(0.1, 0.08, 0.06, 0.6))
 
 
 ## A little rowboat moored off the shore: a clinker hull sitting in the water,
@@ -2544,7 +2573,7 @@ func _draw_boat() -> void:
 	var v := u.orthogonal()
 	var lit := maxf(light_at(c) * fire_glow, 0.18)
 	var wood := Color("#2a1c12").lerp(Color("#8a5e3a"), lit)
-	var bob := sin(_t * 1.1 + c.x) * 1.2 * s
+	var bob := 0.0
 	var L := 34.0
 	var B := 12.0
 	var up := Vector2(0, -9.0 * s + bob)
@@ -2569,24 +2598,24 @@ func _draw_boat() -> void:
 		var line := PackedVector2Array()
 		for j in range(1, 12):
 			line.append(rim[j].lerp(keel[j], 0.35 + 0.3 * k))
-		draw_polyline(line, Color(0, 0, 0, 0.3), 1.1 * s, true)
+		_ci.draw_polyline(line, Color(0, 0, 0, 0.3), 1.1 * s, true)
 	var inner := PackedVector2Array()
 	var mid := proj(c) + up
 	for p in rim:
 		inner.append(mid + (p - mid) * 0.84)
-	draw_colored_polygon(rim, wood)
-	draw_colored_polygon(inner, wood.darkened(0.55))
+	_ci.draw_colored_polygon(rim, wood)
+	_ci.draw_colored_polygon(inner, wood.darkened(0.55))
 	for t in [-0.35, 0.3]:   # thwarts
-		draw_line(proj(c + u * t * L + v * B * 0.82) + up, proj(c + u * t * L - v * B * 0.82) + up, wood.lightened(0.05), 3.0 * s)
+		_ci.draw_line(proj(c + u * t * L + v * B * 0.82) + up, proj(c + u * t * L - v * B * 0.82) + up, wood.lightened(0.05), 3.0 * s)
 	var rl := PackedVector2Array()   # moonlit gunwale along the far side
 	for k in range(12, 25):
 		rl.append(rim[k])
-	draw_polyline(rl, Color(MOON_RIM, 0.2 + 0.1 * lit), 1.3 * s, true)
+	_ci.draw_polyline(rl, Color(MOON_RIM, 0.2 + 0.1 * lit), 1.3 * s, true)
 	var oar0 := proj(c - u * L * 0.1) + up   # an oar over the side, blade in the water
 	var oar1 := proj(c - u * L * 0.45 + v * (B + 26.0)) + Vector2(0, bob)
-	draw_line(oar0, oar1, wood.lightened(0.1), 2.2 * s, true)
+	_ci.draw_line(oar0, oar1, wood.lightened(0.1), 2.2 * s, true)
 	_ellipse_xy(oar1, 6.0 * s, 2.5 * s, wood)
-	draw_circle(proj(c + u * L * 0.95) + up, 1.6 * s, Color(0.75, 0.7, 0.6, 0.7))   # mooring ring
+	_ci.draw_circle(proj(c + u * L * 0.95) + up, 1.6 * s, Color(0.75, 0.7, 0.6, 0.7))   # mooring ring
 
 
 # ------------------------------------------------------------ scenery
@@ -2861,13 +2890,24 @@ func _draw_milestone(M: Array) -> void:
 
 ## A wayside shrine: a stone niche with a little gabled roof on a plinth,
 ## a candle burning inside and a few offerings at its foot.
+## The candle in the shrine's niche, flickering (drawn live over the shrine).
+func _draw_shrine_flame(S: Array) -> void:
+	var s := view_scale
+	var w: Vector2 = S[0]
+	var fl := 0.75 + 0.25 * sin(_t * 8.0 + w.x) * sin(_t * 4.7)
+	var nc := proj(w) + Vector2(0, -12.0 * s - 26.0 * s * 0.45)
+	draw_circle(nc + Vector2(0, 2 * s), 9.0 * s * fl, Color(1.0, 0.7, 0.35, 0.18))
+	draw_line(nc + Vector2(0, 8 * s), nc + Vector2(0, 3 * s), Color("#d8ccb0"), 2.4 * s)
+	draw_circle(nc + Vector2(sin(_t * 3.0) * 0.4 * s, 1.0 * s - 2.0 * s * fl), 1.6 * s, Color(1.0, 0.85, 0.45))
+
+
 func _draw_shrine(S: Array) -> void:
 	var s := view_scale
 	var w: Vector2 = S[0]
 	var b := proj(w)
 	var lit := maxf(light_at(w) * fire_glow, 0.25)
 	var stone := Color("#1f1c1c").lerp(Color("#857a6e"), lit)
-	var fl := 0.75 + 0.25 * sin(_t * 8.0 + w.x) * sin(_t * 4.7)
+	var fl := 0.875   # the flame itself is live: _draw_shrine_flame
 	var pw := 22.0 * s
 	var ph := 12.0 * s
 	var nw := 15.0 * s
@@ -2896,9 +2936,6 @@ func _draw_shrine(S: Array) -> void:
 	niche.append(nc + Vector2(7.0 * s, 9.0 * s))
 	niche.append(nc + Vector2(-7.0 * s, 9.0 * s))
 	_ci.draw_colored_polygon(niche, Color("#120c08"))
-	_ci.draw_circle(nc + Vector2(0, 2 * s), 9.0 * s * fl, Color(1.0, 0.7, 0.35, 0.18))
-	_ci.draw_line(nc + Vector2(0, 8 * s), nc + Vector2(0, 3 * s), Color("#d8ccb0"), 2.4 * s)
-	_ci.draw_circle(nc + Vector2(sin(_t * 3.0) * 0.4 * s, 1.0 * s - 2.0 * s * fl), 1.6 * s, Color(1.0, 0.85, 0.45))
 	_ci.draw_line(plinth[0] + Vector2(0, -1), plinth[3], Color(MOON_RIM, 0.18), 1.2 * s)
 	_ci.draw_line(house[0] + Vector2(0, -1), house[4], Color(MOON_RIM, 0.18), 1.2 * s)
 	_ci.draw_line(plinth[3].lerp(plinth[0], 0.5), plinth[2].lerp(plinth[1], 0.5), Color(0, 0, 0, 0.22), 1.1 * s)   # block joints
@@ -3027,43 +3064,120 @@ func _draw_cairn(C: Array) -> void:
 
 
 # ------------------------------------------------------------ drawing
-## The ground that only changes with the layout (dirt rings, static terrain,
-## trodden patches, trails, grass) is drawn once onto `_low`, a layer behind the
-## board, and only redrawn when the layout changes; the fire's flicker tints it.
-## Maps whose terrain animates (cliff, lake, swamp) keep the part over their
-## terrain live, as it has to sit on top of it.
-var _ci: CanvasItem = self   ## where the shared ground helpers draw
-var _low: Node2D
+## The board draws in layers so most of it is drawn once, not every frame:
+## `_low` holds the ground (dirt rings, still terrain, trodden patches, trails,
+## grass) and `_scene` what stands on it (cliff, lake and swamp terrain, mires,
+## props, the tile slabs). Each is baked into a texture and shown as a single
+## sprite, so the GPU draws one quad for it instead of hundreds of shapes.
+## They're baked at full light, dimmed with the fire's flicker, and rebaked only
+## when the layout changes. The board itself draws only what moves every frame:
+## mist, water, flames, glows, embers, forks.
+const BAKE_MARGIN := 96.0   ## board units baked past the screen edge, so small moves don't rebake
+const BAKE_MAX := 4096      ## texture size cap (pixels)
+
+var _ci: CanvasItem = self   ## where the shared drawing helpers draw
+var _low: BakedLayer
+var _scene: BakedLayer
 var _low_sig := 0
+var _scene_sig := 0
+
+
+## A cached layer: a canvas drawn into its own texture, shown behind the board.
+class BakedLayer:
+	var view := SubViewport.new()
+	var canvas := Node2D.new()      ## draws in board coordinates
+	var sprite := Sprite2D.new()
+	var rect := Rect2()             ## board-local area the texture covers
+	var k := 0.0                    ## texture pixels per board unit
+
+	func _init(board: Node2D, draw_fn: Callable) -> void:
+		view.transparent_bg = true
+		view.disable_3d = true
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		canvas.draw.connect(draw_fn)
+		view.add_child(canvas)
+		board.add_child(view)
+		sprite.centered = false
+		sprite.show_behind_parent = true
+		sprite.texture = view.get_texture()
+		var mat := CanvasItemMaterial.new()   # the texture holds premultiplied colour
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+		sprite.material = mat
+		board.add_child(sprite)
+
+	## Redraws the texture if asked, or if the screen has moved past it.
+	func bake(visible: Rect2, scale: float, force: bool) -> void:
+		if not force and rect.encloses(visible) and is_equal_approx(scale, k):
+			return
+		rect = visible.grow(BAKE_MARGIN)
+		k = scale
+		var px := rect.size * k
+		var fit := minf(1.0, BAKE_MAX / maxf(px.x, px.y))   # huge screens: a little softer
+		view.size = Vector2i((px * fit).ceil())
+		view.canvas_transform = Transform2D(0.0, Vector2(k, k) * fit, 0.0, -rect.position * k * fit)
+		sprite.position = rect.position
+		sprite.scale = Vector2.ONE / (k * fit)
+		canvas.queue_redraw()
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _animated_terrain() -> bool:
 	return stop in ["cliff", "lake", "swamp"]
 
 
-func _update_low() -> void:
+func _update_layers() -> void:
 	if _low == null:
-		_low = Node2D.new()
-		_low.show_behind_parent = true
-		_low.draw.connect(_draw_low)
-		add_child(_low)
+		_low = BakedLayer.new(self, _draw_low)
+		_scene = BakedLayer.new(self, _draw_scene)
 	var sig := hash([stop, lane_count, links.size(), view_scale, group_count, tiles, paths, layout_seed])
-	if sig != _low_sig:
-		_low_sig = sig
-		_low.queue_redraw()
+	var scene_sig := hash([sig, mires.map(func(m): return [m["world"], m["level"]])])
+	var to_canvas := get_global_transform_with_canvas()
+	var visible := to_canvas.affine_inverse() * get_viewport_rect()
+	var scale := to_canvas.get_scale().x * get_viewport().get_final_transform().get_scale().x
+	_low.bake(visible, scale, sig != _low_sig)
+	_scene.bake(visible, scale, scene_sig != _scene_sig)
+	_low_sig = sig
+	_scene_sig = scene_sig
 	var g := fire_glow
-	_low.modulate = Color(g, g, g)
+	_low.sprite.modulate = Color(g, g, g)
+	_scene.sprite.modulate = _low.sprite.modulate
+
+
+## Draws `fn` onto a baked layer's canvas, at full light.
+func _draw_on(layer: BakedLayer, fn: Callable) -> void:
+	var glow := fire_glow
+	fire_glow = 1.0
+	_ci = layer.canvas
+	fn.call()
+	_ci = self
+	fire_glow = glow
 
 
 func _draw_low() -> void:
-	var glow := fire_glow
-	fire_glow = 1.0
-	_ci = _low
-	_draw_ground_rings()
-	if not _animated_terrain():
-		_draw_ground_on()
-	_ci = self
-	fire_glow = glow
+	_draw_on(_low, func():
+		_draw_ground_rings()
+		if not _animated_terrain():
+			_draw_ground_on())
+
+
+func _draw_scene() -> void:
+	_draw_on(_scene, func():
+		if _animated_terrain():
+			_draw_ground_on()
+		for m in mires:
+			_draw_mire(m)
+		if stop == "swamp":
+			_draw_swamp_trees()
+		elif stop == "chapel":
+			_draw_chapel_props()
+		elif stop == "town":
+			_draw_town_props()
+		elif stop == "road":
+			_draw_road_props()
+		elif stop == "hill":
+			_draw_hill_props()
+		for i in tiles.size():   # flat stone slabs
+			_draw_slab(i, tiles[i], maxf(light_at(tiles[i]), 0.35)))
 
 
 func _draw_ground_rings() -> void:
@@ -3162,28 +3276,26 @@ func _draw_ground_on() -> void:
 
 
 func _draw() -> void:
-	if _animated_terrain():
-		_draw_ground_on()
-	for m in mires:
-		_draw_mire(m)
-	if stop == "swamp":
-		_draw_swamp_trees()
+	if stop == "cliff":
+		_draw_cliff_mist()
+	elif stop == "lake":
+		_draw_lake_live()
+	elif stop == "swamp":
+		_draw_swamp_live()
 	elif stop == "chapel":
-		_draw_chapel_props()
-	elif stop == "town":
-		_draw_town_props()
-	elif stop == "road":
-		_draw_road_props()
-	elif stop == "hill":
-		_draw_hill_props()
-	# Tiles: flat stone slabs. Valid ones glow while a die is being placed.
+		for C in _candles:
+			_draw_candle_flame(C)
+	for m in mires:
+		_draw_mire_bubbles(m)
+	if stop == "road" and not _shrine.is_empty():
+		_draw_shrine_flame(_shrine)
+	# Tiles: embers glint on the slabs; valid ones glow while a die is being placed.
 	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
 	for i in tiles.size():
 		var w := tiles[i]
-		var lit := maxf(light_at(w), 0.35)
 		var c := proj(w)
 		var rx := TILE_RADIUS * view_scale
-		_draw_slab(i, w, lit)
+		_draw_slab_ember(i)
 		var ok := glow_face != "" and can_place(glow_face, i)
 		if lift_tile >= 0:
 			ok = can_move_to(i)
@@ -3224,7 +3336,7 @@ func _draw() -> void:
 					last = Vector2.INF
 					continue
 				if last != Vector2.INF:
-					draw_line(proj(last), proj(q), wc, 7.0 * view_scale)
+					_ci.draw_line(proj(last), proj(q), wc, 7.0 * view_scale)
 				last = q
 	if shield > 0.0:   # a Reliquary on the fire: a faint golden shield ring
 		var sr := (78.0 + 2.0 * sin(_t * 2.0)) * view_scale
@@ -3365,32 +3477,37 @@ func _draw_slab(i: int, w: Vector2, lit: float) -> void:
 		top.append(proj(w + e * 0.86) + up)
 	var deck := _is_dock_tile(i)
 	var look: Array = SLAB_LOOK["dock"] if deck else SLAB_LOOK.get(stop, SLAB_LOOK["road"])
-	draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
-	draw_colored_polygon(side, Color(look[0]).lerp(Color(look[1]), lit))
-	draw_colored_polygon(top, Color(look[2]).lerp(Color(look[3]), lit))
+	_ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
+	_ci.draw_colored_polygon(side, Color(look[0]).lerp(Color(look[1]), lit))
+	_ci.draw_colored_polygon(top, Color(look[2]).lerp(Color(look[3]), lit))
 	if deck:
 		_draw_planks(S, w, up, lit)
 		return
 	var hi := PackedVector2Array()   # a paler worn patch on the top face
 	for e in S["edge"]:
 		hi.append(proj(w + e * 0.5 + Vector2(-6, -4)) + up)
-	draw_colored_polygon(hi, Color(1, 0.95, 0.85, 0.07 * lit))
+	_ci.draw_colored_polygon(hi, Color(1, 0.95, 0.85, 0.07 * lit))
 	for st in S["setts"]:
 		var sc := proj(w + st[0]) + up
-		_sett(sc, (st[1] + 1.3) * view_scale, Color(0.1, 0.08, 0.07, 0.16), self)
-		_sett(sc + Vector2(0, -0.6) * view_scale, st[1] * view_scale, Color(look[3]).lerp(Color(1, 0.95, 0.85), 0.25), self, 0.1 * lit)
+		_sett(sc, (st[1] + 1.3) * view_scale, Color(0.1, 0.08, 0.07, 0.16), _ci)
+		_sett(sc + Vector2(0, -0.6) * view_scale, st[1] * view_scale, Color(look[3]).lerp(Color(1, 0.95, 0.85), 0.25), _ci, 0.1 * lit)
 	var crack_c := Color("#241d1a", 0.75)
 	for L in S["cracks"]:
 		var pts := PackedVector2Array()
 		for e in L:
 			pts.append(proj(w + e) + up)
-		draw_polyline(pts, crack_c, 1.4 * view_scale, true)
+		_ci.draw_polyline(pts, crack_c, 1.4 * view_scale, true)
 	for m in S["moss"]:
 		var mc := Color(look[4]).lerp(Color(look[5]), lit)
 		_ellipse_xy(proj(w + m[0]) + up, m[1] * view_scale, m[1] * view_scale * K, mc)
-	if S["ember"] != null:
-		var ec := Color("#ff8a3a", 0.5 + 0.35 * sin(_t * 2.3 + i))
-		draw_circle(proj(w + S["ember"]) + up, 1.8 * view_scale, ec)
+
+
+## A live ember caught in a slab's top, glinting.
+func _draw_slab_ember(i: int) -> void:
+	if i >= _slabs.size() or _slabs[i]["ember"] == null:
+		return
+	var ec := Color("#ff8a3a", 0.5 + 0.35 * sin(_t * 2.3 + i))
+	draw_circle(proj(tiles[i] + _slabs[i]["ember"]) + Vector2(0, -2.0 * view_scale), 1.8 * view_scale, ec)
 
 
 ## The dock's tile is built first, so it is tile 0.
@@ -3414,20 +3531,18 @@ func _draw_planks(S: Dictionary, w: Vector2, up: Vector2, lit: float) -> void:
 		for seg in Geometry2D.intersect_polyline_with_polygon(cut, poly):
 			var a: Vector2 = seg[0]
 			var b: Vector2 = seg[seg.size() - 1]
-			draw_line(proj(w + a) + up, proj(w + b) + up, seam, 1.6 * view_scale, true)
+			_ci.draw_line(proj(w + a) + up, proj(w + b) + up, seam, 1.6 * view_scale, true)
 			if k % 2 == 0:   # nails along the plank's ends, just inside the seam
 				for q in [a.lerp(b, 0.12), b.lerp(a, 0.12)]:
-					draw_circle(proj(w + q + v * 6.0) + up, 1.3 * view_scale, nail)
+					_ci.draw_circle(proj(w + q + v * 6.0) + up, 1.3 * view_scale, nail)
 		# a lighter grain streak on every other plank
 		if k % 2 == 1:
 			var g := PackedVector2Array([v * (t - 7.0) - u * TILE_RADIUS * 1.2, v * (t - 7.0) + u * TILE_RADIUS * 1.2])
 			for seg in Geometry2D.intersect_polyline_with_polygon(g, poly):
-				draw_line(proj(w + seg[0] * 0.9) + up, proj(w + seg[seg.size() - 1] * 0.9) + up,
+				_ci.draw_line(proj(w + seg[0] * 0.9) + up, proj(w + seg[seg.size() - 1] * 0.9) + up,
 					Color(1, 0.9, 0.7, 0.07 * lit), 2.0 * view_scale, true)
 		t += 15.0
 		k += 1
-	if S["ember"] != null:
-		draw_circle(proj(w + S["ember"]) + up, 1.8 * view_scale, Color("#ff8a3a", 0.5 + 0.35 * sin(_t * 2.3)))
 
 
 func _draw_forks(pulse: float) -> void:
@@ -3442,8 +3557,8 @@ func _draw_forks(pulse: float) -> void:
 		var dir: Vector2 = (proj(pts[pts.size() / 2 + 1]) - proj(mid)).normalized()
 		var tip := proj(mid)
 		var arrow := Color(1, 0.85, 0.6, 0.35 * lit)
-		draw_line(tip, tip - dir.rotated(0.6) * 12 * s, arrow, 3 * s, true)
-		draw_line(tip, tip - dir.rotated(-0.6) * 12 * s, arrow, 3 * s, true)
+		_ci.draw_line(tip, tip - dir.rotated(0.6) * 12 * s, arrow, 3 * s, true)
+		_ci.draw_line(tip, tip - dir.rotated(-0.6) * 12 * s, arrow, 3 * s, true)
 		if L.get("sign", false):
 			_draw_signpost(L, lit)
 		if not L["gate"]:
@@ -3461,13 +3576,13 @@ func _draw_forks(pulse: float) -> void:
 		var bc := c + barred * 26 * s
 		for side in [-1.0, 1.0]:
 			var post: Vector2 = bc + across * 20 * s * side
-			draw_line(post, post - Vector2(0, 22 * s), wood.darkened(0.3), 5 * s, true)
-		draw_line(bc - across * 22 * s - Vector2(0, 8 * s), bc + across * 22 * s - Vector2(0, 8 * s), wood, 6 * s, true)
-		draw_line(bc - across * 22 * s - Vector2(0, 17 * s), bc + across * 22 * s - Vector2(0, 17 * s), wood, 5 * s, true)
+			_ci.draw_line(post, post - Vector2(0, 22 * s), wood.darkened(0.3), 5 * s, true)
+		_ci.draw_line(bc - across * 22 * s - Vector2(0, 8 * s), bc + across * 22 * s - Vector2(0, 8 * s), wood, 6 * s, true)
+		_ci.draw_line(bc - across * 22 * s - Vector2(0, 17 * s), bc + across * 22 * s - Vector2(0, 17 * s), wood, 5 * s, true)
 		var go := c + open * 30 * s
 		var ac := Color("#ffd27a", 0.8)
-		draw_line(go, go - open.rotated(0.6) * 14 * s, ac, 4 * s, true)
-		draw_line(go, go - open.rotated(-0.6) * 14 * s, ac, 4 * s, true)
+		_ci.draw_line(go, go - open.rotated(0.6) * 14 * s, ac, 4 * s, true)
+		_ci.draw_line(go, go - open.rotated(-0.6) * 14 * s, ac, 4 * s, true)
 		# Cooldown: the ring round the fork burns fire-bright when the gate is
 		# ready, snuffs out when it's switched, then warms back up.
 		var ready := 1.0 - clampf(L["cool"] / Defs.GATE_COOLDOWN, 0.0, 1.0)
@@ -3525,4 +3640,4 @@ func _ring(c: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
 	for i in 49:
 		var a := TAU * i / 48.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_polyline(pts, col, width, true)
+	_ci.draw_polyline(pts, col, width, true)

@@ -33,6 +33,7 @@ var _pressing := false
 var _dragging := false
 var _t := 0.0
 var _lift := 0.0
+var _look := []   ## what was last drawn
 
 
 func _ready() -> void:
@@ -65,7 +66,10 @@ func _process(delta: float) -> void:
 		_shown = side
 	var want := 1.0 if (held or selected) else 0.0
 	_lift = move_toward(_lift, want, delta * 6.0)
-	queue_redraw()
+	var look := [_shown, _rolling > 0.0, _lift, held, selected, placed, _dragging, index, faces]
+	if look != _look:   # only redraw when something it shows has changed
+		_look = look
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

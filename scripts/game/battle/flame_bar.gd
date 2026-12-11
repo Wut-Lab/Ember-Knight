@@ -9,6 +9,7 @@ var _value := 100.0
 var _max := 100.0
 var _shown := 100.0
 var _flash := 0.0
+var _dirty := true   ## the text or bar changed: redraw once
 var _t := 0.0
 
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 
 
 func set_value(v: float, m: float) -> void:
+	_dirty = _dirty or v != _value or m != _max
 	_value = v
 	_max = m
 
@@ -29,6 +31,9 @@ func flash() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _flash <= 0.0 and _shown == _value and not _dirty:
+		return   # nothing moving: keep the last drawing
+	_dirty = false
 	_flash = maxf(0.0, _flash - delta)
 	_shown = move_toward(_shown, _value, delta * 60.0)
 	queue_redraw()

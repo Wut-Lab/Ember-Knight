@@ -789,9 +789,10 @@ func _process(delta: float) -> void:
 	elif _eclipse.visible and _campfire.swell < 0.0:
 		_campfire.swell = 0.0
 	board.hover_tile = _hover
-	for id in _badges:
-		_badge_pulse[id] = maxf(0.0, _badge_pulse[id] - delta * 1.6)
-		_badges[id].queue_redraw()
+	for id in _badges:   # redrawn while pulsing (or the lamp's arc fills)
+		if _badge_pulse[id] > 0.0 or (id == "lamplighter" and fighting):
+			_badge_pulse[id] = maxf(0.0, _badge_pulse[id] - delta * 1.6)
+			_badges[id].queue_redraw()
 	if _parts_pulse > 0.0:
 		_parts_pulse = maxf(0.0, _parts_pulse - delta * 2.5)
 		_parts_view.queue_redraw()
@@ -3011,6 +3012,8 @@ func _draw_ghost(ci: CanvasItem) -> void:
 
 func _update_hud() -> void:
 	_flame_bar.set_value(Run.flame, Run.max_flame)
+	for id in _badges:
+		_badges[id].queue_redraw()
 	var stop_name: String = Defs.STOPS[Run.current_stop()]["name"]
 	_night_label.text = "Leg %d · Night %d/%d" % [Defs.leg_of(Run.night) + 1, Run.night + 1, Defs.NIGHTS]
 	_wave_label.text = "%s  ·  Wave %d/%d" % [stop_name, mini(wave + 1, Defs.WAVES_PER_NIGHT), Defs.WAVES_PER_NIGHT]
