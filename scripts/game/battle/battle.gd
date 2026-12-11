@@ -628,6 +628,8 @@ func _wave_cleared() -> void:
 		elif Run.current_stop() == "chapel":
 			gained *= Defs.CHAPEL_ESSENCE
 			Profile.add_stat("chapel_nights_won")   # for Paolo the Priest, later
+		elif Defs.STOPS.get(Run.current_stop(), {}).has("essence"):   # Cliff Edge: Barren Ledge
+			gained = maxi(1, roundi(gained * Defs.STOPS[Run.current_stop()]["essence"]))
 		# Wayfarer's Set (hidden): a night survived at the swamp and one at the chapel, any runs.
 		if Profile.stat("swamp_nights_won") > 0 and Profile.stat("chapel_nights_won") > 0 and not Profile.is_unlocked("wayfarers_set"):
 			Profile.add_stat("wayfarer_nights")

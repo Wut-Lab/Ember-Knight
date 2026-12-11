@@ -153,7 +153,7 @@ func _on_stop_chosen(id: String) -> void:
 	# Road events from night 2 on: one roll for whether an event happens, then
 	# one picked at random from the pool (once-per-run events drop out once seen).
 	var events := []
-	if Run.night > 0 and Run.rng.randf() < Defs.EVENT_CHANCE:
+	if Run.night > 0 and Run.rng.randf() < Defs.STOPS[id].get("event_chance", Defs.EVENT_CHANCE):   # Old Road: Well Travelled
 		events.append(FogEvent)
 		events.append(FerryEvent)
 		events.append(WoodsEvent)

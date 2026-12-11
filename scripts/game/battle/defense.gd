@@ -114,6 +114,8 @@ func _stats() -> Dictionary:
 			st["range"] *= Defs.FOG_VENT_RANGE
 		elif kind == "torch":
 			st["range"] *= Defs.FOG_TORCH_RANGE
+	if st.has("range") and Run.current_stop() == "hill" and world.length() < Defs.HILL_REACH_R:   # High Ground
+		st["range"] *= 1.0 + Defs.HILL_REACH
 	if st.has("range") and battle.fogged(world):   # inside Moira's fog
 		st["range"] *= 1.0 - Defs.MOIRA_FOG_RANGE
 	var g := guide_bonus()

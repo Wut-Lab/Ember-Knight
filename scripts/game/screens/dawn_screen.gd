@@ -131,6 +131,16 @@ func _ready() -> void:
 		root.add_child(ch)
 		_row("A NEW DIE  ·  TAKE ONE", "die", Defs.swamp_dawn_dice(Run.rng, Run.pool, Defs.CHAPEL_DICE))
 	else:
+		if Run.current_stop() == "town" and not "die" in _free_rerolls:   # Abandoned Town: Scavenging
+			_free_rerolls.append("die")
+			var tw := Label.new()
+			tw.text = "Char scavenges the empty houses:  one free reroll of the dice on offer."
+			tw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tw.add_theme_font_size_override("font_size", 24)
+			tw.add_theme_color_override("font_color", Color.BLACK)
+			_ink(tw)
+			tw.add_theme_font_override("font", _bold())
+			root.add_child(tw)
 		_row("A NEW DIE  ·  TAKE ONE", "die", Defs.dawn_dice(Run.rng, Run.pool))
 	if Run.woods_lost:   # Lights in the Trees: wandered all night, no Oath this dawn
 		Run.woods_lost = false
@@ -212,10 +222,12 @@ func _row(title: String, kind: String, ids: Array) -> void:
 	line.add_child(pad)
 	var r := {"kind": kind, "cards": [], "ids": ids, "done": false, "box": row}
 	_fill(r)
-	if kind in _free_rerolls:   # Oath of the Plentiful Dawn
+	if kind in _free_rerolls:   # Plentiful Dawn, Scavenging: sits in the spacer, so the row never changes width
 		var b := Button.new()
 		b.text = "Free\nReroll"
-		b.custom_minimum_size = Vector2(110, 118)
+		b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.offset_left = 18.0
+		b.offset_right = -14.0
 		b.pressed.connect(func():
 			if r["done"]:
 				return
@@ -224,7 +236,7 @@ func _row(title: String, kind: String, ids: Array) -> void:
 			b.queue_free()
 			AudioDirector.play_sfx("chime", -4.0)
 			r["cards"][0].grab_focus.call_deferred())
-		row.add_child(b)
+		pad.add_child(b)
 		r["free_btn"] = b
 	_rows.append(r)
 	_left += 1

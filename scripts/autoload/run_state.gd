@@ -436,12 +436,14 @@ func walk_long_road() -> void:
 		max_flame += g
 
 
-## Flame healed at dawn (Hearth-Bound takes from it).
+## Flame healed at dawn (Hearth-Bound takes from it). Quiet Lakeside's Still
+## Water comes on top of the cap.
 func dawn_heal() -> float:
 	return minf(Defs.DAWN_HEAL_MAX, Defs.DAWN_HEAL - (Defs.HEARTH_DAWN_PENALTY if has_oath("hearth_bound") else 0.0) \
 		+ Defs.HEARTHSTONE_HEAL * perk("hearthstones") \
 		+ (Defs.SIMPLICITY_DAWN * (Defs.leg_of(night) + 1) if has_oath("simplicity") else 0.0) \
-		+ (Defs.CHAPEL_DAWN_HEAL if current_stop() == "chapel" else 0.0))
+		+ (Defs.CHAPEL_DAWN_HEAL if current_stop() == "chapel" else 0.0)) \
+		+ Defs.STOPS.get(current_stop(), {}).get("dawn_heal", 0.0)
 
 
 ## 2-3 camps drawn at random from the pool of stops (Defs.STOPS).

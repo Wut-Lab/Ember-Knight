@@ -124,6 +124,8 @@ func stats() -> Dictionary:
 		s["range"] *= 1.0 + Defs.FLIER_RANGE
 	if battle.ash_queen > 0:   # Oath of the Ash Queen
 		s["damage"] *= 1.0 + Defs.ASH_QUEEN * battle.ash_queen
+	if Run.current_stop() == "hill":   # Hillside Clearing: High Ground
+		s["range"] *= 1.0 + Defs.HILL_REACH
 	if Run.has_oath("practiced_eye"):   # Oath of the Practiced Eye
 		s["range"] *= 1.0 + Defs.PRACTICED_REACH * (battle.wave + 1)
 	if Run.has_oath("urgency"):
