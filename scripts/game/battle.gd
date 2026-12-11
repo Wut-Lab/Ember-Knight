@@ -453,6 +453,8 @@ func _roll(first := false) -> void:
 		any = true
 		if d.faces[side] == "ashes":
 			Profile.add_stat("ashes_rolled")
+		if Defs.is_ash(d.faces[side]):
+			Profile.add_stat("ash_faces_rolled")
 		if d.faces[side] == "ashes" and Run.has_rider("tinker"):
 			Run.spare_parts += 1
 			member_react("tinker")
@@ -2231,6 +2233,8 @@ func _spark_reroll() -> void:
 	var side: int = Run.rng.randi() % d.faces.size()
 	d.roll(side, 0.45)
 	d.rerolled = false
+	if Defs.is_ash(d.faces[side]):
+		Profile.add_stat("ash_faces_rolled")
 	if d.faces[side] == "ashes":
 		Profile.add_stat("ashes_rolled")
 		if Run.has_rider("tinker"):

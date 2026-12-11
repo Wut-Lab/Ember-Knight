@@ -288,6 +288,8 @@ func _load() -> void:
 		purse = int(d.get("purse", 0))
 		unlocks = Array(d.get("unlocks", []))
 		stats = d.get("stats", {})
+		if not stats.has("ash_faces_rolled"):   # older profiles: past Ashes rolls count toward the Scorched Die
+			stats["ash_faces_rolled"] = int(stats.get("ashes_rolled", 0))
 		members = Array(d.get("members", []))
 		riders = Array(d.get("riders", []))
 		outfits = Array(d.get("outfits", []))
