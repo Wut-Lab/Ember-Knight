@@ -31,6 +31,18 @@ const TIPS := [
 	["Essence you don't spend on the road isn't lost. Whatever's left in your purse when a run ends goes into your Essence pool.", ["icon:essence"]],
 ]
 
+## About tonight's stop (the Traveling screen comes right after it's picked):
+## shown about half the time, with a picture of the place ("stop:<id>").
+const STOP_TIPS := {
+	"road": ["The Old Road is well travelled: road events turn up more often on the way. Take it when you're hoping for a shrine, a cache or a deal.", ["stop:road"]],
+	"hill": ["Spirits run the Hillside's long spirals fast. Hold the high ground: Char, and defenses close to the fire, reach a little farther up here.", ["stop:hill"]],
+	"cliff": ["Cliff Edge has the fewest trails, so it's a quiet night, but there's nothing to scavenge on a bare ledge: it pays half Essence.", ["stop:cliff"]],
+	"lake": ["Spirits slow to a drift crossing the lake, and the still water heals Char 10 more flame at dawn. Watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
+	"swamp": ["The Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
+	"chapel": ["The Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
+	"town": ["Every spirit stops to read the Abandoned Town's signposts. Build round the crossroads, and flip their gates to steer spirits past your best defenses.", ["stop:town"]],
+}
+
 ## Shown once the player has met that spirit (banished it, or faced the boss).
 const SPIRIT_TIPS := {
 	"mist_wisp": "Mist Wisps are quick, and their chill slows Char's attacks while they're close to him.",
@@ -87,6 +99,10 @@ static func tip_pool() -> Array:
 
 
 static func pick_tip() -> Array:
+	var here: Array = STOP_TIPS.get(Run.current_stop(), [])
+	if not here.is_empty() and not here[0] in _recent and randf() < 0.5:   # about tonight's stop
+		_recent.append(here[0])
+		return here
 	var pool := tip_pool()
 	var fresh := pool.filter(func(t): return not t[0] in _recent)
 	if fresh.is_empty():
@@ -222,6 +238,8 @@ func _pic(token: String) -> Control:
 			art.draw_fn = func(ci): Icons.draw(ci, arg, c, 70.0, Style.ACCENT, _t)
 		"gate":
 			art.draw_fn = _draw_gate
+		"stop":
+			art.draw_fn = _draw_stop.bind(arg)
 	pic.add_child(art)
 	_arts.append(art)
 	return pic
@@ -252,6 +270,165 @@ func _draw_gate(ci: CanvasItem) -> void:
 	var go := c + open * 32.0
 	ci.draw_line(go, go - open.rotated(0.6) * 11.0, Color("#ffd27a"), 3.5, true)
 	ci.draw_line(go, go - open.rotated(-0.6) * 11.0, Color("#ffd27a"), 3.5, true)
+
+
+## A little moonlit picture of a stop, showing what its tip is about. The
+## moon sits up left, so shadows fall right; the fire's glow is warm.
+func _draw_stop(ci: CanvasItem, id: String) -> void:
+	var moon := Color(0.78, 0.84, 1.0)
+	var dirt := Color("#5a4430")
+	var stone := Color("#6b6460")
+	match id:
+		"road":   # the road running off into the dark past a smouldering roadside shrine
+			ci.draw_rect(Rect2(0, 0, PX, PX * 0.42), Color("#151a2e"))
+			ci.draw_rect(Rect2(0, PX * 0.42, PX, PX * 0.58), Color("#1c1915"))
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(PX * 0.22, PX), Vector2(PX * 0.5, PX * 0.42), Vector2(PX * 0.56, PX * 0.42), Vector2(PX * 0.92, PX)]), dirt)
+			for k in 2:   # ruts
+				ci.draw_line(Vector2(PX * (0.38 + 0.24 * k), PX), Vector2(PX * (0.52 + 0.02 * k), PX * 0.44), Color("#3e2f22"), 2.0, true)
+			ci.draw_circle(Vector2(PX * 0.8, PX * 0.16), 6.0, moon)
+			var sh := Vector2(PX * 0.18, PX * 0.74)   # the shrine: a stone post with an ember bowl
+			ci.draw_set_transform(sh + Vector2(9, 2), 0.0, Vector2(1.0, 0.35))
+			ci.draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.45))
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_rect(Rect2(sh + Vector2(-6, -26), Vector2(12, 26)), stone)
+			ci.draw_rect(Rect2(sh + Vector2(-6, -26), Vector2(4, 26)), Color(moon, 0.25))
+			var g := 0.6 + 0.4 * sin(_t * 3.0)
+			ci.draw_circle(sh + Vector2(0, -30), 13.0, Color(1, 0.55, 0.2, 0.12 * g))
+			ci.draw_rect(Rect2(sh + Vector2(-9, -31), Vector2(18, 5)), Color("#4a4340"))
+			ci.draw_circle(sh + Vector2(0, -32), 3.0, Color("#ff9a3c"))
+			for k in 3:   # a lantern far down the road: something waiting there
+				ci.draw_circle(Vector2(PX * 0.62, PX * 0.47), 6.0 - 1.5 * k, Color(1, 0.8, 0.4, 0.15 + 0.25 * k * g / 2.0))
+		"hill":   # the summit, a spiral trail, and a Torch's ring reaching wider up top
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#0d0b10"))
+			for k in 4:   # the slope falls away in rings
+				ci.draw_set_transform(Vector2(PX / 2, PX * 0.56), 0.0, Vector2(1.0, 0.6))
+				ci.draw_circle(Vector2.ZERO, 58.0 - 12.0 * k, Color("#1d1a14").lerp(Color("#4a3d2a"), k / 3.0))
+			var sp := PackedVector2Array()
+			for k in 40:
+				var a := k * 0.26
+				sp.append(Vector2(PX / 2, PX * 0.56) + Vector2(cos(a), sin(a) * 0.6) * (52.0 - k * 1.1))
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_polyline(sp, dirt.lightened(0.15), 5.0, true)
+			var c := Vector2(PX * 0.5, PX * 0.52)
+			var pulse := 0.5 + 0.5 * sin(_t * 2.5)
+			ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.56))
+			ci.draw_arc(Vector2.ZERO, 34.0, 0.0, TAU, 40, Color(1, 0.75, 0.35, 0.25), 1.5, true)
+			ci.draw_arc(Vector2.ZERO, 40.0, 0.0, TAU, 40, Color(1, 0.8, 0.4, 0.45 + 0.35 * pulse), 2.5, true)
+			ci.draw_circle(Vector2(5, 2), 6.0, Color(0, 0, 0, 0.4))
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_line(c, c - Vector2(0, 22), Color("#5a3e28"), 3.5, true)   # the Torch
+			ci.draw_circle(c - Vector2(0, 26), 6.0, Color(1, 0.6, 0.2, 0.3))
+			ci.draw_circle(c - Vector2(0, 25), 3.5, Color("#ffb547"))
+		"cliff":   # the ledge, the drop, and the Essence the ledge won't give
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#0c0d14"))
+			for k in 3:   # mist in the chasm
+				ci.draw_set_transform(Vector2(PX * (0.7 + 0.1 * k), PX * (0.35 + 0.18 * k) + sin(_t + k) * 2.0), 0.0, Vector2(1.0, 0.3))
+				ci.draw_circle(Vector2.ZERO, 26.0, Color(0.7, 0.75, 0.85, 0.07))
+			ci.draw_set_transform(Vector2.ZERO)
+			var lip := PackedVector2Array([Vector2(0, PX * 0.22), Vector2(PX * 0.42, PX * 0.3), Vector2(PX * 0.5, PX * 0.42), Vector2(PX * 0.46, PX * 0.6), Vector2(PX * 0.58, PX * 0.78), Vector2(PX * 0.54, PX), Vector2(0, PX)])
+			ci.draw_colored_polygon(lip, Color("#2c2a2c"))
+			ci.draw_polyline(lip.slice(0, 6), Color(moon, 0.35), 1.5, true)   # moonlit rim
+			ci.draw_colored_polygon(PackedVector2Array([lip[2], lip[3], lip[4], lip[4] + Vector2(10, 8), lip[3] + Vector2(12, 6), lip[2] + Vector2(10, 4)]), Color("#17161a"))   # the rock face
+			var gm := Vector2(PX * 0.24, PX * 0.6)   # an Essence gem, split, its lower half faded
+			ci.draw_set_transform(gm + Vector2(8, 13), 0.0, Vector2(1.0, 0.3))
+			ci.draw_circle(Vector2.ZERO, 10.0, Color(0, 0, 0, 0.45))
+			ci.draw_set_transform(Vector2.ZERO)
+			var blue := Color("#4aa3ff")
+			ci.draw_circle(gm, 15.0, Color(blue, 0.12 + 0.06 * sin(_t * 2.0)))
+			ci.draw_colored_polygon(PackedVector2Array([gm + Vector2(-10, -1), gm + Vector2(0, -14), gm + Vector2(10, -1), gm + Vector2(2, 1), gm + Vector2(-2, -2)]), blue)
+			ci.draw_colored_polygon(PackedVector2Array([gm + Vector2(-10, 2), gm + Vector2(-2, 1), gm + Vector2(2, 4), gm + Vector2(10, 2), gm + Vector2(0, 14)]), Color(blue, 0.3))
+			ci.draw_line(gm + Vector2(-4, -9), gm + Vector2(-1, -12), Color(1, 1, 1, 0.7), 1.5, true)
+		"lake":   # still water mirroring the moon, a spirit drifting slowly across it
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#0f1a24"))
+			ci.draw_rect(Rect2(0, PX * 0.78, PX, PX * 0.22), Color("#1c1915"))
+			ci.draw_circle(Vector2(PX * 0.7, PX * 0.16), 6.0, moon)
+			for k in 5:   # the moon's path on the water
+				ci.draw_line(Vector2(PX * 0.7 - 8 + k, PX * (0.3 + 0.09 * k)), Vector2(PX * 0.7 + 8 - k, PX * (0.3 + 0.09 * k)), Color(moon, 0.35 - 0.05 * k), 2.0)
+			var w := Vector2(PX * 0.36, PX * 0.5)
+			for k in 3:   # its ripples spread slowly
+				var f := fmod(_t * 0.4 + k / 3.0, 1.0)
+				ci.draw_set_transform(w + Vector2(0, 10), 0.0, Vector2(1.0, 0.35))
+				ci.draw_arc(Vector2.ZERO, 6.0 + 22.0 * f, 0.0, TAU, 30, Color(0.7, 0.82, 1.0, 0.35 * (1.0 - f)), 1.5, true)
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_circle(w, 11.0, Color(0.75, 0.85, 1.0, 0.18))
+			ci.draw_circle(w, 6.5, Color("#dfe9ff"))
+			ci.draw_circle(w + Vector2(0, 16), 5.0, Color(0.85, 0.9, 1.0, 0.12))   # its reflection
+			for k in 5:   # reeds on the near bank
+				var b := Vector2(PX * (0.08 + 0.2 * k), PX * 0.8)
+				ci.draw_line(b, b + Vector2(-2 + k % 2 * 4, -14 - k % 3 * 4), Color("#3a4a2a"), 2.0, true)
+			ci.draw_circle(Vector2(PX * 0.88, PX * 0.9), 5.0, Color("#ffb547"))   # the camp's flame, warm on the bank
+			ci.draw_circle(Vector2(PX * 0.88, PX * 0.9), 11.0, Color(1, 0.6, 0.25, 0.15))
+		"swamp":   # a murky pool under a dead tree, two Essence gems glinting in the mud
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#11140f"))
+			ci.draw_set_transform(Vector2(PX * 0.5, PX * 0.72), 0.0, Vector2(1.0, 0.32))
+			ci.draw_circle(Vector2.ZERO, 46.0, Color("#1d2a24"))
+			ci.draw_arc(Vector2.ZERO, 46.0, PI * 1.1, PI * 1.6, 12, Color(moon, 0.25), 2.0, true)
+			ci.draw_set_transform(Vector2.ZERO)
+			var tr := Vector2(PX * 0.26, PX * 0.6)
+			var bark := Color("#2a2622")
+			ci.draw_line(tr + Vector2(4, 0), tr + Vector2(26, 6), Color(0, 0, 0, 0.4), 5.0, true)   # cast shadow
+			ci.draw_line(tr, tr + Vector2(2, -48), bark, 5.0, true)
+			ci.draw_line(tr + Vector2(1, -30), tr + Vector2(-16, -44), bark, 2.5, true)
+			ci.draw_line(tr + Vector2(2, -38), tr + Vector2(18, -54), bark, 2.0, true)
+			ci.draw_line(tr + Vector2(-1, -2), tr + Vector2(-1, -46), Color(moon, 0.2), 1.0)
+			for k in 2:
+				var gm := Vector2(PX * (0.56 + 0.18 * k), PX * (0.68 + 0.06 * k))
+				ci.draw_circle(gm, 9.0, Color(0.3, 0.65, 1.0, 0.12 + 0.08 * sin(_t * 2.0 + k)))
+				ci.draw_colored_polygon(PackedVector2Array([gm + Vector2(-6, 0), gm + Vector2(0, -8), gm + Vector2(6, 0), gm + Vector2(0, 8)]), Color("#4aa3ff"))
+				ci.draw_line(gm + Vector2(-2, -5), gm + Vector2(0, -7), Color(1, 1, 1, 0.7), 1.2)
+			for k in 3:   # faint orbs drifting over the bog
+				ci.draw_circle(Vector2(PX * (0.3 + 0.25 * k), PX * 0.3 + sin(_t * 1.4 + k * 2.0) * 4.0), 2.0, Color(0.71, 0.89, 0.42, 0.6))
+		"chapel":   # a broken arch, coloured light falling through it onto the flagstones
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#0d0c12"))
+			ci.draw_rect(Rect2(0, PX * 0.7, PX, PX * 0.3), Color("#24232a"))
+			for k in 4:
+				ci.draw_line(Vector2(PX * 0.25 * k, PX * 0.7), Vector2(PX * 0.25 * k - 8, PX), Color(0, 0, 0, 0.3), 1.0)
+			var glass := [Color("#c0392b"), Color("#2e5aa8"), Color("#d9a13a")]
+			for k in 3:   # shafts of stained-glass light
+				var x := PX * (0.38 + 0.1 * k)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(x, PX * 0.24), Vector2(x + 8, PX * 0.24), Vector2(x + 18, PX * 0.86), Vector2(x + 6, PX * 0.86)]), Color(glass[k], 0.16 + 0.05 * sin(_t * 1.5 + k)))
+			ci.draw_rect(Rect2(PX * 0.22, PX * 0.2, 9, PX * 0.52), stone)   # the arch: one whole pillar, one snapped
+			ci.draw_rect(Rect2(PX * 0.22, PX * 0.2, 3, PX * 0.52), Color(moon, 0.3))
+			ci.draw_rect(Rect2(PX * 0.7, PX * 0.44, 9, PX * 0.28), stone.darkened(0.15))
+			var arch := PackedVector2Array()
+			for k in 9:
+				var u := k / 8.0
+				arch.append(Vector2(lerpf(PX * 0.25, PX * 0.55, u), PX * 0.2 - sin(u * PI * 0.5) * 14.0))
+			ci.draw_polyline(arch, stone.lightened(0.15), 4.0, true)
+			for k in 3:   # candles at the foot of the pillar
+				var cd := Vector2(PX * (0.14 + 0.06 * k), PX * (0.76 + 0.02 * k))
+				ci.draw_line(cd, cd - Vector2(0, 7 + k * 2), Color("#e8dcc0"), 2.5)
+				ci.draw_circle(cd - Vector2(0, 10 + k * 2), 1.8 + 0.4 * sin(_t * 9.0 + k), Color("#ffcf6a"))
+		"town":   # a cobbled crossroads: a signpost, and a Wisp stopped to read it
+			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#14120f"))
+			var street := Color("#4a4238")
+			ci.draw_rect(Rect2(PX * 0.42, 0, PX * 0.26, PX), street)
+			ci.draw_rect(Rect2(0, PX * 0.48, PX * 0.42, PX * 0.22), street)
+			for k in 26:   # setts
+				var q := Vector2(PX * 0.45 + (k % 3) * 9.0 + (4.0 if (k / 3) % 2 else 0.0), 4.0 + (k / 3) * 13.0)
+				ci.draw_set_transform(q, 0.0, Vector2(1.0, 0.56))
+				ci.draw_circle(Vector2.ZERO, 3.6, Color(0.75, 0.68, 0.58, 0.18))
+			for k in 8:
+				ci.draw_set_transform(Vector2(6.0 + k * 11.0, PX * 0.53 + (k % 2) * 10.0), 0.0, Vector2(1.0, 0.56))
+				ci.draw_circle(Vector2.ZERO, 3.6, Color(0.75, 0.68, 0.58, 0.18))
+			ci.draw_set_transform(Vector2.ZERO)
+			var sp := Vector2(PX * 0.78, PX * 0.6)   # the signpost, across the street from the alley
+			var wood := Color("#8a5a32")
+			ci.draw_set_transform(sp + Vector2(9, 1), 0.0, Vector2(1.0, 0.3))
+			ci.draw_circle(Vector2.ZERO, 10.0, Color(0, 0, 0, 0.4))
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_line(sp, sp - Vector2(0, 44), wood.darkened(0.35), 4.0, true)
+			ci.draw_line(sp - Vector2(1.2, 0), sp - Vector2(1.2, 44), Color(moon, 0.25), 1.0)
+			ci.draw_colored_polygon(PackedVector2Array([sp + Vector2(2, -42), sp + Vector2(20, -42), sp + Vector2(25, -38), sp + Vector2(20, -34), sp + Vector2(2, -34)]), wood)
+			ci.draw_colored_polygon(PackedVector2Array([sp + Vector2(-2, -31), sp + Vector2(-20, -31), sp + Vector2(-25, -27), sp + Vector2(-20, -23), sp + Vector2(-2, -23)]), wood.darkened(0.12))
+			var w := Vector2(PX * 0.55, PX * 0.6 + sin(_t * 2.0) * 1.5)   # the Wisp, reading
+			ci.draw_circle(w, 11.0, Color(0.75, 0.85, 1.0, 0.18))
+			ci.draw_circle(w, 7.0, Color("#dfe9ff"))
+			ci.draw_circle(w + Vector2(2, -1), 1.3, Color("#1a1420"))
+			ci.draw_circle(w + Vector2(5, -1), 1.3, Color("#1a1420"))
+			for k in 3:   # "..."
+				var on := int(_t * 3.0) % 4 > k
+				ci.draw_circle(w + Vector2(-4 + 5 * k, -15), 1.5, Color(1, 1, 1, 0.75 if on else 0.15))
 
 
 func _exit_tree() -> void:
