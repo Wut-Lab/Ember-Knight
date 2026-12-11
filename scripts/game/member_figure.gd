@@ -159,7 +159,9 @@ func _draw() -> void:
 	if not calm:
 		_ring(u)
 	if kind == "flier":   # he's aloft: a small soft shadow that breathes with his bob
-		_e(Vector2(0, 0), 11.0 - 1.5 * sin(_t * 2.2), 3.5, Color(0, 0, 0, 0.2))
+		var g := 1.0 - 0.12 * sin(_t * 2.2)
+		_e(Vector2(0, 0), 12.0 * g, 3.8 * g, Color(0, 0, 0, 0.22))
+		_e(Vector2(0.5, 0), 6.5 * g, 2.0 * g, Color(0, 0, 0, 0.3))   # a firmer core
 	else:
 		_e(Vector2(2, 0), 22.0, 6.5, Color(0, 0, 0, 0.32))   # shadow
 	var hop := 0.0 if calm else -sin(PI * _pulse) * 5.0
@@ -425,77 +427,101 @@ func _draw_priest() -> void:
 
 
 ## Fezziwig, the Friendly Flier: a little moth-folk in the merchant's mould,
-## Luna-moth pale green wings with long swallow tails and eyespots, a fluffy
-## white ruff, feathery antennae, a green tunic with red trim and a brown
-## hem, a simple belt and brown tights. He hovers, wings beating, and waves.
+## Luna-moth pale green wings (rounded, with long swallow tails and eyespots),
+## a fluffy ruff, feathery antennae, a green tunic with maroon trim and a
+## brown hem, a simple belt and brown tights. He hovers, wings beating, and
+## waves. Lit from the fire (+x): a shadowed back, a lit front, cast shadows
+## under the head, ruff and hem.
 func _draw_flier() -> void:
 	var c := Vector2(0, -34 + sin(_t * 2.2) * 3.0)   # hovering
 	var flap := 0.72 + 0.28 * sin(_t * 9.0)
 	var wing := Color("#c2eaa4")
 	var edge := Color("#8e4a3e")   # the Luna moth's maroon leading edge
+	var maroon := Color("#6e2430")
 	var fur := Color("#f6e7c6")
-	var fur_d := Color("#cdb994")
+	var fur_d := Color("#b9a27c")
+	var shade := Color(0.08, 0.04, 0.06, 0.4)   # cast shadows
 	# Wings: far (left) behind and in shadow, near (right) lit by the fire.
 	for side: float in [-1.0, 1.0]:
-		var col := wing.darkened(0.3) if side < 0 else wing
+		var col := wing.darkened(0.38) if side < 0 else wing
 		var s := c + Vector2(side * 2.0, -6)
 		var k := Vector2(side * flap, 1.0)
-		var hind := []
-		for p: Vector2 in [Vector2(0, 2), Vector2(10, 1), Vector2(14, 6), Vector2(12, 11), Vector2(8, 14), Vector2(8, 21), Vector2(11, 28), Vector2(7, 26), Vector2(4, 18), Vector2(2, 11)]:
-			hind.append(s + p * k)
-		_poly(hind, col.darkened(0.06))
-		var fore := []
-		for p: Vector2 in [Vector2(0, 1), Vector2(5, -9), Vector2(13, -15), Vector2(19, -14), Vector2(19, -7), Vector2(13, 1), Vector2(4, 4)]:
-			fore.append(s + p * k)
-		_poly(fore, col)
+		var hind := _wing_shape([Vector2(0, 2), Vector2(11, 1), Vector2(15, 7), Vector2(13, 13), Vector2(9, 17), Vector2(10, 24),
+			Vector2(12, 29), Vector2(12, 29), Vector2(8, 26), Vector2(5, 19), Vector2(2, 11)], s, k)
+		var fore := _wing_shape([Vector2(0, 1), Vector2(4, -9), Vector2(12, -16), Vector2(20, -15), Vector2(21, -8), Vector2(15, 0), Vector2(5, 4)], s, k)
+		for w in [hind, fore]:
+			var under := []
+			for p: Vector2 in w:
+				under.append(p + Vector2(0, 1.0))
+			_poly(under, col.darkened(0.5))   # the wing's edge: it has thickness
+			_poly(w, col if w == fore else col.darkened(0.08))
+			if not _outline:
+				var inner := PackedVector2Array()   # darker toward the body, where the wing folds in
+				for p: Vector2 in w:
+					inner.append(s + (p - s) * 0.5)
+				draw_colored_polygon(inner, Color(col.darkened(0.35), 0.45))
 		if not _outline:
-			_dw_polyline(PackedVector2Array([s + Vector2(0, 1) * k, s + Vector2(5, -9) * k, s + Vector2(13, -15) * k, s + Vector2(19, -14) * k]), edge, 1.4, true)
+			_dw_polyline(PackedVector2Array(fore.slice(1, fore.size() / 2)), edge, 1.4, true)
+			if side > 0:   # firelight along the near wings' outer rims
+				_dw_polyline(PackedVector2Array(fore.slice(fore.size() / 2 - 2, fore.size() * 3 / 4)), Color("#fff2c8", 0.6), 0.8, true)
+				_dw_polyline(PackedVector2Array(hind.slice(2, hind.size() / 2)), Color("#fff2c8", 0.5), 0.7, true)
 			for v in 3:   # veins
-				draw_line(s + Vector2(1, 1) * k, s + Vector2(10 + v * 3, -10 + v * 4) * k, Color(col.darkened(0.25), 0.5), 0.5, true)
+				draw_line(s + Vector2(1, 1) * k, s + Vector2(10 + v * 3, -10 + v * 4) * k, Color(col.darkened(0.3), 0.5), 0.5, true)
 			for e in [[Vector2(12, -7), 2.2], [Vector2(9, 8), 2.4]]:   # eyespots
 				var ep: Vector2 = s + e[0] * k
 				var r: float = e[1]
-				_e(ep, r * flap, r, Color("#e8c45a"))
-				_e(ep, r * 0.6 * flap, r * 0.6, Color("#6b3a2a"))
-				draw_circle(ep + Vector2(-0.4, -0.5), 0.45, Color(1, 1, 1, 0.7))
+				_e(ep, r * flap, r, Color("#e8c45a") if side > 0 else Color("#a88a3e"))
+				_e(ep, r * 0.6 * flap, r * 0.6, Color("#5a2e22"))
+				draw_circle(ep + Vector2(-0.4, -0.5), 0.45, Color(1, 1, 1, 0.7 if side > 0 else 0.3))
 	# Legs in brown tights, dangling and swaying; little dark slippers.
 	var tights := Color("#6e4b31")
 	for side: float in [-1.0, 1.0]:
 		var hip := c + Vector2(side * 2.5, 8)
 		var sway := sin(_t * 2.2 + side) * 1.5
 		var foot := hip + Vector2(sway + 1.0, 13)
-		_line(hip, foot, tights.darkened(0.25) if side < 0 else tights, 2.6)
+		_line(hip, foot, tights.darkened(0.4) if side < 0 else tights, 2.6)
+		if side > 0 and not _outline:   # lit down the front of the near leg
+			draw_line(hip + Vector2(1.0, 2), foot + Vector2(0.9, -1), Color(tights.lightened(0.3), 0.7), 0.6, true)
 		_e(foot + Vector2(1.2, 0.6), 2.0, 1.1, Color("#2b1d14"))
-	# Tunic: green, red trim at the neck, a brown hem; a simple belt.
+	_dw_polyline(_ell(c + Vector2(0, 10.5), 6.5, 1.6, 0.0, PI, 10), shade, 2.0, true)   # the hem's shadow on his legs
+	# Tunic: green in three tones (shadowed back, body, lit front), maroon trim, a brown hem, a belt.
 	var green := Color("#4f8a3c")
-	_poly([c + Vector2(-5.5, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(-7.5, 9)], green.darkened(0.35))
-	_poly([c + Vector2(-2, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(0, 9)], green)
-	_poly([c + Vector2(-7.5, 7), c + Vector2(7.5, 7), c + Vector2(8, 10), c + Vector2(-8, 10)], Color("#6b4528"))   # brown hem
+	_poly([c + Vector2(-5.5, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(-7.5, 9)], green.darkened(0.5))
+	_poly([c + Vector2(-1.5, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(0.5, 9)], green)
+	_poly([c + Vector2(3.6, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(5.4, 9)], green.lightened(0.18))
+	var brown := Color("#6b4528")
+	_poly([c + Vector2(-7.5, 7), c + Vector2(7.5, 7), c + Vector2(8, 10), c + Vector2(-8, 10)], brown.darkened(0.4))
+	_poly([c + Vector2(0.5, 7), c + Vector2(7.5, 7), c + Vector2(8, 10), c + Vector2(1, 10)], brown)
 	if not _outline:
 		for i in 4:   # its scalloped edge
-			draw_circle(c + Vector2(-5.6 + i * 3.7, 10), 1.3, Color("#6b4528"))
-		draw_polyline(PackedVector2Array([c + Vector2(-4.5, -7), c + Vector2(0, -2), c + Vector2(4.5, -7)]), Color("#b0372c"), 1.6, true)   # red collar
-		draw_line(c + Vector2(-7, 7), c + Vector2(7, 7), Color("#b0372c"), 0.9, true)   # red trim above the hem
-		draw_line(c + Vector2(-6.6, 2), c + Vector2(6.6, 2), Color("#3d2a1c"), 1.6, true)   # belt
+			draw_circle(c + Vector2(-5.6 + i * 3.7, 10), 1.3, brown if i >= 2 else brown.darkened(0.4))
+		draw_polyline(PackedVector2Array([c + Vector2(-4.5, -7), c + Vector2(0, -2), c + Vector2(4.5, -7)]), maroon, 1.6, true)   # maroon collar
+		draw_line(c + Vector2(-7, 7), c + Vector2(7, 7), maroon, 0.9, true)   # maroon trim above the hem
+		draw_line(c + Vector2(-6.6, 2), c + Vector2(6.6, 2), Color("#2e1f15"), 1.6, true)   # belt
+		draw_line(c + Vector2(-6.4, 3.0), c + Vector2(6.4, 3.0), Color(shade, 0.25), 0.8, true)   # its shadow
 		draw_rect(Rect2(c + Vector2(0.8, 0.8), Vector2(2.4, 2.4)), Color("#c9a24a"), false, 0.7)   # buckle
-	# Far arm, waving hand near: green sleeves, fuzzy hands.
-	_line(c + Vector2(-5, -5), c + Vector2(-8, 3), green.darkened(0.45), 2.6)
+	# Far arm, in shadow behind him.
+	_line(c + Vector2(-5, -5), c + Vector2(-8, 3), green.darkened(0.55), 2.6)
 	_e(c + Vector2(-8, 3.5), 1.6, 1.6, fur_d)
-	# A fluffy white ruff, then the head: round, pale, big dark eyes, a smile.
+	_dw_polyline(_ell(c + Vector2(0.5, -5.6), 6.0, 1.5, 0.0, PI, 10), shade, 1.6, true)   # the ruff's shadow on his chest
+	# A fluffy ruff, shadowed at the back.
 	for i in 9:
 		var a := PI + i * PI / 8.0
 		var p := c + Vector2(cos(a) * 6.5, -7 + sin(a) * -1.6)
-		_e(p, 2.4, 2.0, fur if cos(a) > -0.3 else fur_d)
+		_e(p, 2.4, 2.0, fur if cos(a) > -0.2 else fur_d)
+	# The head: a round, fuzzy sphere lit from the front, its shadow on the ruff.
 	var head := c + Vector2(0.8, -13)
-	_e(head, 6.0, 5.8, fur_d)
-	_e(head + Vector2(0.7, -0.2), 5.2, 5.1, fur)
+	_dw_polyline(_ell(head + Vector2(0, 5.2), 4.2, 1.1, 0.0, PI, 8), shade, 1.4, true)
+	_e(head, 6.0, 5.8, fur_d.darkened(0.15))
+	_e(head + Vector2(0.8, -0.2), 5.2, 5.1, fur)
 	if not _outline:
+		draw_colored_polygon(_ell(head + Vector2(2.4, -2.0), 2.2, 1.8), Color(1, 1, 1, 0.3))   # highlight: it's a sphere
+		draw_arc(head + Vector2(0.8, -0.2), 5.0, -1.0, 0.9, 10, Color("#fff2c8", 0.7), 0.7, true)   # firelit rim
 		for side: float in [-1.0, 1.0]:
 			var ep := head + Vector2(1.2 + side * 2.4, 0.0)
 			draw_colored_polygon(_ell(ep, 1.45, 1.8), Color("#3a2418"))
 			draw_circle(ep + Vector2(-0.4, -0.7), 0.6, Color(1, 1, 1, 0.95))   # a bright glint: kind eyes
 			draw_circle(ep + Vector2(0.5, 0.6), 0.3, Color(1, 1, 1, 0.6))
-		draw_arc(head + Vector2(1.3, 2.2), 1.5, 0.2, PI - 0.2, 8, Color("#6b3a2a"), 0.65, true)   # smile
 		for side: float in [-1.0, 1.0]:   # rosy cheeks
 			draw_circle(head + Vector2(1.2 + side * 3.9, 2.0), 1.0, Color("#ee9a86", 0.6))
 	# The near arm, raised in a friendly wave.
@@ -509,14 +535,36 @@ func _draw_flier() -> void:
 	for side: float in [-1.0, 1.0]:
 		var twitch := sin(_t * 2.3 + side) * 0.06 + (0.15 if fmod(_t + side * 1.7, 5.0) < 0.2 else 0.0)
 		var prev := head + Vector2(side * 2.2 + 0.8, -4.6)
+		var ac := Color("#b8924a") if side > 0 else Color("#8a6a34")
 		for i in 7:
 			var f := (i + 1) / 7.0
 			var a := -PI / 2 + side * (0.3 + f * 0.8 + twitch)
 			var p := prev + Vector2(cos(a), sin(a)) * 1.6
-			_line(prev, p, Color("#b8924a"), 0.8)
+			_line(prev, p, ac, 0.8)
 			if not _outline:
 				var fl := 2.2 * sin(f * PI) + 0.4
 				var n := Vector2(cos(a + PI / 2), sin(a + PI / 2))
-				draw_line(p, p + n * fl, Color("#d8b870", 0.85), 0.4, true)
-				draw_line(p, p - n * fl, Color("#d8b870", 0.85), 0.4, true)
+				draw_line(p, p + n * fl, Color(ac.lightened(0.25), 0.85), 0.4, true)
+				draw_line(p, p - n * fl, Color(ac.lightened(0.25), 0.85), 0.4, true)
 			prev = p
+
+
+## A wing outline from control points, rounded (Chaikin), mirrored/flapped by k
+## and set at the shoulder s. A repeated point keeps its corner (the tail tip).
+func _wing_shape(ctrl: Array, s: Vector2, k: Vector2) -> Array:
+	var pts := ctrl.duplicate()
+	for it in 3:
+		var nxt := []
+		for i in pts.size():
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[(i + 1) % pts.size()]
+			if a == b:
+				nxt.append(a)
+				continue
+			nxt.append(a.lerp(b, 0.25))
+			nxt.append(a.lerp(b, 0.75))
+		pts = nxt
+	var out := []
+	for p: Vector2 in pts:
+		out.append(s + p * k)
+	return out
