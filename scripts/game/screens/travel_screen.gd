@@ -37,7 +37,7 @@ const STOP_TIPS := {
 	"road": ["The Old Road is well travelled: road events turn up more often on the way. Take it when you're hoping for a shrine, a cache or a deal.", ["stop:road"]],
 	"hill": ["Spirits run the Hillside's long spirals fast. Hold the high ground: Char, and defenses close to the fire, reach a little farther up here.", ["stop:hill"]],
 	"cliff": ["Cliff Edge has the fewest trails, so it's a quiet night, but there's nothing to scavenge on a bare ledge: it pays half Essence.", ["stop:cliff"]],
-	"lake": ["Spirits slow to a drift crossing the lake, and the still water heals Char 10 more flame at dawn. Watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
+	"lake": ["Spirits slow to a drift crossing the lake, and the still water heals Char 7 more flame at dawn. Watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
 	"swamp": ["The Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
 	"chapel": ["The Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
 	"town": ["Every spirit stops to read the Abandoned Town's signposts. Build round the crossroads, and flip their gates to steer spirits past your best defenses.", ["stop:town"]],
