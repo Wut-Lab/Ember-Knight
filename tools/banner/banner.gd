@@ -6,8 +6,8 @@ extends Control
 
 const Campfire := preload("res://scripts/title/campfire.gd")
 const GlowTitle := preload("res://scripts/title/glow_title.gd")
-const Woods := preload("res://scripts/game/woods_event.gd")
-const Mine := preload("res://scripts/game/mine_event.gd")
+const Woods := preload("res://scripts/game/events/woods_event.gd")
+const Mine := preload("res://scripts/game/events/mine_event.gd")
 const BODY_FONT := preload("res://assets/fonts/AlegreyaSans-Medium.ttf")
 const SZ := Vector2(1500, 500)
 const HB := 270.0   ## far edge of the clearing

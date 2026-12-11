@@ -10,7 +10,7 @@ signal opened(open: bool)
 
 const Defs := preload("res://scripts/game/defs.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
-const Icons := preload("res://scripts/game/icons.gd")
+const Icons := preload("res://scripts/ui/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
 
 const FILTERS := [["torch", "Torch"], ["vent", "Steam Vent"], ["mortar", "Mortar"], ["guide", "Guide Light"], ["bellows", "Bellows"], ["brazier", "Ember Brazier"], ["kindle", "Kindle"], ["pine", "Pine Log"], ["mend", "Ember Mend"], ["wall", "Ember Wall"], ["mire", "Mire"], ["lure", "Wisp Lantern"], ["votive", "Votive Candles"], ["ward", "Ash Ward"], ["reliquary", "Reliquary"], ["spark", "Spark"]]

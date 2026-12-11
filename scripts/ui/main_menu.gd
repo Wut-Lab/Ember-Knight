@@ -12,11 +12,11 @@ const Style := preload("res://scripts/ui/ui_style.gd")
 const EssenceTracker := preload("res://scripts/ui/essence_tracker.gd")
 const VolumeSliders := preload("res://scripts/ui/volume_sliders.gd")
 const Defs := preload("res://scripts/game/defs.gd")
-const Icons := preload("res://scripts/game/icons.gd")
+const Icons := preload("res://scripts/ui/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
-const DieView := preload("res://scripts/game/die_view.gd")
-const Spirit := preload("res://scripts/game/spirit.gd")
-const Board := preload("res://scripts/game/board.gd")
+const DieView := preload("res://scripts/ui/die_view.gd")
+const Spirit := preload("res://scripts/game/battle/spirit.gd")
+const Board := preload("res://scripts/game/battle/board.gd")
 
 signal play_requested
 
@@ -557,7 +557,7 @@ func _fill_kits(list: VBoxContainer) -> void:
 		var art := _icon_box(k.get("icon", "brazier"), 76.0, Style.ACCENT if got else Color("#b0a69b"), true)
 		list.add_child(_shop_row(k["name"], "KIT", k["desc"] + "\n" + ", ".join(dice),
 			got, int(k["cost"]), art, func(): return Profile.buy_kit(id),
-			preload("res://scripts/game/kit_screen.gd").profile_label(k["dice"], 360.0, false)))
+			preload("res://scripts/game/screens/kit_screen.gd").profile_label(k["dice"], 360.0, false)))
 
 
 ## One row in the Dice tab: art, name with a small type tag, description, and

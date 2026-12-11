@@ -726,7 +726,7 @@ const CARAVAN := {
 ## (old hex -> new hex, all at once); "bolt" is [core, outer] of his flame bolts.
 const FLAME_HEX := ["#fff3c4", "#fffbe8", "#ffd27a", "#ffb238", "#ffa64a", "#ff9a3c", "#ff7a2a", "#ff6a1f", "#d8341c"]
 const ARMOR_HEX := ["#857f8f", "#5e5967", "#4a4752", "#2f2d34", "#222027", "#151319"]
-const OutfitArt := preload("res://scripts/game/outfit_art.gd")
+const OutfitArt := preload("res://scripts/game/art/outfit_art.gd")
 const OUTFITS := {
 	"ember": {"name": "Ember Knight", "cost": 0, "desc": "Char as the fire first made him.",
 		"flame": [], "armor": [], "bolt": ["#fff3c4", "#ffb238"]},
@@ -841,7 +841,7 @@ const CROSSFIRE_SCORCH := 2.0    ## ... seconds a Mortar hit scorches a spirit
 const CROSSFIRE_TORCH := 1.3     ## ... Torch damage x vs scorched spirits
 const PINE_HEAL := 3.0           ## Pine Log: flame healed
 const PINE_TORCH_RANGE := 0.10   ## Pine Log: + Torch range per log this wave (stacks)
-## Forest Friend's dryad (scripts/game/dryad.gd).
+## Forest Friend's dryad (scripts/game/battle/dryad.gd).
 const DRYAD_SPEED := 40.0       ## world units/s (a Wisp is 48)
 const DRYAD_REACH := 30.0       ## touch distance
 const DRYAD_DAMAGE := 2.0
@@ -1252,7 +1252,7 @@ const FACE_INFO := {
 ## range is in world units, rate is attacks per second. Tiles sit between the
 ## trails: a spirit gets no closer than ~146 to an inner tile and ~180 to an
 ## outer one, so a range must clear that to hit anything. The behaviour and
-## drawing for each kind live in scripts/game/defense.gd.
+## drawing for each kind live in scripts/game/battle/defense.gd.
 const DEFENSES := {
 	## A weak Char: well under half its damage.
 	"torch": [

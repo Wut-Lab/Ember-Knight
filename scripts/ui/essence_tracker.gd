@@ -2,7 +2,7 @@ extends Control
 ## Small Essence counter for the HUD: the orb icon and the total. When
 ## Essence is earned it gives a gentle pulse and floats "+N" above itself.
 
-const Icons := preload("res://scripts/game/icons.gd")
+const Icons := preload("res://scripts/ui/icons.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 
 var _shown := 0

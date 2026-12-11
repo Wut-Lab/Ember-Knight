@@ -8,7 +8,7 @@ signal closed
 
 const Defs := preload("res://scripts/game/defs.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
-const Icons := preload("res://scripts/game/icons.gd")
+const Icons := preload("res://scripts/ui/icons.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
 
 const OATH_COL := Color("#ffb238")
