@@ -26,6 +26,7 @@ var bosses_seen: Array = [] ## bosses whose briefing has been shown
 var runs: Array = []        ## History: the last Defs.HISTORY_RUNS finished runs, newest first
 var banished := {}          ## History: spirit kind -> times banished (the bestiary)
 var fought := {}            ## History: boss id -> times met in battle
+var bonds_seen: Array = []  ## Defs.TAGS whose bond has fired: their bonus shows on the cards
 
 
 func _ready() -> void:
@@ -242,6 +243,13 @@ func wear(id: String) -> void:
 		_save()
 
 
+## A bond fired: its bonus shows on the cards from now on.
+func see_bond(tag: String) -> void:
+	if not tag in bonds_seen:
+		bonds_seen.append(tag)
+		_save()
+
+
 func set_riders(ids: Array) -> void:
 	riders = ids.duplicate()
 	_save()
@@ -275,7 +283,7 @@ func _save() -> void:
 	if f:
 		f.store_string(JSON.stringify({"essence": essence, "purse": purse, "unlocks": unlocks, "stats": stats,
 			"members": members, "riders": riders, "outfits": outfits, "outfit": outfit, "bosses_seen": bosses_seen, "kits": kits, "dice_bought": dice_bought,
-			"runs": runs, "banished": banished, "fought": fought}))
+			"runs": runs, "banished": banished, "fought": fought, "bonds_seen": bonds_seen}))
 
 
 func _load() -> void:
@@ -298,6 +306,7 @@ func _load() -> void:
 		kits = Array(d.get("kits", []))
 		dice_bought = Array(d.get("dice_bought", []))
 		runs = Array(d.get("runs", []))
+		bonds_seen = Array(d.get("bonds_seen", []))
 		banished = Dictionary(d.get("banished", {}))
 		fought = Dictionary(d.get("fought", {}))
 		if stat("night_%d_won" % Defs.NIGHTS) > 0 and not "history" in unlocks:   # finished a run before History existed

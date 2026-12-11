@@ -28,6 +28,29 @@ static func flier_note(id: String, size: int, centred: bool) -> Label:
 	return l
 
 
+## A member's bond tags (Defs.MEMBER_TAGS), each in its own colour.
+static func tag_row(id: String, size: int, centred: bool) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	if centred:
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for t in Defs.MEMBER_TAGS.get(id, []):
+		var l := Label.new()
+		l.text = Defs.TAGS[t]["name"].to_upper()
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", Defs.TAGS[t]["color"])
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(l)
+	return h
+
+
+## "Hearth bond: +3 flame at each dawn." (or "???" until it has fired once).
+static func bond_text(tag: String) -> String:
+	var known: bool = tag in Profile.bonds_seen
+	return "%s bond:  %s" % [Defs.TAGS[tag]["name"], Defs.TAGS[tag]["bonus"] if known else "???  (ride together to find out)"]
+
+
 ## The body font, slanted (faux italic: there's no italic cut).
 static func italic_font() -> Font:
 	var f := FontVariation.new()

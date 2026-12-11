@@ -43,6 +43,7 @@ const CampProp := preload("res://scripts/game/camp_prop.gd")
 const FlameBar := preload("res://scripts/game/flame_bar.gd")
 const DrawProxy := preload("res://scripts/ui/draw_proxy.gd")
 const MemberFigure := preload("res://scripts/game/member_figure.gd")
+const Bramble := preload("res://scripts/game/bramble.gd")
 const LitLamp := preload("res://scripts/game/lit_lamp.gd")
 
 enum Phase { PREP, FIGHT, DONE }
@@ -52,6 +53,10 @@ var fighting := false
 var wave := 0
 var spirits: Array = []
 var defenses: Array = []
+var _work_carry := 0     ## Work bond: rerolls carried into the next wave
+var _watch_used := false  ## Watch bond: this wave's first Wisp has been slowed
+var bramble = null        ## Wild bond: this wave's Bramble Patch
+var _bramble_t := 0.0
 var mina_vent = null   ## Mina's mist: a Steam Vent on her node, kept off the tile so it can still be built on
 
 var board
@@ -253,6 +258,8 @@ func _ready() -> void:
 		lamp.setup(self, board)
 		_lamp = lamp
 		_props.append(lamp)
+	for t in Run.bonds():   # a bond rides along: its bonus shows on the cards from now on
+		Profile.see_bond(t)
 	var spots := [Vector2(70, 118), Vector2(170, -80)]   # seat spots, clear of lanes
 	var seated: Array = Run.riders.duplicate()
 	if seated.has("flier"):   # Fezziwig hovers between Char and the fire, not in a seat spot
@@ -341,6 +348,8 @@ func _start_prep() -> void:
 		Run.spare_parts %= Run.tinker_parts()
 		_rerolls += built
 	_rerolls += _lull_rerolls   # Spare Luck goes past the cap
+	if Run.bond("forge"):   # Forge bond (past the cap)
+		_rerolls += Defs.BOND_FORGE
 	if not ambush:   # the Font-Keeper's rest (past the cap too)
 		_rerolls += Run.keeper_rerolls + (Run.keeper_first_rerolls if wave == 0 else 0)
 	if Run.ferry_soaked and not ambush:   # forded the river: dice dry off by wave 3
@@ -350,6 +359,8 @@ func _start_prep() -> void:
 			_rerolls = mini(_rerolls, Defs.FERRY_SOAKED_W2)
 	if wave == 0 and Run.ferry_blessed and not ambush and char_unit.kindle == 0:
 		char_unit.kindle_up()   # the Ferryman's blessing
+	_rerolls += _work_carry   # Work bond: last wave's spare reroll, use it or lose it
+	_work_carry = 0
 	_fire_heals = 0
 	_wave_rerolls = 0
 	_reroll_streak = 0
@@ -502,6 +513,9 @@ func begin_wave() -> void:
 	if phase != Phase.PREP:
 		return
 	phase = Phase.FIGHT
+	_work_carry = mini(Defs.BOND_WORK_CARRY, _rerolls) if Run.bond("work") and not _gambling() else 0
+	_watch_used = false
+	_sprout_bramble()
 	_embers_this_wave = 0
 	_wave_banished = 0
 	fighting = true
@@ -568,6 +582,9 @@ func _wave_cleared() -> void:
 				desc.append("wall%d(%d hp)" % [w.level, roundi(w.hp)])
 		print("  night %d wave %d cleared  flame=%d  char_kindle=%d  defenses=%s" % [Run.night + 1, wave + 1, roundi(Run.flame), char_unit.kindle, desc])
 	fighting = false
+	if bramble != null and is_instance_valid(bramble):
+		bramble.wither()
+	bramble = null
 	_store_altars()
 	_clear_oath_altar()
 	pine_logs = 0
@@ -903,6 +920,7 @@ func _process(delta: float) -> void:
 					sp.hit(Defs.SMOKE_DMG[clampi(d.level, 1, 3) - 1], false, "smoke")
 					sp.smoke_t = Defs.SMOKE_SLOW_TIME
 	_moira_tick(delta)
+	_bramble_tick(delta)
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
 	var slowers: Array = defenses if mina_vent == null else defenses + [mina_vent]
 	for sp in spirits:
@@ -939,6 +957,9 @@ func _process(delta: float) -> void:
 				slow = maxf(slow, sp.linger_slow)
 			if sp.linger_t <= 0.0:
 				sp.linger_slow = 0.0
+		if sp.watch_t > 0.0:   # Watch bond
+			sp.watch_t -= delta
+			slow = maxf(slow, Defs.BOND_WATCH_SLOW)
 		if sp.smoke_t > 0.0:   # Smoke Signals
 			sp.smoke_t -= delta
 			slow = maxf(slow, Defs.SMOKE_SLOW)
@@ -1451,6 +1472,10 @@ func _spawn(kind: String, lane := -1, hearty := false):
 		Profile.note_fought(sp.kind)
 		if Run.autoplay:
 			print("  boss: %s (%d hp)" % [kind, roundi(sp.max_hp)])
+	if Run.bond("watch") and not _watch_used and not sp.boss and fighting:   # Watch bond: the first Wisp of the wave
+		_watch_used = true
+		sp.watch_t = Defs.BOND_WATCH_TIME
+		_add_fx("ring", sp.world, Defs.TAGS["watch"]["color"], 36.0)
 	spirits.append(sp)
 	if sp.boss and Defs.SPIRITS[kind].has("guards"):   # the Ember King walks in with his guard
 		_on_summoned(sp, Defs.SPIRITS[kind]["guards"])
@@ -2270,6 +2295,52 @@ func _build_defense(face: String, tile: int, levels := 1) -> void:
 	_add_fx("ring", df.world, Color("#ffb238"), 60.0)
 
 
+# ------------------------------------------------------------ Wild bond: the Bramble Patch
+## Each wave a Bramble Patch sprouts on a random empty node by a trail and
+## pricks every spirit within Defs.BRAMBLE_R; it withers when the wave ends.
+func _sprout_bramble() -> void:
+	if not Run.bond("wild"):
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([board.layout_seed, Run.night, wave, "bramble"])
+	var near := []
+	var all := []
+	for i in board.tiles.size():
+		if board.tile_defense[i] != null or (mina_vent != null and mina_vent.tile == i):
+			continue
+		var d := _trail_dist(board.tiles[i])
+		all.append([d, i])
+		if d <= Defs.BRAMBLE_TRAIL and board.tiles[i].length() > 70.0:
+			near.append(i)
+	if near.is_empty():   # none close enough: one of the three nearest a trail
+		all.sort_custom(func(a, b): return a[0] < b[0])
+		for j in mini(3, all.size()):
+			near.append(all[j][1])
+	if near.is_empty():
+		return
+	var tile: int = near[r.randi() % near.size()]
+	bramble = Bramble.new()
+	_entities.add_child(bramble)
+	bramble.setup(board.tiles[tile], board, r.randi())
+	_bramble_t = Defs.BRAMBLE_EVERY
+
+
+func _bramble_tick(delta: float) -> void:
+	if bramble == null or not is_instance_valid(bramble) or not fighting:
+		return
+	_bramble_t -= delta
+	if _bramble_t > 0.0:
+		return
+	_bramble_t += Defs.BRAMBLE_EVERY
+	var pricked := false
+	for sp in spirits:
+		if not sp.dead and sp.world.distance_to(bramble.world) <= Defs.BRAMBLE_R:
+			sp.hit(Defs.BRAMBLE_DMG, false, "bramble")
+			pricked = true
+	if pricked:
+		bramble.rustle()
+
+
 # ------------------------------------------------------------ Mina, the Swamp Mystic
 ## Mina sits by a random node near a trail and within Defs.MYSTIC_REACH of the
 ## fire; her mist works there as a Steam Vent all night (vent Oaths and Hone
@@ -2328,7 +2399,7 @@ func _mina_seat(w: Vector2) -> Vector2:
 		for t in board.tiles:
 			if t != w:
 				sc = minf(sc, t.distance_to(p) * 0.8)
-		for q in [[char_unit.world, 45.0], [Vector2(10, -66), 80.0], [Vector2(94, 26), 80.0], [Vector2(70, 118), 40.0], [Vector2(170, -80), 40.0], [Vector2(-40, -6), 35.0]]:   # Char, coach, horse, seats, Fezziwig
+		for q in [[char_unit.world, 45.0], [Vector2(10, -66), 80.0], [Vector2(94, 26), 80.0], [Vector2(70, 118), 75.0], [Vector2(170, -80), 75.0], [Vector2(-40, -6), 35.0]]:   # Char, coach, horse, seats (room for Hella lying down), Fezziwig
 			sc = minf(sc, q[0].distance_to(p) - q[1])
 		if sc > score:
 			score = sc

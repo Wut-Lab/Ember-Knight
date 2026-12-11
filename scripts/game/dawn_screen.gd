@@ -88,6 +88,16 @@ func _ready() -> void:
 		_ink(cook)
 		cook.add_theme_font_override("font", _bold())
 		root.add_child(cook)
+	if Run.bond("hearth"):
+		var hb := Label.new()
+		hb.text = ("Hearth bond:  the caravan gathers round the fire,  +%d flame." % roundi(Run.hearth_healed)) if Run.hearth_healed >= 0.5 \
+			else "Hearth bond:  the caravan gathers round the fire."
+		hb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hb.add_theme_font_size_override("font_size", 22)
+		hb.add_theme_color_override("font_color", Color.BLACK)
+		_ink(hb)
+		hb.add_theme_font_override("font", _bold())
+		root.add_child(hb)
 	if Defs.ends_leg(Run.night):
 		var leg := Label.new()
 		leg.text = "%s is banished!  Leg %d of the road complete:  +1 dice slot, and an %s joins your bag." % [Defs.SPIRITS[Run.boss_for(Run.night)]["name"], Defs.leg_of(Run.night) + 1, Defs.DICE[Defs.LEG_REWARD_DIE]["name"]]

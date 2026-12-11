@@ -674,6 +674,31 @@ const FLIER_HOUND_SCARES := 2    ## Hella: Wisps scared off each wave
 const FLIER_LAMP_EVERY := 3.0    ## Leopold: seconds between rings
 const FLIER_SMITH_FACES := 2     ## Simon: faces forged
 const FLIER_PRIEST_RITES := 0.45 ## Paolo: Last Rites relight to this share
+## Caravan bonds: two riders who share a tag get its bonus (Fezziwig has none).
+## Tags show on every card; a bond's bonus reads "???" until it first fires.
+const TAGS := {
+	"hearth": {"name": "Hearth", "color": Color("#ffb05a"), "bonus": "+3 flame at each dawn."},
+	"work": {"name": "Work", "color": Color("#d8c08a"), "bonus": "Up to 1 unused reroll carries into the next wave (then it's gone)."},
+	"forge": {"name": "Forge", "color": Color("#e0805a"), "bonus": "+1 reroll each wave."},
+	"watch": {"name": "Watch", "color": Color("#b8c8ff"), "bonus": "The first Wisp each wave moves 30% slower for 3 seconds."},
+	"wild": {"name": "Wild", "color": Color("#8fcf6a"), "bonus": "Each wave, a Bramble Patch sprouts on an empty node by a trail and pricks spirits passing by."},
+	"spirit": {"name": "Spirit", "color": Color("#c8a8f0"), "bonus": "+5% damage to bosses."},
+}
+const MEMBER_TAGS := {
+	"cook": ["hearth", "work"], "smith": ["hearth", "forge"], "hound": ["watch", "wild"],
+	"priest": ["hearth", "spirit"], "tinker": ["forge", "work"], "lamplighter": ["watch", "work"],
+	"mystic": ["spirit", "wild"], "cat": ["watch", "spirit"],
+}
+const BOND_HEARTH := 3.0      ## Hearth: flame at each dawn
+const BOND_WORK_CARRY := 1    ## Work: unused rerolls carried into the next wave
+const BOND_FORGE := 1         ## Forge: rerolls each wave
+const BOND_WATCH_SLOW := 0.3  ## Watch: the first Wisp of each wave ...
+const BOND_WATCH_TIME := 3.0  ## ... for this long
+const BOND_SPIRIT := 1.05     ## Spirit: damage to bosses
+const BRAMBLE_R := 62.0       ## Wild: the Bramble Patch's reach
+const BRAMBLE_TRAIL := 50.0   ## ... on a node at most this far from a trail
+const BRAMBLE_DMG := 1.0      ## ... damage per prick
+const BRAMBLE_EVERY := 0.5    ## ... seconds between pricks
 const CARAVAN := {
 	"cook": {"name": "Carson, the Cook", "role": "Sustain", "icon": "cook", "cost": 30,
 		"desc": "Serves a hot broth at each dawn: +5 flame."},

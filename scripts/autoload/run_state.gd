@@ -44,6 +44,7 @@ var mine_bonus := 0.0          ## Heart of the Mine: max flame gained from overf
 var dawn_rerolls: Array = []  ## Plentiful Dawn: row kinds ("die"/"oath") with a free reroll at the next dawn
 var rites_used := false        ## Paolo, the Priest: Last Rites spent this run
 var recap: Dictionary = {}     ## tonight's numbers for the dawn recap (set by Battle)
+var hearth_healed := 0.0      ## flame the Hearth bond healed this dawn (for the dawn screen)
 var cook_healed := 0.0        ## flame the Cook actually healed this dawn (for the dawn screen)
 var spare_parts := 0           ## Terry, the Tinker: parts banked toward the next free reroll
 var riders_picked := false     ## the seat pick has been made this run
@@ -298,6 +299,23 @@ func tinker_parts() -> int:
 ## whose ability he boosts (Defs.FLIER_*).
 func cheered(id: String) -> bool:
 	return has_rider("flier") and has_rider(id)
+
+
+## Caravan bonds: tags shared by two riders (Defs.TAGS).
+func bonds() -> Array:
+	var out := []
+	for t in Defs.TAGS:
+		var n := 0
+		for id in riders:
+			if t in Defs.MEMBER_TAGS.get(id, []):
+				n += 1
+		if n >= 2:
+			out.append(t)
+	return out
+
+
+func bond(tag: String) -> bool:
+	return tag in bonds()
 
 
 ## Carson, the Cook: his own dawn heal, kept apart from dawn_heal() so it

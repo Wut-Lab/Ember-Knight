@@ -18,6 +18,7 @@ var _picked: Array = []
 var _cards := {}
 var _seats: Label
 var _go: Button
+var _bond: Label   ## the bond the picked pair shares, if any
 var _root: VBoxContainer
 
 
@@ -44,6 +45,10 @@ func _ready() -> void:
 	_seats.add_theme_font_size_override("font_size", 22)
 	_seats.add_theme_color_override("font_color", Style.MUTE)
 	root.add_child(_seats)
+	_bond = Label.new()
+	_bond.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bond.add_theme_font_size_override("font_size", 20)
+	root.add_child(_bond)
 	# Cards wrap onto a second row past 4 members.
 	var grid := GridContainer.new()
 	grid.columns = mini(Profile.members.size(), 4)
@@ -130,6 +135,8 @@ func _card(id: String) -> Button:
 	desc.add_theme_color_override("font_color", Style.MUTE)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(desc)
+	if Defs.MEMBER_TAGS.has(id):
+		box.add_child(Style.tag_row(id, 14, true))
 	if "flier" in Profile.members and Defs.FLIER_ADJUST.has(id):
 		var adj := Style.flier_note(id, 14, true)
 		adj.custom_minimum_size = Vector2(CARD.x - 24, 0)
@@ -162,6 +169,18 @@ func _refresh() -> void:
 	_seats.text = "Seats on the stagecoach: %d of %d%s" % [_picked.size(), Defs.CARAVAN_SEATS,
 		("  ·  " + ", ".join(names)) if names else ""]
 	_go.text = "Set out" if _picked else "Set out alone"
+	var shared := []
+	for t in Defs.TAGS:
+		var n := 0
+		for id in _picked:
+			if t in Defs.MEMBER_TAGS.get(id, []):
+				n += 1
+		if n >= 2:
+			shared.append(t)
+	_bond.text = "\n".join(shared.map(func(t): return Style.bond_text(t)))
+	_bond.visible = not shared.is_empty()
+	if not shared.is_empty():
+		_bond.add_theme_color_override("font_color", Defs.TAGS[shared[0]]["color"])
 
 
 func _set_out() -> void:

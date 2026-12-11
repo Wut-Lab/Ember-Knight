@@ -34,6 +34,7 @@ var smoulder_dps := 0.0   ## Ember Brazier burn: damage a second while smoulder_
 var smoulder_t := 0.0
 var wake_jumps := 0       ## Oath of the Ember Wake: jumps this burn has made
 var smoke_t := 0.0         ## time left slowed by Smoke Signals
+var watch_t := 0.0         ## Watch bond: time left slowed (the first Wisp of a wave)
 var vine_t := 0.0          ## time left wrapped in the Forest Friend's vines
 var dead := false
 var revive_chance := 0.0   ## >0 (Mud Wisp): chance to get back up when banished (once)
@@ -388,6 +389,8 @@ func hit(amount: float, flash := true, src := "") -> void:
 		amount *= Defs.SCALD_MULT
 	if elite and Run.has_oath("giant_slayer"):
 		amount *= Defs.SLAYER_MULT
+	if boss and Run.bond("spirit"):   # Spirit bond
+		amount *= Defs.BOND_SPIRIT
 	if studied > 0.0 and src != "":
 		_taken[src] = _taken.get(src, 0.0) + amount
 		if studied_src == "" or _taken[src] > _taken[studied_src]:

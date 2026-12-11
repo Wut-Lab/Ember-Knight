@@ -424,6 +424,8 @@ func _member_row(id: String) -> Control:
 	desc.add_theme_font_size_override("font_size", 18)
 	desc.add_theme_color_override("font_color", Style.MUTE)
 	text.add_child(desc)
+	if Defs.MEMBER_TAGS.has(id):
+		text.add_child(Style.tag_row(id, 15, false))
 	if "flier" in Profile.members and Defs.FLIER_ADJUST.has(id):
 		text.add_child(Style.flier_note(id, 16, false))
 	if got:

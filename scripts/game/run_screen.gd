@@ -270,6 +270,10 @@ func _on_night_over(survived: bool) -> void:
 	var before := Run.flame
 	Run.heal(Run.cook_heal())
 	Run.cook_healed = Run.flame - before
+	before = Run.flame
+	if Run.bond("hearth"):   # Hearth bond
+		Run.heal(Defs.BOND_HEARTH)
+	Run.hearth_healed = Run.flame - before
 	var d := DawnScreen.new()
 	d.continued.connect(_on_dawn_done)
 	_show(d)
