@@ -816,12 +816,14 @@ func _process(delta: float) -> void:
 				under = true
 		_boss_bar.dim(under)
 	board.gates_left = _gates_left if phase == Phase.PREP else 0
-	if Run.autoplay and phase == Phase.FIGHT:
+	var _dumb := "--dumb" in OS.get_cmdline_user_args()
+	if Run.autoplay and phase == Phase.FIGHT and not _dumb:
 		_autoplay_gates(delta)
 	if Run.autoplay:
 		_autoplay_embers()
-		_autoplay_shoo()
-		_autoplay_hop()
+		if not _dumb:
+			_autoplay_shoo()
+			_autoplay_hop()
 	board.glow_face = _drag_die.face if _drag_die else (_selected.face if _selected else "")
 	board.shift_glow = _shift_ready and _selected == null and _drag_die == null
 	if _ghost:
@@ -1640,7 +1642,7 @@ func _drop_ember(at: Vector2) -> void:
 	e.tree_exited.connect(func(): _embers.erase(e))
 	_embers.append(e)
 	if Run.autoplay:   # the bot is a decent but not perfect collector
-		e.set_meta("ap_at", Defs.EMBER_LIFE - randf_range(0.8, 2.5) if randf() < 0.75 else -99.0)
+		e.set_meta("ap_at", Defs.EMBER_LIFE - randf_range(0.8, 2.5) if randf() < (0.4 if "--dumb" in OS.get_cmdline_user_args() else 0.75) else -99.0)
 
 
 ## Tap an ember: heal, a little burst, then it's gone.
@@ -2492,6 +2494,9 @@ func _autoplay_step(delta: float) -> void:
 	if "--idle" in OS.get_cmdline_user_args():   # do nothing, just start waves
 		begin_wave()
 		return
+	if "--dumb" in OS.get_cmdline_user_args():
+		_dumb_step()
+		return
 	for i in board.links.size():
 		if _gates_left > 0 and not board.links[i]["gate"]:
 			_tap_fork(i)
@@ -2550,6 +2555,36 @@ func _autoplay_step(delta: float) -> void:
 			begin_wave()
 		return
 	begin_wave()   # only Ashes left
+
+
+func _dumb_step() -> void:
+	for d in _dice:
+		if d.placed or d.face == "ashes":
+			continue
+		if d.face in Defs.FIRE_FACES or d.face == "spark":
+			_try_place(d, board.proj(Vector2.ZERO))
+			return
+		if d.face in ["wall", "mire"]:
+			for k in 10:
+				var i: int = randi() % board.paths.size()
+				var s: Vector2 = board.path_point(i, randf_range(0.2, 0.9) * board.path_lengths[i])
+				if _target_at(board.proj(s), d.face) in [-3, -4]:
+					_try_place(d, board.proj(s))
+					return
+			d.placed = true
+			return
+		var opts := []
+		for i in board.tiles.size():
+			var t = board.tile_defense[i]
+			if t == null or (t.kind == d.face and t.level < 3):
+				opts.append(i)
+		if opts.is_empty():
+			begin_wave()
+			return
+		_try_place(d, board.proj(board.tiles[opts[randi() % opts.size()]]))
+		d.placed = true
+		return
+	begin_wave()
 
 
 ## Autoplay: how much trail a defense of this face would reach from tile i
