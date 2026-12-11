@@ -102,6 +102,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_hound(ci, c, s, col)
 		"smith":
 			_smith(ci, c, s, col)
+		"moth":
+			_moth(ci, c, s, col)
 		"mine_heart":   # a glowing ember heart set in a bed of rock, sparks rising
 			var outer := PackedVector2Array()
 			var inner := PackedVector2Array()
@@ -673,6 +675,19 @@ static func _cat(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 		ci.draw_circle(f + Vector2(k * s * 0.13, -s * 0.04), s * 0.055, dark)
 	ci.draw_colored_polygon(PackedVector2Array([f + Vector2(-s * 0.05, s * 0.08),
 		f + Vector2(s * 0.05, s * 0.08), f + Vector2(0, s * 0.14)]), dark)
+
+
+static func _moth(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	# A Luna moth from above: four wings, the hind pair trailing long tails.
+	var dark := Color(0, 0, 0, 0.7)
+	for k in [-1, 1]:
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(k * s * 0.04, -s * 0.12), c + Vector2(k * s * 0.3, -s * 0.38),
+			c + Vector2(k * s * 0.46, -s * 0.3), c + Vector2(k * s * 0.4, -s * 0.04), c + Vector2(k * s * 0.06, s * 0.02)]), col)
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(k * s * 0.05, 0), c + Vector2(k * s * 0.3, s * 0.02),
+			c + Vector2(k * s * 0.26, s * 0.2), c + Vector2(k * s * 0.2, s * 0.46), c + Vector2(k * s * 0.12, s * 0.2), c + Vector2(k * s * 0.04, s * 0.1)]), col)
+		ci.draw_circle(c + Vector2(k * s * 0.3, -s * 0.2), s * 0.05, dark)
+		ci.draw_line(c + Vector2(k * s * 0.03, -s * 0.2), c + Vector2(k * s * 0.14, -s * 0.42), col, maxf(1.0, s * 0.03), true)
+	ci.draw_line(c + Vector2(0, -s * 0.2), c + Vector2(0, s * 0.18), dark, maxf(1.5, s * 0.08), true)
 
 
 static func _hound(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:

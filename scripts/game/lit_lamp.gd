@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 		return
 	_cool -= delta
 	if _cool <= 0.0:
-		_cool = Defs.LAMP_EVERY
+		_cool = _every()
 		_volley()
 
 
@@ -53,7 +53,11 @@ func _volley() -> void:
 
 ## 0..1 toward the next volley, for Leopold's badge.
 func progress() -> float:
-	return clampf(1.0 - _cool / Defs.LAMP_EVERY, 0.0, 1.0)
+	return clampf(1.0 - _cool / _every(), 0.0, 1.0)
+
+
+func _every() -> float:   # Fezziwig cheers Leopold on: faster rings
+	return Defs.FLIER_LAMP_EVERY if Run.cheered("lamplighter") else Defs.LAMP_EVERY
 
 
 ## Glows brighter as the next volley nears.

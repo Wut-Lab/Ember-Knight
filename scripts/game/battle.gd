@@ -73,7 +73,7 @@ var _ap_gate_t := 0.0
 var _mark_t := 0.0
 var _planned: Array = []      # Carl, the Caravan Cat: next wave's spawn queue, lanes fixed in prep
 var _carl_lanes: Array = []   # the lane(s) with the most spirits coming
-var _carl_count := 0
+var _carl_count: Array = []   # spirits coming down each lane (for the badges)
 var _carl_view: Control       # the badge, over everything
 var _carl_trail: Control      # the glowing lane, under spirits and Char
 var _royal_road: Control      # the Ember King's carpet and dais
@@ -254,6 +254,13 @@ func _ready() -> void:
 		_props.append(lamp)
 	var spots := [Vector2(70, 118), Vector2(170, -80)]   # seat spots, clear of lanes
 	var seated: Array = Run.riders.duplicate()
+	if seated.has("flier"):   # Fezziwig hovers between Char and the fire, not in a seat spot
+		seated.erase("flier")
+		var fz := MemberFigure.new()
+		_entities.add_child(fz)
+		fz.setup("flier", Vector2(-40, -6), board)
+		_props.append(fz)
+		_figures["flier"] = fz
 	if seated.has("lamplighter"):   # Leopold stands nearer his lamp
 		seated.erase("lamplighter")
 		seated.push_front("lamplighter")
@@ -326,8 +333,8 @@ func _start_prep() -> void:
 	_rerolls = mini(Defs.MAX_REROLLS, Defs.REROLLS_PER_WAVE + Run.bonus_rerolls)
 	var built := 0
 	if Run.has_rider("tinker"):   # banked parts become free rerolls this wave
-		built = Run.spare_parts / Defs.TINKER_PARTS
-		Run.spare_parts %= Defs.TINKER_PARTS
+		built = Run.spare_parts / Run.tinker_parts()
+		Run.spare_parts %= Run.tinker_parts()
 		_rerolls += built
 	_rerolls += _lull_rerolls   # Spare Luck goes past the cap
 	if not ambush:   # the Font-Keeper's rest (past the cap too)
@@ -344,7 +351,7 @@ func _start_prep() -> void:
 	_reroll_streak = 0
 	_sixth_used = false
 	_lull_rerolls = 0
-	_hella_left = Defs.HOUND_SCARES if Run.has_rider("hound") else 0
+	_hella_left = (Defs.FLIER_HOUND_SCARES if Run.cheered("hound") else Defs.HOUND_SCARES) if Run.has_rider("hound") else 0
 	if wave == 0:
 		member_react("cook")   # Carson's stew is on for the night
 	var n: int = Run.dice.size()
@@ -722,7 +729,7 @@ func _take_lull(o: Dictionary) -> void:
 func _flame_out() -> void:
 	if Run.has_rider("priest") and not Run.rites_used:   # Paolo's Last Rites: once per run
 		Run.rites_used = true
-		Run.flame = Run.max_flame * Defs.PRIEST_RITES
+		Run.flame = Run.max_flame * (Defs.FLIER_PRIEST_RITES if Run.cheered("priest") else Defs.PRIEST_RITES)
 		member_react("priest")
 		char_unit.set_mood("happy")
 		_flame_bar.flash()
@@ -1027,7 +1034,7 @@ func _plan_spawns(fix_lanes: bool) -> Array:
 func _plan_carl() -> void:
 	_planned = []
 	_carl_lanes = []
-	_carl_count = 0
+	_carl_count = []
 	if not Run.has_rider("cat"):
 		_carl_view.visible = false
 		return
@@ -1037,12 +1044,24 @@ func _plan_carl() -> void:
 	per.fill(0)
 	for e in _planned:
 		per[e[1]] += 1
-	_carl_count = per.max()
+	_carl_count = per
+	var top: int = per.max()
 	for i in board.lane_count:
-		if per[i] == _carl_count:
+		if per[i] == top:
 			_carl_lanes.append(i)
 	if _carl_lanes.size() > 2:   # spread evenly: nothing worth pointing at
 		_carl_lanes = []
+	elif _carl_lanes.size() == 1 and Run.cheered("cat"):   # Fezziwig: the next-busiest lane too, if one stands out
+		var second := []
+		var next := 0
+		for i in board.lane_count:
+			if per[i] < top:
+				next = maxi(next, per[i])
+		for i in board.lane_count:
+			if per[i] == next and next > 0:
+				second.append(i)
+		if second.size() == 1:
+			_carl_lanes.append(second[0])
 	_carl_view.visible = true
 	_carl_view.queue_redraw()
 	if not _carl_lanes.is_empty():
@@ -1345,7 +1364,7 @@ func _draw_carl(ci: CanvasItem) -> void:
 		ci.draw_circle(at, 30.0, Color(0, 0, 0, 0.6))
 		ci.draw_arc(at, 30.0, 0, TAU, 32, gold, 2.0)
 		Icons.draw(ci, "cat", at + Vector2(0, -4), 40.0, gold)
-		ci.draw_string(ThemeDB.fallback_font, at + Vector2(-40, 50), "×%d" % _carl_count,
+		ci.draw_string(ThemeDB.fallback_font, at + Vector2(-40, 50), "×%d" % _carl_count[i],
 			HORIZONTAL_ALIGNMENT_CENTER, 80, 22, gold)
 
 
@@ -3167,19 +3186,19 @@ func _save_quit() -> void:
 ## Terry, the Tinker: a cog, one pip per part toward the next reroll, and
 ## "+N" for rerolls already built for next wave. Pulses on a new part.
 func _draw_parts(ci: Control) -> void:
-	var ready := Run.spare_parts / Defs.TINKER_PARTS
-	var rem := Run.spare_parts % Defs.TINKER_PARTS
+	var ready := Run.spare_parts / Run.tinker_parts()
+	var rem := Run.spare_parts % Run.tinker_parts()
 	var col := Color("#d9cbb8")
 	var cy := 13.0
-	var x0 := ci.size.x / 2 - 22.0 - Defs.TINKER_PARTS * 9.0
+	var x0 := ci.size.x / 2 - 22.0 - Run.tinker_parts() * 9.0
 	Icons.draw(ci, "tinker", Vector2(x0, cy), 22.0 * (1.0 + 0.25 * _parts_pulse), Style.ACCENT if ready > 0 else col)
-	for i in Defs.TINKER_PARTS:
+	for i in Run.tinker_parts():
 		var p := Vector2(x0 + 22.0 + i * 18.0, cy)
 		ci.draw_circle(p, 6.0, Color(0, 0, 0, 0.45))
 		if i < rem:
 			ci.draw_circle(p, 4.5 + (1.5 * _parts_pulse if i == rem - 1 else 0.0), col)
 	if ready > 0:
-		ci.draw_string(Style.BODY_FONT, Vector2(x0 + 14.0 + Defs.TINKER_PARTS * 18.0, cy + 6.0), "+%d roll" % ready, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.ACCENT)
+		ci.draw_string(Style.BODY_FONT, Vector2(x0 + 14.0 + Run.tinker_parts() * 18.0, cy + 6.0), "+%d roll" % ready, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.ACCENT)
 
 
 ## A riding member's badge: their icon on a warm disc. It rings when their
@@ -3206,5 +3225,7 @@ func _draw_badge(ci: CanvasItem, id: String) -> void:
 func member_react(id: String) -> void:
 	if _figures.has(id):
 		_figures[id].react()
+	if Run.cheered(id) and id != "flier":   # Fezziwig cheers them on
+		member_react("flier")
 	if _badges.has(id):
 		_badge_pulse[id] = 1.0

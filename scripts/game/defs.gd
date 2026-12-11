@@ -639,6 +639,15 @@ const SMITH_FACES := ["torch", "vent", "mortar", "wall", "cinder"]   ## Simon, t
 const HOUND_SCARES := 1   ## Hella, the Caravan Hound: Wisps she scares off each wave
 const PRIEST_RITES := 0.3   ## Paolo, the Priest: Last Rites relight Char to this share of max flame
 const COOK_HEAL := 5.0   ## Carson, the Cook: his own heal at each dawn
+## Fezziwig, the Friendly Flier: a light boost to Char, and a bigger one to
+## whoever rides beside him.
+const FLIER_DAMAGE := 0.1        ## Char's damage
+const FLIER_COOK_HEAL := 8.0     ## Carson's dawn broth
+const FLIER_TINKER_PARTS := 2    ## Terry: parts per free reroll
+const FLIER_HOUND_SCARES := 2    ## Hella: Wisps scared off each wave
+const FLIER_LAMP_EVERY := 3.0    ## Leopold: seconds between rings
+const FLIER_SMITH_FACES := 2     ## Simon: faces forged
+const FLIER_PRIEST_RITES := 0.45 ## Paolo: Last Rites relight to this share
 const CARAVAN := {
 	"cook": {"name": "Carson, the Cook", "role": "Sustain", "icon": "cook", "cost": 30,
 		"desc": "Serves a hot broth at each dawn: +5 flame."},
@@ -655,6 +664,8 @@ const CARAVAN := {
 	## Hidden until his unlock (survive a night in the Sunken Chapel), then for hire.
 	"priest": {"name": "Paolo, the Priest", "role": "Rescue", "icon": "censer", "cost": 120, "unlock": "paolo",
 		"desc": "Last Rites: once per run, when Char's flame would go out, Paolo relights it to 30%."},
+	"flier": {"name": "Fezziwig, the Friendly Flier", "role": "Support", "icon": "moth", "cost": 100,
+		"desc": "Good Cheer: Char deals +10% damage, and whoever rides beside Fezziwig does their job better."},
 }
 
 ## Char's outfits (Caravan > Wardrobe). "swap" recolours the Char SVGs

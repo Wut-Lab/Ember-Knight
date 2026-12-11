@@ -158,7 +158,10 @@ func _draw() -> void:
 	var calm := kind == "lamplighter"   # his lamp fires often: the lantern flares instead
 	if not calm:
 		_ring(u)
-	_e(Vector2(2, 0), 22.0, 6.5, Color(0, 0, 0, 0.32))   # shadow
+	if kind == "flier":   # he's aloft: a small soft shadow that breathes with his bob
+		_e(Vector2(0, 0), 11.0 - 1.5 * sin(_t * 2.2), 3.5, Color(0, 0, 0, 0.2))
+	else:
+		_e(Vector2(2, 0), 22.0, 6.5, Color(0, 0, 0, 0.32))   # shadow
 	var hop := 0.0 if calm else -sin(PI * _pulse) * 5.0
 	draw_set_transform(Vector2(0, hop * u), 0.0, Vector2(u * _flip, u))
 	for pass_i in 2:   # outline pass, then the figure itself
@@ -176,6 +179,7 @@ func _draw_member() -> void:
 		"lamplighter": _draw_lamplighter()
 		"smith": _draw_smith()
 		"priest": _draw_priest()
+		"flier": _draw_flier()
 
 
 ## Carson: on a stool, stirring a stew pot over a little tripod fire.
@@ -418,3 +422,101 @@ func _draw_priest() -> void:
 		var f := fmod(_t * 0.35 + k / 3.0, 1.0)
 		var sp := cz + Vector2(sin(_t + k * 2.0) * 3.0 + f * 4.0, -5.0 - f * 22.0)
 		_dw_circle(sp, 1.5 + f * 3.0, Color(0.85, 0.82, 0.78, (0.12 if spent else 0.3) * (1.0 - f)))
+
+
+## Fezziwig, the Friendly Flier: a little moth-folk in the merchant's mould,
+## Luna-moth pale green wings with long swallow tails and eyespots, a fluffy
+## white ruff, feathery antennae, a green tunic with red trim and a brown
+## hem, a simple belt and brown tights. He hovers, wings beating, and waves.
+func _draw_flier() -> void:
+	var c := Vector2(0, -34 + sin(_t * 2.2) * 3.0)   # hovering
+	var flap := 0.72 + 0.28 * sin(_t * 9.0)
+	var wing := Color("#c2eaa4")
+	var edge := Color("#8e4a3e")   # the Luna moth's maroon leading edge
+	var fur := Color("#f6e7c6")
+	var fur_d := Color("#cdb994")
+	# Wings: far (left) behind and in shadow, near (right) lit by the fire.
+	for side: float in [-1.0, 1.0]:
+		var col := wing.darkened(0.3) if side < 0 else wing
+		var s := c + Vector2(side * 2.0, -6)
+		var k := Vector2(side * flap, 1.0)
+		var hind := []
+		for p: Vector2 in [Vector2(0, 2), Vector2(10, 1), Vector2(14, 6), Vector2(12, 11), Vector2(8, 14), Vector2(8, 21), Vector2(11, 28), Vector2(7, 26), Vector2(4, 18), Vector2(2, 11)]:
+			hind.append(s + p * k)
+		_poly(hind, col.darkened(0.06))
+		var fore := []
+		for p: Vector2 in [Vector2(0, 1), Vector2(5, -9), Vector2(13, -15), Vector2(19, -14), Vector2(19, -7), Vector2(13, 1), Vector2(4, 4)]:
+			fore.append(s + p * k)
+		_poly(fore, col)
+		if not _outline:
+			_dw_polyline(PackedVector2Array([s + Vector2(0, 1) * k, s + Vector2(5, -9) * k, s + Vector2(13, -15) * k, s + Vector2(19, -14) * k]), edge, 1.4, true)
+			for v in 3:   # veins
+				draw_line(s + Vector2(1, 1) * k, s + Vector2(10 + v * 3, -10 + v * 4) * k, Color(col.darkened(0.25), 0.5), 0.5, true)
+			for e in [[Vector2(12, -7), 2.2], [Vector2(9, 8), 2.4]]:   # eyespots
+				var ep: Vector2 = s + e[0] * k
+				var r: float = e[1]
+				_e(ep, r * flap, r, Color("#e8c45a"))
+				_e(ep, r * 0.6 * flap, r * 0.6, Color("#6b3a2a"))
+				draw_circle(ep + Vector2(-0.4, -0.5), 0.45, Color(1, 1, 1, 0.7))
+	# Legs in brown tights, dangling and swaying; little dark slippers.
+	var tights := Color("#6e4b31")
+	for side: float in [-1.0, 1.0]:
+		var hip := c + Vector2(side * 2.5, 8)
+		var sway := sin(_t * 2.2 + side) * 1.5
+		var foot := hip + Vector2(sway + 1.0, 13)
+		_line(hip, foot, tights.darkened(0.25) if side < 0 else tights, 2.6)
+		_e(foot + Vector2(1.2, 0.6), 2.0, 1.1, Color("#2b1d14"))
+	# Tunic: green, red trim at the neck, a brown hem; a simple belt.
+	var green := Color("#4f8a3c")
+	_poly([c + Vector2(-5.5, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(-7.5, 9)], green.darkened(0.35))
+	_poly([c + Vector2(-2, -7), c + Vector2(5.5, -7), c + Vector2(7.5, 9), c + Vector2(0, 9)], green)
+	_poly([c + Vector2(-7.5, 7), c + Vector2(7.5, 7), c + Vector2(8, 10), c + Vector2(-8, 10)], Color("#6b4528"))   # brown hem
+	if not _outline:
+		for i in 4:   # its scalloped edge
+			draw_circle(c + Vector2(-5.6 + i * 3.7, 10), 1.3, Color("#6b4528"))
+		draw_polyline(PackedVector2Array([c + Vector2(-4.5, -7), c + Vector2(0, -2), c + Vector2(4.5, -7)]), Color("#b0372c"), 1.6, true)   # red collar
+		draw_line(c + Vector2(-7, 7), c + Vector2(7, 7), Color("#b0372c"), 0.9, true)   # red trim above the hem
+		draw_line(c + Vector2(-6.6, 2), c + Vector2(6.6, 2), Color("#3d2a1c"), 1.6, true)   # belt
+		draw_rect(Rect2(c + Vector2(0.8, 0.8), Vector2(2.4, 2.4)), Color("#c9a24a"), false, 0.7)   # buckle
+	# Far arm, waving hand near: green sleeves, fuzzy hands.
+	_line(c + Vector2(-5, -5), c + Vector2(-8, 3), green.darkened(0.45), 2.6)
+	_e(c + Vector2(-8, 3.5), 1.6, 1.6, fur_d)
+	# A fluffy white ruff, then the head: round, pale, big dark eyes, a smile.
+	for i in 9:
+		var a := PI + i * PI / 8.0
+		var p := c + Vector2(cos(a) * 6.5, -7 + sin(a) * -1.6)
+		_e(p, 2.4, 2.0, fur if cos(a) > -0.3 else fur_d)
+	var head := c + Vector2(0.8, -13)
+	_e(head, 6.0, 5.8, fur_d)
+	_e(head + Vector2(0.7, -0.2), 5.2, 5.1, fur)
+	if not _outline:
+		for side: float in [-1.0, 1.0]:
+			var ep := head + Vector2(1.2 + side * 2.4, 0.0)
+			draw_colored_polygon(_ell(ep, 1.45, 1.8), Color("#3a2418"))
+			draw_circle(ep + Vector2(-0.4, -0.7), 0.6, Color(1, 1, 1, 0.95))   # a bright glint: kind eyes
+			draw_circle(ep + Vector2(0.5, 0.6), 0.3, Color(1, 1, 1, 0.6))
+		draw_arc(head + Vector2(1.3, 2.2), 1.5, 0.2, PI - 0.2, 8, Color("#6b3a2a"), 0.65, true)   # smile
+		for side: float in [-1.0, 1.0]:   # rosy cheeks
+			draw_circle(head + Vector2(1.2 + side * 3.9, 2.0), 1.0, Color("#ee9a86", 0.6))
+	# The near arm, raised in a friendly wave.
+	var wave := sin(_t * 5.0) * 0.4
+	var elbow := c + Vector2(9, -6)
+	var hand := elbow + Vector2.from_angle(-PI / 2.4 + wave) * 6.0
+	_line(c + Vector2(5, -5), elbow, green.lightened(0.05), 2.6)
+	_line(elbow, hand, green.lightened(0.05), 2.3)
+	_e(hand, 1.9, 1.9, fur)
+	# Feathery antennae, twitching now and then.
+	for side: float in [-1.0, 1.0]:
+		var twitch := sin(_t * 2.3 + side) * 0.06 + (0.15 if fmod(_t + side * 1.7, 5.0) < 0.2 else 0.0)
+		var prev := head + Vector2(side * 2.2 + 0.8, -4.6)
+		for i in 7:
+			var f := (i + 1) / 7.0
+			var a := -PI / 2 + side * (0.3 + f * 0.8 + twitch)
+			var p := prev + Vector2(cos(a), sin(a)) * 1.6
+			_line(prev, p, Color("#b8924a"), 0.8)
+			if not _outline:
+				var fl := 2.2 * sin(f * PI) + 0.4
+				var n := Vector2(cos(a + PI / 2), sin(a + PI / 2))
+				draw_line(p, p + n * fl, Color("#d8b870", 0.85), 0.4, true)
+				draw_line(p, p - n * fl, Color("#d8b870", 0.85), 0.4, true)
+			prev = p

@@ -178,38 +178,51 @@ func apply_loadout() -> void:
 	_apply_forge()
 
 
-## Simon, the Smith: one random face on one of the run's dice gets a "+".
-## Picked once; picked again only if that die leaves the loadout.
+## Simon, the Smith: one random face on one of the run's dice gets a "+"
+## (two faces with Fezziwig). `forged` holds [die id, face index] pairs, flat.
+## Picked once; a pick is redrawn only if its die leaves the loadout.
 func _apply_forge() -> void:
 	if not has_rider("smith"):
 		return
-	if forged.size() != 2 or not forged[0] in loadout or not _forgeable(die_faces(forged[0])[int(forged[1])]):
+	var want: int = Defs.FLIER_SMITH_FACES if cheered("smith") else 1
+	var kept := []
+	for i in range(0, forged.size() - 1, 2):
+		if kept.size() < want * 2 and forged[i] in loadout and _forgeable(die_faces(forged[i])[int(forged[i + 1])]):
+			kept.append_array([forged[i], int(forged[i + 1])])
+	forged = kept
+	if forged.size() < want * 2:
 		var options := []
 		for id in loadout:
 			var faces: Array = die_faces(id)
 			for j in faces.size():
-				if _forgeable(faces[j]) and not [id, j] in options:
+				if _forgeable(faces[j]) and not [id, j] in options and not _is_forged(id, j):
 					options.append([id, j])
-		if options.is_empty():
-			forged = []
-			return
-		forged = options[rng.randi() % options.size()]
-	var k: int = loadout.find(forged[0])
-	dice[k][int(forged[1])] += "+"
+		while forged.size() < want * 2 and not options.is_empty():
+			forged.append_array(options.pop_at(rng.randi() % options.size()))
+	for i in range(0, forged.size() - 1, 2):
+		dice[loadout.find(forged[i])][int(forged[i + 1])] += "+"
+
+
+func _is_forged(id: String, j: int) -> bool:
+	for i in range(0, forged.size() - 1, 2):
+		if forged[i] == id and int(forged[i + 1]) == j:
+			return true
+	return false
 
 
 static func _forgeable(f: String) -> bool:
 	return Defs.base_face(f) in Defs.SMITH_FACES and Defs.face_levels(f) < 3
 
 
-## "Torch+ on an Ember Die", for the hint.
+## "Torch+ on an Ember Die" (two joined with "and" with Fezziwig), for the hint.
 func forge_text() -> String:
-	if forged.size() != 2:
-		return ""
-	var f: String = die_faces(forged[0])[int(forged[1])] + "+"
-	var die: String = die_name(forged[0])
-	return "%s%s on %s %s" % [Defs.FACE_INFO[Defs.base_face(f)]["name"], "+".repeat(Defs.face_levels(f) - 1),
-		"an" if die[0] in "AEIOU" else "a", die]
+	var parts := []
+	for i in range(0, forged.size() - 1, 2):
+		var f: String = die_faces(forged[i])[int(forged[i + 1])] + "+"
+		var die: String = die_name(forged[i])
+		parts.append("%s%s on %s %s" % [Defs.FACE_INFO[Defs.base_face(f)]["name"], "+".repeat(Defs.face_levels(f) - 1),
+			"an" if die[0] in "AEIOU" else "a", die])
+	return " and ".join(parts)
 
 
 ## Bag entries exactly matching id (a dusted die is its own entry).
@@ -261,8 +274,9 @@ func dust_face(id: String, face: int) -> String:
 		tag = "%s~%d" % [die_base(id), n]
 		pool[pool.find(id)] = tag
 		var li := loadout.find(id)
-		if forged.size() == 2 and forged[0] == id and li != -1:   # the Smith's "+" stays on this copy
-			forged[0] = tag
+		for fi in range(0, forged.size() - 1, 2):   # the Smith's "+" stays on this copy
+			if forged[fi] == id and li != -1:
+				forged[fi] = tag
 		if li != -1:
 			loadout[li] = tag
 		dust[tag] = []
@@ -275,10 +289,21 @@ func has_rider(id: String) -> bool:
 	return id in riders
 
 
+## Terry, the Tinker: parts per free reroll (fewer with Fezziwig).
+func tinker_parts() -> int:
+	return Defs.FLIER_TINKER_PARTS if cheered("tinker") else Defs.TINKER_PARTS
+
+
+## Fezziwig, the Friendly Flier: true when he rides beside member `id`,
+## whose ability he boosts (Defs.FLIER_*).
+func cheered(id: String) -> bool:
+	return has_rider("flier") and has_rider(id)
+
+
 ## Carson, the Cook: his own dawn heal, kept apart from dawn_heal() so it
 ## can be tuned (and boosted) on its own.
 func cook_heal() -> float:
-	return Defs.COOK_HEAL if has_rider("cook") else 0.0
+	return (Defs.FLIER_COOK_HEAL if cheered("cook") else Defs.COOK_HEAL) if has_rider("cook") else 0.0
 
 
 ## Every heal goes through here. Normally capped at max flame; with the Oath
