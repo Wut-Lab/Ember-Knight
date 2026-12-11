@@ -27,6 +27,7 @@ var _cool := 0.0
 var _t := 0.0
 var _pop := 0.0        ## build / level-up bounce
 var _puff := 0.0       ## steam vent: 1 right after a puff, fades to 0
+var phantom := false   ## Mina's mist vent: not on the tile, drawn as a mist ring
 
 
 func setup(b, bd, k: String, tile_idx: int) -> void:
@@ -250,6 +251,9 @@ func _scale() -> float:
 
 
 func _draw() -> void:
+	if phantom:
+		_draw_mist()
+		return
 	var v: float = board.view_scale * _scale()
 	var lit: float = maxf(board.light_at(world), 0.4)
 	_draw_kind(v, lit)
@@ -263,6 +267,30 @@ func _draw() -> void:
 		var k: float = clampf(gnawer.gnaw_t / gnawer.gnaw_time, 0.0, 1.0)
 		draw_rect(Rect2(-w / 2, y, w, 5), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-w / 2, y, w * k, 5), Color("#ff7a2a"))
+
+
+## Mina's mist on her node: a soft flat ring of swamp mist on the ground,
+## swelling a little when it puffs, with a glint now and then. A few
+## shapes a frame, no particles.
+func _draw_mist() -> void:
+	var v: float = board.view_scale
+	var k: float = board.K
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, k))
+	var r := (40.0 + 4.0 * sin(_t * 0.9) + 6.0 * _puff) * v
+	var mist := Color("#cfe4d6")
+	draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(mist, 0.16 + 0.12 * _puff), 10.0 * v, true)
+	draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(mist, 0.42 + 0.2 * _puff), 2.2 * v, true)
+	for i in 5:   # drifting puffs along the ring
+		var a := _t * 0.35 + i * TAU / 5.0
+		draw_circle(Vector2.from_angle(a) * r, (5.0 + 2.0 * sin(_t * 1.3 + i)) * v, Color(mist, 0.12))
+	draw_set_transform(Vector2.ZERO)
+	var g := fmod(_t * 0.5, 1.0)   # a sparkle every couple of seconds
+	if g < 0.22:
+		var a: float = floor(_t * 0.5) * 2.4
+		var p := Vector2(cos(a) * r, sin(a) * r * k) + Vector2(0, -6.0 * v * g / 0.22)
+		var s := sin(g / 0.22 * PI) * 3.5 * v
+		draw_line(p - Vector2(s, 0), p + Vector2(s, 0), Color(1, 1, 0.9, 0.85), 1.2, true)
+		draw_line(p - Vector2(0, s), p + Vector2(0, s), Color(1, 1, 0.9, 0.85), 1.2, true)
 
 
 ## Per-kind look. Until a kind has art, it shows as a plain marker post.

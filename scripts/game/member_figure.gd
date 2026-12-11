@@ -13,6 +13,7 @@ var _flip := 1.0
 var _outline := false   # first pass: every solid shape drawn fat and dark, so only the silhouette shows
 const OUTLINE := Color("#1a110c", 0.9)
 var _u := 1.0       # current draw scale, so edge feathering stays ~1 screen pixel
+var mist_at = null  # Mina: her node's world point (her mist ring is drawn there by its vent)
 
 
 func setup(k: String, w: Vector2, bd) -> void:
@@ -162,6 +163,10 @@ func _draw() -> void:
 		var g := 1.0 - 0.12 * sin(_t * 2.2)
 		_e(Vector2(0, 0), 12.0 * g, 3.8 * g, Color(0, 0, 0, 0.22))
 		_e(Vector2(0.5, 0), 6.5 * g, 2.0 * g, Color(0, 0, 0, 0.3))   # a firmer core
+	elif kind == "mystic":   # her robes pool wide on the ground; her mist ring round her
+		_mist_ring()
+		_e(Vector2(1, 0), 18.0, 5.5, Color(0, 0, 0, 0.36))
+		_e(Vector2(2, 0), 11.0, 3.2, Color(0, 0, 0, 0.3))
 	else:
 		_e(Vector2(2, 0), 22.0, 6.5, Color(0, 0, 0, 0.32))   # shadow
 	var hop := 0.0 if calm else -sin(PI * _pulse) * 5.0
@@ -170,6 +175,18 @@ func _draw() -> void:
 		_outline = pass_i == 0
 		_draw_member()
 	_outline = false
+	if kind != "flier" and Run.cheered(kind):   # Fezziwig's moth dust hangs about whoever he cheers on
+		dust(self, Vector2(0, -2), 16.0, 44.0, _t, 0.9)
+
+
+## Fezziwig's Good Cheer: a faint cloud of moth dust drifting up round
+## someone. Seven soft motes, one glinting: cheap enough to draw every frame.
+static func dust(ci: CanvasItem, c: Vector2, rx: float, h: float, t: float, s: float) -> void:
+	for i in 7:
+		var life := fmod(t * 0.22 + i / 7.0, 1.0)
+		var x := sin(i * 2.39 + t * 0.5) * rx * (0.55 + 0.45 * life)
+		var a := sin(life * PI) * (0.55 if i == 0 else 0.3)
+		ci.draw_circle(c + Vector2(x, -life * h), s * (1.0 + 0.4 * sin(i * 1.7 + t * 2.0)), Color(0.93, 0.96, 0.76, a))
 
 
 func _draw_member() -> void:
@@ -182,6 +199,7 @@ func _draw_member() -> void:
 		"smith": _draw_smith()
 		"priest": _draw_priest()
 		"flier": _draw_flier()
+		"mystic": _draw_mystic()
 
 
 ## Carson: on a stool, stirring a stew pot over a little tripod fire.
@@ -568,3 +586,126 @@ func _wing_shape(ctrl: Array, s: Vector2, k: Vector2) -> Array:
 	for p: Vector2 in pts:
 		out.append(s + p * k)
 	return out
+
+
+## Mina's own mist: a soft flat ring on the ground round her, with a glint
+## now and then (her node's ring is drawn by its vent).
+func _mist_ring() -> void:
+	var mist := Color("#cfe4d6")
+	var r := 22.0 + 2.0 * sin(_t * 0.8)
+	_dw_polyline(_ell(Vector2(1, 0), r, r * 0.34, 0, TAU, 32), Color(mist, 0.12), 5.0, true)
+	_dw_polyline(_ell(Vector2(1, 0), r, r * 0.34, 0, TAU, 32), Color(mist, 0.3), 1.0, true)
+	var g := fmod(_t * 0.45 + 0.5, 1.0)
+	if g < 0.22 and not _outline:
+		var a: float = floor(_t * 0.45 + 0.5) * 2.1
+		var p := Vector2(1 + cos(a) * r, sin(a) * r * 0.34 - 4.0 * g / 0.22)
+		var sz := sin(g / 0.22 * PI) * 2.2
+		draw_line(p - Vector2(sz, 0), p + Vector2(sz, 0), Color(1, 1, 0.9, 0.85), 0.6, true)
+		draw_line(p - Vector2(0, sz), p + Vector2(0, sz), Color(1, 1, 0.9, 0.85), 0.6, true)
+
+
+## Mina, the Swamp Mystic: seated, in tattered swamp-grey robes that pool on
+## the ground in hanging folds, a rope belt, a satchel slung across her body,
+## long dark hair and a bandage wound over her eyes. One hand rests on her
+## knee; the other is held out, palm up, with a curl of mist above it.
+## Lit from the fire (+x): a shadowed back, folds catching the light in front.
+func _draw_mystic() -> void:
+	var robe := Color("#6c7160")
+	var dark := robe.darkened(0.5)
+	var skin := Color("#d9a57e")
+	var hair := Color("#2a2129")
+	var shade := Color(0.06, 0.05, 0.05, 0.38)
+	var breathe := sin(_t * 1.2) * 0.4
+	# Hair falls long down her back, behind everything.
+	_poly([Vector2(-4, -44 + breathe), Vector2(3, -45 + breathe), Vector2(-1, -26), Vector2(-7, -20), Vector2(-9, -30)], hair)
+	# The robe pooled on the ground: a wide skirt with a tattered hem.
+	var hem := []
+	for i in 11:   # ragged hem, right to left, jagged teeth
+		var x := 16.0 - i * 3.2
+		hem.append(Vector2(x, 0.8 if i % 2 == 0 else -1.8 + 0.6 * sin(i * 1.9)))
+	var skirt := [Vector2(-8, -19), Vector2(8, -19)]
+	skirt.append_array(hem)
+	_poly(skirt, dark)
+	var lit := [Vector2(-1, -19), Vector2(8, -19)]
+	for p: Vector2 in hem.slice(0, 6):
+		lit.append(p)
+	lit.append(Vector2(-0.5, 0))
+	_poly(lit, robe)
+	if not _outline:
+		# Hanging folds: dark troughs between lit ridges, fanning from the waist.
+		for i in 7:
+			var top := Vector2(-6.0 + i * 2.2, -18.5)
+			var bot := Vector2(-14.0 + i * 4.6, -0.5)
+			var mid := top.lerp(bot, 0.55) + Vector2(0.6 * sin(i * 2.3), 0)
+			var front := bot.x > -1.0
+			var trough := Color(robe.darkened(0.55), 0.55 if front else 0.4)
+			draw_polyline(PackedVector2Array([top, mid, bot]), trough, 0.9, true)
+			if front:   # the ridge beside it catches the firelight
+				draw_polyline(PackedVector2Array([top + Vector2(0.9, 0), mid + Vector2(1.2, 0), bot + Vector2(1.6, 0)]), Color(robe.lightened(0.28), 0.6), 0.6, true)
+		for i in 4:   # torn strips trailing from the hem
+			var x := -10.0 + i * 7.0
+			draw_line(Vector2(x, 0), Vector2(x + 1.5, 2.2), Color(robe if x > 0 else dark, 0.9), 1.0, true)
+		draw_polyline(PackedVector2Array([Vector2(8, -19), Vector2(16, 0.5)]), Color("#fff2c8", 0.35), 0.7, true)   # firelit edge
+	# Her lap: crossed legs under the robe, jutting toward the fire, the cloth
+	# draped over the knee and falling to the ground in front.
+	_poly([Vector2(1, -18), Vector2(9, -15.5), Vector2(15.5, -11.5), Vector2(17, -7), Vector2(15, -4.5), Vector2(4, -9)], robe)
+	if not _outline:
+		draw_polyline(PackedVector2Array([Vector2(2, -17.6), Vector2(9, -15.2), Vector2(15.4, -11.2), Vector2(16.8, -7.2)]), Color(robe.lightened(0.3), 0.8), 0.8, true)   # lit along the top
+		draw_colored_polygon(PackedVector2Array([Vector2(4, -9), Vector2(15, -4.5), Vector2(14, -2.5), Vector2(5, -6)]), shade)   # its shadow on the drape below
+		draw_polyline(PackedVector2Array([Vector2(6, -14), Vector2(11, -10.5), Vector2(14, -6)]), Color(robe.darkened(0.45), 0.5), 0.7, true)   # a fold over the knee
+	# Torso: a rounded robe body, shadowed behind, lit in front.
+	_blob(Vector2(0, -26 + breathe), 8.0, 10.0, robe)
+	_poly([Vector2(-7, -33 + breathe), Vector2(-2, -34 + breathe), Vector2(-3, -18), Vector2(-8, -19)], Color(dark, 0.7))
+	# Satchel strap across her body (far shoulder to near hip), the bag at her hip.
+	var strap := Color("#5a3d27")
+	_line(Vector2(-4, -33 + breathe), Vector2(7, -16), strap, 1.6)
+	if not _outline:
+		draw_line(Vector2(-3.4, -32.4 + breathe), Vector2(7.4, -15.6), Color(strap.lightened(0.3), 0.6), 0.5, true)
+	_blob(Vector2(9, -14), 4.2, 3.6, strap)
+	_poly([Vector2(5.2, -16.6), Vector2(12.8, -16.6), Vector2(12, -13.6), Vector2(6, -13.6)], strap.darkened(0.3))   # its flap
+	_dw_circle(Vector2(9, -14), 0.7, Color("#c9a24a"))
+	_dw_polyline(_ell(Vector2(9, -10.2), 4.0, 0.9, 0, PI, 8), shade, 1.0, true)
+	# Rope belt with a knot and hanging ends.
+	var rope := Color("#b8a070")
+	_line(Vector2(-7, -19.5), Vector2(8, -19), rope, 1.4)
+	if not _outline:
+		for i in 6:   # its twist
+			var x := -6.0 + i * 2.5
+			draw_line(Vector2(x, -20.2), Vector2(x + 0.9, -18.6), rope.darkened(0.35), 0.5, true)
+	_dw_circle(Vector2(5, -19), 1.3, rope.darkened(0.1))
+	_line(Vector2(5, -18.5), Vector2(4, -12), rope.darkened(0.15), 0.9)
+	_line(Vector2(5.6, -18.5), Vector2(6.4, -13), rope, 0.9)
+	# Far arm, in shadow, resting on her far knee.
+	_line(Vector2(-4, -31 + breathe), Vector2(2, -15), dark, 3.4)   # its sleeve covers the hand
+	# Near arm held out, palm up, mist curling over the hand.
+	var lift := sin(_t * 0.9) * 0.8
+	var hand := Vector2(15, -22 + lift)
+	_line(Vector2(4, -31 + breathe), Vector2(9, -23), robe.lightened(0.05), 3.4)   # sleeve
+	_line(Vector2(9, -23), hand + Vector2(-2, 0.5), robe.lightened(0.05), 3.0)
+	_poly([Vector2(7.5, -21), Vector2(12, -20), Vector2(10, -17.5)], robe.darkened(0.15))   # the sleeve hangs open
+	_e(hand, 2.3, 1.2, skin)
+	if not _outline:
+		for k in 3:   # a curl of mist rising from her palm
+			var f := fmod(_t * 0.4 + k / 3.0, 1.0)
+			var mp := hand + Vector2(sin(_t * 1.5 + k * 2.0) * 2.0 + f * 2.0, -2.0 - f * 12.0)
+			draw_circle(mp, 1.0 + f * 2.0, Color(0.9, 0.96, 0.92, 0.5 * (1.0 - f)))
+	# Head: tilted a little toward the fire; the bandage over her eyes.
+	var head := Vector2(2, -40 + breathe)
+	_dw_polyline(_ell(head + Vector2(0, 6.4), 4.4, 1.2, 0, PI, 8), shade, 1.6, true)   # the head's shadow on her shoulders
+	_e(head + Vector2(-0.5, 6), 2.6, 2.0, skin.darkened(0.45))   # neck
+	_blob(head, 6.4, 6.8, skin)
+	_poly([head + Vector2(-6.6, -1), head + Vector2(-2, -7.4), head + Vector2(4, -6.6), head + Vector2(6.2, -3.4), head + Vector2(1, -5), head + Vector2(-4, 1.5)], hair)   # hair over the crown
+	_poly([head + Vector2(-6.8, -2), head + Vector2(-4, 2), head + Vector2(-6, 9), head + Vector2(-8.2, 4)], hair)   # and down behind her ear
+	var band := Color("#e4dccb")
+	_poly([head + Vector2(-5.4, -2.0), head + Vector2(6.6, -2.0), head + Vector2(6.6, 0.8), head + Vector2(-5.6, 0.6)], band)
+	if not _outline:
+		draw_line(head + Vector2(-5, -0.7), head + Vector2(6.4, -0.6), band.darkened(0.25), 0.4, true)   # its wraps
+		draw_line(head + Vector2(-1, -2.5), head + Vector2(1.5, 1.1), band.darkened(0.2), 0.45, true)
+		draw_line(head + Vector2(3, -2.4), head + Vector2(5, 1.2), band.darkened(0.2), 0.45, true)
+		draw_line(head + Vector2(-4, 1.0), head + Vector2(5.8, 1.2), Color(shade, 0.3), 0.6, true)   # its shadow on her cheek
+		draw_polyline(PackedVector2Array([head + Vector2(6.4, -2.6), head + Vector2(6.8, 1.2)]), Color("#fff2c8", 0.55), 0.6, true)
+	_line(head + Vector2(-5.4, -0.8), head + Vector2(-8.5, 3.5 + sin(_t * 1.4) * 0.6), band.darkened(0.15), 0.7)   # trailing ends
+	_line(head + Vector2(-5.4, -0.2), head + Vector2(-7.5, 5.5 + sin(_t * 1.4 + 0.8) * 0.6), band.darkened(0.25), 0.6)
+	_e(head + Vector2(6.6, 2.6), 1.2, 1.0, skin.darkened(0.12))   # nose
+	if not _outline:
+		draw_arc(head, 6.2, -0.9, 0.9, 10, Color("#fff2c8", 0.4), 0.7, true)   # firelit cheek

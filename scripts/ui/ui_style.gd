@@ -9,9 +9,31 @@ const ACCENT := Color("#ffb238")
 const ACCENT2 := Color("#ff8a4c")
 const LINE := Color("#3a3442")
 
+const Defs := preload("res://scripts/game/defs.gd")
 const DISPLAY_FONT := preload("res://assets/fonts/GrenzeGotisch.ttf")
 const BODY_FONT := preload("res://assets/fonts/AlegreyaSans-Regular.ttf")
 const BODY_MEDIUM := preload("res://assets/fonts/AlegreyaSans-Medium.ttf")
+
+
+## The small italic "Fezziwig Adjustment" line under a member's card text.
+static func flier_note(id: String, size: int, centred: bool) -> Label:
+	var l := Label.new()
+	l.text = "Fezziwig Adjustment: " + Defs.FLIER_ADJUST[id]
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if centred:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", italic_font())
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color("#a8d49a"))
+	return l
+
+
+## The body font, slanted (faux italic: there's no italic cut).
+static func italic_font() -> Font:
+	var f := FontVariation.new()
+	f.base_font = BODY_FONT
+	f.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.22, 1), Vector2.ZERO)
+	return f
 
 
 static func display_font(weight := 700) -> Font:

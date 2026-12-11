@@ -8,6 +8,7 @@ const OutfitArt := preload("res://scripts/game/outfit_art.gd")
 const FACES := ["open", "determined", "hurt", "happy"]
 const ART_SCALE := 2.0   ## SVGs rasterized at 2x
 
+const MemberFigure := preload("res://scripts/game/member_figure.gd")
 var world := Vector2(-78, 42)
 var kindle := 0          ## 0..3 this night
 var battle
@@ -120,6 +121,7 @@ func stats() -> Dictionary:
 		s["damage"] *= 1.0 + Defs.MASTERWORK
 	if Run.has_rider("flier"):   # Fezziwig's Good Cheer
 		s["damage"] *= 1.0 + Defs.FLIER_DAMAGE
+		s["range"] *= 1.0 + Defs.FLIER_RANGE
 	if battle.ash_queen > 0:   # Oath of the Ash Queen
 		s["damage"] *= 1.0 + Defs.ASH_QUEEN * battle.ash_queen
 	if Run.has_oath("practiced_eye"):   # Oath of the Practiced Eye
@@ -205,3 +207,5 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 2 * v), 0.0, Vector2(1, board.K))
 	draw_circle(Vector2.ZERO, 26 * v, Color(0, 0, 0, 0.4))
 	draw_set_transform(Vector2.ZERO)
+	if Run.has_rider("flier"):   # Fezziwig's moth dust drifts round Char
+		MemberFigure.dust(self, Vector2(0, -20 * v), 38 * v, 150 * v, _t, 2.2 * v)

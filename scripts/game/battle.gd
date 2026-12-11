@@ -52,6 +52,7 @@ var fighting := false
 var wave := 0
 var spirits: Array = []
 var defenses: Array = []
+var mina_vent = null   ## Mina's mist: a Steam Vent on her node, kept off the tile so it can still be built on
 
 var board
 var char_unit
@@ -261,6 +262,9 @@ func _ready() -> void:
 		fz.setup("flier", Vector2(-40, -6), board)
 		_props.append(fz)
 		_figures["flier"] = fz
+	if seated.has("mystic"):   # Mina sits by her node, not in a seat spot
+		seated.erase("mystic")
+		_setup_mina()
 	if seated.has("lamplighter"):   # Leopold stands nearer his lamp
 		seated.erase("lamplighter")
 		seated.push_front("lamplighter")
@@ -900,10 +904,11 @@ func _process(delta: float) -> void:
 					sp.smoke_t = Defs.SMOKE_SLOW_TIME
 	_moira_tick(delta)
 	# Defenses with a "slow" stat slow spirits inside their reach (strongest wins).
+	var slowers: Array = defenses if mina_vent == null else defenses + [mina_vent]
 	for sp in spirits:
 		var slow := 0.0
 		sp.steamed = false
-		for d in defenses:
+		for d in slowers:
 			var st: Dictionary = d.stats()
 			if st.get("slow", 0.0) > 0.0 and d.world.distance_to(sp.world) <= st["range"]:
 				slow = maxf(slow, st["slow"])
@@ -2263,6 +2268,72 @@ func _build_defense(face: String, tile: int, levels := 1) -> void:
 	if face == "vent" and df.level >= Defs.MAX_LEVEL:   # Vent++
 		_stalwart_feat()
 	_add_fx("ring", df.world, Color("#ffb238"), 60.0)
+
+
+# ------------------------------------------------------------ Mina, the Swamp Mystic
+## Mina sits by a random node near a trail and within Defs.MYSTIC_REACH of the
+## fire; her mist works there as a Steam Vent all night (vent Oaths and Hone
+## apply; a Guide Light or Bellows on its patch too). It isn't on the tile:
+## the player can still build there.
+func _setup_mina() -> void:
+	var tile := _mina_tile()
+	if tile < 0:
+		return
+	var v := Defense.new()
+	v.phantom = true
+	_entities.add_child(v)
+	v.setup(self, board, "vent", tile)
+	if Run.cheered("mystic"):   # Fezziwig cheers her on
+		v.level = Defs.FLIER_MYSTIC_LEVEL
+	mina_vent = v
+	var w: Vector2 = board.tiles[tile]
+	var fig := MemberFigure.new()
+	_entities.add_child(fig)
+	fig.setup("mystic", _mina_seat(w), board)
+	fig.mist_at = w
+	_props.append(fig)
+	_figures["mystic"] = fig
+
+
+func _trail_dist(w: Vector2) -> float:
+	var best := INF
+	for i in board.lane_count:
+		for p in board.paths[i]:
+			best = minf(best, p.distance_to(w))
+	return best
+
+
+func _mina_tile() -> int:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([board.layout_seed, Run.night, "mina"])
+	var near := []
+	var closest := -1
+	for i in board.tiles.size():
+		var d: float = board.tiles[i].length()
+		if closest < 0 or d < board.tiles[closest].length():
+			closest = i
+		if d <= Defs.MYSTIC_REACH and _trail_dist(board.tiles[i]) <= Defs.MYSTIC_TRAIL:
+			near.append(i)
+	return near[r.randi() % near.size()] if not near.is_empty() else closest
+
+
+## Her seat beside the node: the side that keeps clearest of trails, other
+## nodes and the fire.
+func _mina_seat(w: Vector2) -> Vector2:
+	var best := w + Vector2(44, 0)
+	var score := -INF
+	for k in 12:
+		var p := w + Vector2.from_angle(k * TAU / 12.0) * 44.0
+		var sc := minf(_trail_dist(p), p.length() - 60.0)
+		for t in board.tiles:
+			if t != w:
+				sc = minf(sc, t.distance_to(p) * 0.8)
+		for q in [[char_unit.world, 45.0], [Vector2(10, -66), 80.0], [Vector2(94, 26), 80.0], [Vector2(70, 118), 40.0], [Vector2(170, -80), 40.0], [Vector2(-40, -6), 35.0]]:   # Char, coach, horse, seats, Fezziwig
+			sc = minf(sc, q[0].distance_to(p) - q[1])
+		if sc > score:
+			score = sc
+			best = p
+	return best
 
 
 # ------------------------------------------------------------ Oath of Shifting Embers

@@ -613,6 +613,8 @@ const UNLOCKS := {
 		"hint": "Reach night 12. Appears from night 9.", "hidden": true},
 	"paolo": {"type": "member", "ref": "priest", "stat": "chapel_nights_won", "goal": 1,
 		"hint": "Survive a night in the Sunken Chapel.", "hidden": true},
+	"mina": {"type": "member", "ref": "mystic", "stat": "swamp_nights_won", "goal": 1,
+		"hint": "Survive a night at the Swamp Turnpike.", "hidden": true},
 	"starting_kits": {"type": "misc", "ref": "starting_kits", "stat": "nights_won", "goal": 1,
 		"hint": "Survive night 1."},
 	"gamblers_set": {"type": "misc", "ref": "gamblers_set", "stat": "crazy_pair_nights", "goal": 1,
@@ -648,9 +650,24 @@ const SMITH_FACES := ["torch", "vent", "mortar", "wall", "cinder"]   ## Simon, t
 const HOUND_SCARES := 1   ## Hella, the Caravan Hound: Wisps she scares off each wave
 const PRIEST_RITES := 0.3   ## Paolo, the Priest: Last Rites relight Char to this share of max flame
 const COOK_HEAL := 5.0   ## Carson, the Cook: his own heal at each dawn
+const MYSTIC_REACH := 250.0   ## Mina, the Swamp Mystic: her node is at most this far from the fire
+const MYSTIC_TRAIL := 90.0    ## ... and this close to a trail
+## The "Fezziwig Adjustment" line on each member's card (shown once he's hired).
+const FLIER_ADJUST := {
+	"cook": "+8 flame at each dawn.",
+	"tinker": "A free reroll every 2 parts.",
+	"cat": "Also points to the next-busiest lane, when one stands out.",
+	"hound": "Scares off 2 Wisps each wave.",
+	"lamplighter": "A ring every 3 seconds.",
+	"smith": "Forges 2 faces.",
+	"priest": "Relights Char to 45%.",
+	"mystic": "Her vent works at level 2.",
+}
 ## Fezziwig, the Friendly Flier: a light boost to Char, and a bigger one to
 ## whoever rides beside him.
-const FLIER_DAMAGE := 0.1        ## Char's damage
+const FLIER_DAMAGE := 0.07       ## Char's damage
+const FLIER_RANGE := 0.07        ## Char's range
+const FLIER_MYSTIC_LEVEL := 2    ## Mina: her vent works at this level
 const FLIER_COOK_HEAL := 8.0     ## Carson's dawn broth
 const FLIER_TINKER_PARTS := 2    ## Terry: parts per free reroll
 const FLIER_HOUND_SCARES := 2    ## Hella: Wisps scared off each wave
@@ -674,7 +691,10 @@ const CARAVAN := {
 	"priest": {"name": "Paolo, the Priest", "role": "Rescue", "icon": "censer", "cost": 120, "unlock": "paolo",
 		"desc": "Last Rites: once per run, when Char's flame would go out, Paolo relights it to 30%."},
 	"flier": {"name": "Fezziwig, the Friendly Flier", "role": "Support", "icon": "moth", "cost": 100,
-		"desc": "Good Cheer: Char deals +10% damage, and whoever rides beside Fezziwig does their job better."},
+		"desc": "Good Cheer: Char deals +7% damage with +7% range, and whoever rides beside Fezziwig does their job better."},
+	## Hidden until her unlock (survive a night at the Swamp Turnpike), then for hire.
+	"mystic": {"name": "Mina, the Swamp Mystic", "role": "Control", "icon": "mystic", "cost": 120, "unlock": "mina",
+		"desc": "Sits by a node near the fire and breathes swamp mist over it: it works as a Steam Vent all night, and you can still build on it."},
 }
 
 ## Char's outfits (Caravan > Wardrobe). "swap" recolours the Char SVGs

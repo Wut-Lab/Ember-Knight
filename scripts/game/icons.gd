@@ -104,6 +104,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_smith(ci, c, s, col)
 		"moth":
 			_moth(ci, c, s, col)
+		"mystic":
+			_mystic(ci, c, s, col)
 		"mine_heart":   # a glowing ember heart set in a bed of rock, sparks rising
 			var outer := PackedVector2Array()
 			var inner := PackedVector2Array()
@@ -688,6 +690,23 @@ static func _moth(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 		ci.draw_circle(c + Vector2(k * s * 0.3, -s * 0.2), s * 0.05, dark)
 		ci.draw_line(c + Vector2(k * s * 0.03, -s * 0.2), c + Vector2(k * s * 0.14, -s * 0.42), col, maxf(1.0, s * 0.03), true)
 	ci.draw_line(c + Vector2(0, -s * 0.2), c + Vector2(0, s * 0.18), dark, maxf(1.5, s * 0.08), true)
+
+
+static func _mystic(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	# A blindfolded face in profile-less front view: a round head, a bandage
+	# across the eyes, and wisps of mist curling up above.
+	var f := c + Vector2(0, s * 0.16)
+	ci.draw_circle(f, s * 0.26, col)
+	var dark := Color(0, 0, 0, 0.7)
+	ci.draw_rect(Rect2(f + Vector2(-s * 0.3, -s * 0.08), Vector2(s * 0.6, s * 0.11)), dark)
+	ci.draw_line(f + Vector2(s * 0.26, -s * 0.03), f + Vector2(s * 0.42, s * 0.12), dark, maxf(1.0, s * 0.04), true)
+	for k in 3:
+		var x := (k - 1) * s * 0.2
+		var pts := PackedVector2Array()
+		for i in 7:
+			var u := i / 6.0
+			pts.append(c + Vector2(x + sin(u * PI * 1.6 + k) * s * 0.06, -s * 0.16 - u * s * 0.3))
+		ci.draw_polyline(pts, col, maxf(1.2, s * 0.045), true)
 
 
 static func _hound(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:

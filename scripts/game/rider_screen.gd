@@ -130,6 +130,11 @@ func _card(id: String) -> Button:
 	desc.add_theme_color_override("font_color", Style.MUTE)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(desc)
+	if "flier" in Profile.members and Defs.FLIER_ADJUST.has(id):
+		var adj := Style.flier_note(id, 14, true)
+		adj.custom_minimum_size = Vector2(CARD.x - 24, 0)
+		adj.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(adj)
 	return b
 
 
