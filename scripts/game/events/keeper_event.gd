@@ -1,10 +1,10 @@
 extends "res://scripts/game/events/friend_event.gd"
 ## Road event: The Font-Keeper (friendly, once per run; pairs with fonts_event.gd).
-## A hooded woman tends the Fonts' tree. Rest at its base: +KEEPER_HEAL flame and
+## A hooded woman tends the Fonts' tree. Rest at its base: +KEEPER_HEAL of max flame and
 ## +1 reroll every wave tonight. Met the Fonts first, she also lets you
 ## re-offer: free if you swore at a font (that Oath, and its die, are traded for
 ## the new one; a boss banished from the end of the road comes back, and its
-## replacement leaves), or KEEPER_LATE_COST flame if you walked away.
+## replacement leaves), or KEEPER_LATE_COST of max flame if you walked away.
 
 const Fonts := preload("res://scripts/game/events/fonts_event.gd")
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 	var options := []
 	if partner_met():
 		_old = str(flag("font_offered", ""))
-		var cost := 0.0 if _old != "" else Defs.KEEPER_LATE_COST
+		var cost := 0.0 if _old != "" else Defs.share(Defs.KEEPER_LATE_COST)
 		if _old != "":
 			intro += "\n\n\"You gave to the %s,\" she says. \"The fonts forgive. Choose again, if you like.\"" % Fonts.font_name(_old)
 		else:
@@ -36,15 +36,15 @@ func _ready() -> void:
 			var oath_id: String = Defs.FONT_OATHS.get(b, "")
 			options.append([Fonts.font_name(b), "%s%s" % ["Free. " if cost <= 0.0 else "−%d flame. " % roundi(cost),
 				Defs.OATHS[oath_id]["short"] if Defs.OATHS.has(oath_id) else "(Oath to come)"], _offer.bind(b, cost)])
-	options.insert(0, ["Rest at the Tree", "+%d flame, and +1 reroll every wave tonight." % roundi(Defs.KEEPER_HEAL), _rest])
+	options.insert(0, ["Rest at the Tree", "+%d flame, and +1 reroll every wave tonight." % roundi(Defs.share(Defs.KEEPER_HEAL)), _rest])
 	_build("The Font-Keeper", Color("#d9c8ff"), intro, options)
 
 
 func _rest() -> void:
-	Run.heal(Defs.KEEPER_HEAL)
+	Run.heal(Defs.share(Defs.KEEPER_HEAL))
 	Run.keeper_rerolls += 1
 	AudioDirector.play_sfx("chime", -6.0)
-	_result("She spreads a blanket over the roots and you sleep a while, the tree humming above you. (+%d flame, +1 reroll every wave tonight)" % roundi(Defs.KEEPER_HEAL))
+	_result("She spreads a blanket over the roots and you sleep a while, the tree humming above you. (+%d flame, +1 reroll every wave tonight)" % roundi(Defs.share(Defs.KEEPER_HEAL)))
 
 
 ## Swear at a font: drop the old font's Oath (and its die), take the new one,

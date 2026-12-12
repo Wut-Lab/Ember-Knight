@@ -1,6 +1,6 @@
 extends "res://scripts/game/events/friend_event.gd"
 ## Road event: Four Fonts in the Forest (friendly, once per run; pairs with
-## keeper_event.gd). One font per final boss. Offer Defs.FONT_COST flame at one:
+## keeper_event.gd). One font per final boss. Offer Defs.FONT_COST of max flame at one:
 ## that boss leaves the final pool (if it was the one waiting, another is drawn),
 ## Char swears its Oath, and the other three fonts crumble. Or walk away.
 ## The font of the boss actually waiting flickers unevenly: a hint for sharp eyes.
@@ -30,7 +30,7 @@ func _ready() -> void:
 		var oath_id: String = Defs.FONT_OATHS.get(b, "")
 		var what: String = Defs.OATHS[oath_id]["short"] if Defs.OATHS.has(oath_id) else "(Oath to come)"
 		options.append([font_name(b), "−%d flame. %s"
-			% [roundi(Defs.FONT_COST), what], _offer.bind(i)])
+			% [roundi(Defs.share(Defs.FONT_COST)), what], _offer.bind(i)])
 	var intro := "In the distance, a light can be seen. It's hidden, but it's there. As you come closer, you notice four fonts, each with its own distinct glow, sitting side by side under a twisted tree. Beneath each, a small offering pan."
 	if partner_met():   # the Font-Keeper is here, and knows who waits
 		var w := waiting_boss()
@@ -57,7 +57,7 @@ func _offer(i: int) -> void:
 	_flare = 1.0
 	var b: String = _bosses[i]
 	var oath_id: String = Defs.FONT_OATHS.get(b, "")
-	Run.flame = maxf(1.0, Run.flame - Defs.FONT_COST)
+	Run.flame = maxf(1.0, Run.flame - Defs.share(Defs.FONT_COST))
 	if Defs.OATHS.has(oath_id) and not Run.has_oath(oath_id):
 		Run.oaths.append(oath_id)
 		if oath_id == "ash_queen":   # the Ash Queen's Oath brings its die
@@ -71,7 +71,7 @@ func _offer(i: int) -> void:
 	set_flag("font_banished_waiting", was_waiting)
 	AudioDirector.play_sfx("chime", -2.0)
 	var line := ("The pan drinks your offering (−%d flame). The %s blazes, and the other three crumble to dust. You swear the %s."
-		% [roundi(Defs.FONT_COST), font_name(b), Defs.OATHS[oath_id]["name"] if Defs.OATHS.has(oath_id) else "Oath (to come)"])
+		% [roundi(Defs.share(Defs.FONT_COST)), font_name(b), Defs.OATHS[oath_id]["name"] if Defs.OATHS.has(oath_id) else "Oath (to come)"])
 	if was_waiting:
 		line += "\n\nFar down the road, something loses its way."
 	_result(line)

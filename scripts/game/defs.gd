@@ -1614,6 +1614,12 @@ const NIGHTS_PER_LEG := 4
 
 
 ## Which leg (0-based) a 0-based night is in, and its place in that leg.
+## A road event's flame cost or heal: `frac` of max flame, whole (event
+## amounts keep in step with a grown max flame).
+static func share(frac: float) -> float:
+	return roundf(Run.max_flame * frac)
+
+
 static func leg_of(night: int) -> int:
 	return mini(night / NIGHTS_PER_LEG, LEGS - 1)
 
@@ -1813,19 +1819,19 @@ const EVENT_CHANCE := 0.3
 const EVENT_PITY := 0.1
 
 ## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
-## with no forks, TRACKS_HEAL flame instead), and TRACKS_WRECK_CHANCE that the
+## with no forks, TRACKS_HEAL of max flame instead), and TRACKS_WRECK_CHANCE that the
 ## tracks end at a wreck not yet seen (the Abandoned Stagecoach or the Burned
 ## Wagon, even odds), whose event follows. Light the Lamp: pay LAMP_COST of max
 ## flame for an extra die slot in wave 3 tonight, holding a LAMP_DIE. Call into
-## the Fog: CALL_GIFT_CHANCE that a lost spirit heals CALL_HEAL and offers a
+## the Fog: CALL_GIFT_CHANCE that a lost spirit heals CALL_HEAL of max flame and offers a
 ## CALL_DIE (yours to refuse), else a Mist Wisp ambush paying CALL_ESSENCE + the
 ## leg's number x CALL_ESSENCE_LEG Essence.
-const TRACKS_HEAL := 6.0
+const TRACKS_HEAL := 0.06
 const TRACKS_WRECK_CHANCE := 0.4
 const LAMP_COST := 0.1
 const LAMP_DIE := "steam"
 const CALL_GIFT_CHANCE := 0.5
-const CALL_HEAL := 8.0
+const CALL_HEAL := 0.08
 const CALL_DIE := "ashen_vent"
 const CALL_ESSENCE := 3
 const CALL_ESSENCE_LEG := 2
@@ -1845,12 +1851,12 @@ const FRIENDLY_LIVE := ["fonts", "keeper"]
 const FOG_WEIGHT := 1.75
 
 ## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
-## boss. Offer FONT_COST flame at one: that boss leaves the final pool for the
+## boss. Offer FONT_COST of max flame at one: that boss leaves the final pool for the
 ## run (if it was the one waiting, another is drawn), you swear its Oath
 ## (font_only, never offered elsewhere), and the other three fonts crumble.
-const FONT_COST := 6.0
-const KEEPER_HEAL := 6.0        ## The Font-Keeper: Rest at the Tree heals this (and +1 reroll every wave tonight)
-const KEEPER_LATE_COST := 10.0  ## ... walked past the Fonts: offering through her costs this
+const FONT_COST := 0.06
+const KEEPER_HEAL := 0.06        ## The Font-Keeper: Rest at the Tree heals this share of max flame (and +1 reroll every wave tonight)
+const KEEPER_LATE_COST := 0.1  ## ... walked past the Fonts: offering through her costs this share of max flame
 ## Each font's name: a vague hint at its final boss, never his or her name.
 const FONT_NAMES := {"ember_king": "Font of the Gilded Crown", "horace": "Font of the Turning Star",
 	"robert": "Font of the Red Halo", "ana": "Font of Falling Ash"}
@@ -1872,9 +1878,9 @@ const MERCHANT_SECOND_CHANCE := 0.25
 
 
 ## Ember Shrine: at most once per run.
-const SHRINE_OFFER_COST := 15.0   ## Kneel and Offer: flame paid
+const SHRINE_OFFER_COST := 0.15   ## Kneel and Offer: share of max flame paid
 const SHRINE_REROLLS := 1         ## ...for this many extra rerolls every wave, rest of run
-const SHRINE_TAKE_HEAL := 20.0    ## Take the Embers: flame gained
+const SHRINE_TAKE_HEAL := 0.2    ## Take the Embers: share of max flame gained
 const SHRINE_CURSE_HP := 1.25     ## ...but tonight's spirits have this much HP
 
 ## Abandoned Stagecoach: at most once per run. Searching it turns up one random
@@ -1899,13 +1905,13 @@ const WAGON_SALVAGE := 3
 ## own bag entry and counts toward the 3-copy rule for both kinds.
 const WIDOW_PAIRS := [[0, 5], [1, 4], [2, 3]]
 
-## The Ferryman's Toll (repeatable): pay FERRY_FLAME, trade a die for a random
+## The Ferryman's Toll (repeatable): pay FERRY_FLAME of max flame, trade a die for a random
 ## one "the river took", or ford the river (soaked dice: no rerolls in wave 1,
-## at most FERRY_SOAKED_W2 in wave 2). Whatever you pick, FERRY_BLESS_CHANCE
-## that he blesses the night: Char starts it at Kindle level 1.
-const FERRY_FLAME := 12.0
+## at most FERRY_SOAKED_W2 in wave 2). Paying in flame, FERRY_BLESS_CHANCE that
+## he blesses the night: Char starts it at Kindle level 1 (the other ways, never).
+const FERRY_FLAME := 0.12
 const FERRY_SOAKED_W2 := 1
-const FERRY_BLESS_CHANCE := 0.25
+const FERRY_BLESS_CHANCE := 0.5
 
 ## Lights in the Trees (repeatable). Follow them deep: WOODS_DEEP_CHANCE to find
 ## a cache (swear 1 of WOODS_OATHS Oaths, Uncommon or better, on top of the
@@ -1951,11 +1957,11 @@ static func _woods_plain(id: String) -> bool:
 ## The Old Ember Mine (repeatable, push your luck). Each dig is safe with
 ## MINE_SAFE[n] (n = digs so far) and adds MINE_GAIN + n * MINE_GAIN_STEP flame
 ## to the pile; leave any time to bank the pile. A cave-in loses the pile and
-## MINE_CAVE_IN flame on top.
+## MINE_CAVE_IN of max flame on top.
 const MINE_SAFE := [0.7, 0.6, 0.5, 0.4, 0.3]
 const MINE_GAIN := 8.0
 const MINE_GAIN_STEP := 2.0
-const MINE_CAVE_IN := 10.0
+const MINE_CAVE_IN := 0.1
 
 ## A Weeping in the Mist (once per run, legs 2-3, not boss nights or the final night, only once
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night

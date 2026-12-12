@@ -38,7 +38,7 @@ func _deep() -> void:
 	_found_to = 1.0
 	AudioDirector.play_sfx("chime", -4.0)
 	if offer.is_empty():
-		var heal := Run.max_flame * Defs.WOODS_CACHE
+		var heal := Defs.share(Defs.WOODS_CACHE)
 		Run.heal(heal)
 		_result("Deep in the trees, a mossy chest: you know every oath it holds already. You take the embers inside. (+%d flame)" % roundi(heal))
 		return

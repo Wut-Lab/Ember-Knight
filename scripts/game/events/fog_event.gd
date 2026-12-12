@@ -14,7 +14,7 @@ func _ready() -> void:
 	_build("Fog Cloud", Color("#bcd2ff"), "A thick fog rolls over the road. Something drifts inside it.", [
 		["Follow the Wheel Tracks", ("Fresh ruts lead off through the fog. Reach camp early: +1 gate tonight."
 			if Board.fork_count(Run.current_stop(), Run.layout_seed) > 0 else
-			"Fresh ruts lead off through the fog. Reach camp early and rest (+%d flame)." % roundi(Defs.TRACKS_HEAL))
+			"Fresh ruts lead off through the fog. Reach camp early and rest (+%d flame)." % roundi(Defs.share(Defs.TRACKS_HEAL)))
 			+ ("\nSomeone else came this way..." if not (Run.coach_seen and Run.wagon_seen) else ""), _follow],
 		["Light the Lamp", "Burn %d flame to light the way. Tonight's third wave: an extra die slot, holding a %s."
 			% [lamp, Defs.DICE[Defs.LAMP_DIE]["name"]], _light.bind(lamp)],
@@ -28,8 +28,8 @@ func _follow() -> void:
 		Run.fog_tracks = true
 		text += "with time to cobble an extra gate (+1 gate tonight)."
 	else:
-		Run.heal(Defs.TRACKS_HEAL)
-		text += "with time to rest (+%d flame)." % roundi(Defs.TRACKS_HEAL)
+		Run.heal(Defs.share(Defs.TRACKS_HEAL))
+		text += "with time to rest (+%d flame)." % roundi(Defs.share(Defs.TRACKS_HEAL))
 	var wrecks := []
 	if not Run.coach_seen:
 		wrecks.append("coach")
@@ -56,13 +56,13 @@ func _call() -> void:
 		_result("Mist Wisps drift out of the fog toward your voice!", true, "Fight Them Off",
 			"One wave, Mist Wisps only. Banish them for +%d Essence." % Defs.fog_call_essence(Run.night))
 		return
-	Run.heal(Defs.CALL_HEAL)
+	Run.heal(Defs.share(Defs.CALL_HEAL))
 	var die: Dictionary = Defs.DICE[Defs.CALL_DIE]
 	if Run.copies(Defs.CALL_DIE) >= Defs.MAX_DIE_COPIES:
-		_result("A lost spirit drifts close and warms itself by your fire, then fades (+%d flame)." % roundi(Defs.CALL_HEAL))
+		_result("A lost spirit drifts close and warms itself by your fire, then fades (+%d flame)." % roundi(Defs.share(Defs.CALL_HEAL)))
 		return
 	_reoffer("A lost spirit drifts close and warms itself by your fire (+%d flame). It holds out something grey with ash: a %s."
-		% [roundi(Defs.CALL_HEAL), die["name"]], [
+		% [roundi(Defs.share(Defs.CALL_HEAL)), die["name"]], [
 		["Take the %s" % die["name"], "New die:  %s." % DawnScreen._tally(die["faces"]), _take_gift],
 		["Leave It", "Thank the spirit, and let it keep its gift.", _leave_gift],
 	])

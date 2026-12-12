@@ -28,7 +28,7 @@ func _gain() -> float:
 
 
 func _dig_desc() -> String:
-	return "%d%% safe: +%d Embers onto the pile.\nA cave-in loses the pile and −%d flame." % [roundi(_safe() * 100), roundi(_gain()), roundi(Defs.MINE_CAVE_IN)]
+	return "%d%% safe: +%d Embers onto the pile.\nA cave-in loses the pile and −%d flame." % [roundi(_safe() * 100), roundi(_gain()), roundi(Defs.share(Defs.MINE_CAVE_IN))]
 
 
 func _dig() -> void:
@@ -36,10 +36,10 @@ func _dig() -> void:
 	AudioDirector.play_sfx("place", -4.0)
 	if Run.rng.randf() >= _safe():
 		_caved_to = 1.0
-		Run.flame = maxf(1.0, Run.flame - Defs.MINE_CAVE_IN)
+		Run.flame = maxf(1.0, Run.flame - Defs.share(Defs.MINE_CAVE_IN))
 		var lost := " The pile is buried with it." if _pile > 0.0 else ""
 		_pile = 0.0
-		_result("The timbers groan, then give. Rock thunders down and you scramble out choking on dust.%s (−%d flame)" % [lost, roundi(Defs.MINE_CAVE_IN)])
+		_result("The timbers groan, then give. Rock thunders down and you scramble out choking on dust.%s (−%d flame)" % [lost, roundi(Defs.share(Defs.MINE_CAVE_IN))])
 		return
 	_pile += _gain()
 	_digs += 1

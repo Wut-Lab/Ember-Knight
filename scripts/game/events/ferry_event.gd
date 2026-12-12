@@ -1,7 +1,7 @@
 extends "res://scripts/game/events/road_event.gd"
 ## Road event: The Ferryman's Toll (repeatable). Every way across costs
 ## something: flame, a die traded blind for one the river took, or fording
-## the river and soaking your dice. Now and then he blesses the night anyway.
+## the river and soaking your dice. Pay him in flame and he may bless the night.
 
 var _blessed := false
 var _paid := 0.0          ## 0..1: lantern swells when he's paid
@@ -16,18 +16,19 @@ const FaceFilter := preload("res://scripts/ui/face_filter.gd")
 
 
 func _ready() -> void:
-	_blessed = Run.rng.randf() < Defs.FERRY_BLESS_CHANCE
 	_build("The Ferryman's Toll", TEAL, "The road ends at a black river. A hooded ferryman waits on his raft, lantern raised. \"Everyone pays.\"", [
-		["Pay in Flame", "−%d flame now." % roundi(Defs.FERRY_FLAME), _pay_flame],
+		["Pay in Flame", "−%d flame now.\n%d%%: he blesses the night (Char starts at Kindle level 1)."
+			% [roundi(Defs.share(Defs.FERRY_FLAME)), roundi(Defs.FERRY_BLESS_CHANCE * 100)], _pay_flame],
 		["Pay with a Die", "Give him one of your dice. He fishes another out of the river for you: what the river took.", _pick_die],
 		["Ford the River", "Free, but your dice get soaked: no rerolls in wave 1, at most %d in wave 2. Dry by wave 3." % Defs.FERRY_SOAKED_W2, _ford],
 	])
 
 
 func _pay_flame() -> void:
-	Run.flame = maxf(1.0, Run.flame - Defs.FERRY_FLAME)
+	Run.flame = maxf(1.0, Run.flame - Defs.share(Defs.FERRY_FLAME))
 	_paid_to = 1.0
-	_finish("He takes the warmth from your hand without a word and poles you across. (−%d flame)" % roundi(Defs.FERRY_FLAME))
+	_blessed = Run.rng.randf() < Defs.FERRY_BLESS_CHANCE
+	_finish("He takes the warmth from your hand without a word and poles you across. (−%d flame)" % roundi(Defs.share(Defs.FERRY_FLAME)))
 
 
 ## A card per die kind you own; pick one to hand over.
@@ -100,7 +101,7 @@ func _ford() -> void:
 	_finish("You wade across, the cold water up to your chest. Your dice will take a while to dry.")
 
 
-## Shows the outcome; now and then the ferryman blesses the night anyway.
+## Shows the outcome; if he was paid in flame, he may bless the night.
 func _finish(text: String) -> void:
 	if _blessed:
 		Run.ferry_blessed = true
