@@ -2134,7 +2134,7 @@ func _draw_cobbles() -> void:
 
 
 ## A little rounded cobble (an 8-sided ellipse, cheap to draw by the hundred).
-func _sett(c: Vector2, rx: float, col: Color, ci: CanvasItem, alpha := -1.0) -> void:
+func _sett(c: Vector2, rx: float, col: Color, ci: Object, alpha := -1.0) -> void:
 	if alpha >= 0.0:
 		col.a = alpha
 	var pts := PackedVector2Array()
@@ -3067,58 +3067,17 @@ func _draw_cairn(C: Array) -> void:
 ## The board draws in layers so most of it is drawn once, not every frame:
 ## `_low` holds the ground (dirt rings, still terrain, trodden patches, trails,
 ## grass) and `_scene` what stands on it (cliff, lake and swamp terrain, mires,
-## props, the tile slabs). Each is baked into a texture and shown as a single
-## sprite, so the GPU draws one quad for it instead of hundreds of shapes.
-## They're baked at full light, dimmed with the fire's flicker, and rebaked only
-## when the layout changes. The board itself draws only what moves every frame:
-## mist, water, flames, glows, embers, forks.
-const BAKE_MARGIN := 96.0   ## board units baked past the screen edge, so small moves don't rebake
-const BAKE_MAX := 4096      ## texture size cap (pixels)
-
-var _ci: CanvasItem = self   ## where the shared drawing helpers draw
-var _low: BakedLayer
-var _scene: BakedLayer
+## props, the tile slabs). Both sit behind the board, keep their drawing between
+## frames, and are redrawn only when the layout changes; they're drawn at full
+## light and dimmed with the fire's flicker. (Plain canvas layers on purpose:
+## baking them into SubViewport textures left stale glows and scrambled art on
+## some browsers.) The board itself draws only what moves every frame: mist,
+## water, flames, glows, embers, forks.
+var _ci: Object = self   ## where the shared drawing helpers draw: the board, or a Painter
+var _low: Node2D
+var _scene: Node2D
 var _low_sig := 0
 var _scene_sig := 0
-
-
-## A cached layer: a canvas drawn into its own texture, shown behind the board.
-class BakedLayer:
-	var view := SubViewport.new()
-	var canvas := Node2D.new()      ## draws in board coordinates
-	var sprite := Sprite2D.new()
-	var rect := Rect2()             ## board-local area the texture covers
-	var k := 0.0                    ## texture pixels per board unit
-
-	func _init(board: Node2D, draw_fn: Callable) -> void:
-		view.transparent_bg = true
-		view.disable_3d = true
-		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		canvas.draw.connect(draw_fn)
-		view.add_child(canvas)
-		board.add_child(view)
-		sprite.centered = false
-		sprite.show_behind_parent = true
-		sprite.texture = view.get_texture()
-		var mat := CanvasItemMaterial.new()   # the texture holds premultiplied colour
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-		sprite.material = mat
-		board.add_child(sprite)
-
-	## Redraws the texture if asked, or if the screen has moved past it.
-	func bake(visible: Rect2, scale: float, force: bool) -> void:
-		if not force and rect.encloses(visible) and is_equal_approx(scale, k):
-			return
-		rect = visible.grow(BAKE_MARGIN)
-		k = scale
-		var px := rect.size * k
-		var fit := minf(1.0, BAKE_MAX / maxf(px.x, px.y))   # huge screens: a little softer
-		view.size = Vector2i((px * fit).ceil())
-		view.canvas_transform = Transform2D(0.0, Vector2(k, k) * fit, 0.0, -rect.position * k * fit)
-		sprite.position = rect.position
-		sprite.scale = Vector2.ONE / (k * fit)
-		canvas.queue_redraw()
-		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _animated_terrain() -> bool:
@@ -3127,30 +3086,174 @@ func _animated_terrain() -> bool:
 
 func _update_layers() -> void:
 	if _low == null:
-		_low = BakedLayer.new(self, _draw_low)
-		_scene = BakedLayer.new(self, _draw_scene)
+		_low = _layer(_draw_low)
+		_scene = _layer(_draw_scene)
 	var sig := hash([stop, lane_count, links.size(), view_scale, group_count, tiles, paths, layout_seed])
 	var scene_sig := hash([sig, mires.map(func(m): return [m["world"], m["level"]])])
-	var to_canvas := get_global_transform_with_canvas()
-	var visible := to_canvas.affine_inverse() * get_viewport_rect()
-	var scale := to_canvas.get_scale().x * get_viewport().get_final_transform().get_scale().x
-	_low.bake(visible, scale, sig != _low_sig)
-	_scene.bake(visible, scale, scene_sig != _scene_sig)
-	_low_sig = sig
-	_scene_sig = scene_sig
+	if sig != _low_sig:
+		_low_sig = sig
+		_low.queue_redraw()
+	if scene_sig != _scene_sig:
+		_scene_sig = scene_sig
+		_scene.queue_redraw()
 	var g := fire_glow
-	_low.sprite.modulate = Color(g, g, g)
-	_scene.sprite.modulate = _low.sprite.modulate
+	_low.modulate = Color(g, g, g)
+	_scene.modulate = _low.modulate
 
 
-## Draws `fn` onto a baked layer's canvas, at full light.
-func _draw_on(layer: BakedLayer, fn: Callable) -> void:
+func _layer(draw_fn: Callable) -> Node2D:
+	var n := Node2D.new()
+	n.show_behind_parent = true
+	n.draw.connect(draw_fn)
+	add_child(n)
+	return n
+
+
+## Draws `fn` onto a cached layer, at full light, through a Painter.
+func _draw_on(layer: CanvasItem, fn: Callable) -> void:
 	var glow := fire_glow
 	fire_glow = 1.0
-	_ci = layer.canvas
+	var painter := Painter.new(layer)
+	_ci = painter
 	fn.call()
+	painter.flush()
 	_ci = self
 	fire_glow = glow
+
+
+## Draws like a CanvasItem, but gathers every shape (polygons, circles, rects,
+## lines and outlines, smoothed edges included) into one triangle list, sent as
+## a single draw. A cached layer is thousands of small shapes, and each would
+## otherwise be its own GPU draw call. Smoothed lines get a 1-unit fade at their
+## edges, as Godot's own do. Only hairlines (no width) and transforms flush the
+## list and go straight to the canvas, so the drawing order is kept.
+class Painter:
+	const BATCH_VERTS := 16000
+	var ci: CanvasItem
+	var _pts := PackedVector2Array()
+	var _cols := PackedColorArray()
+	var _idx := PackedInt32Array()
+	var _mesh: ArrayMesh   ## to_mesh(): batches become its surfaces instead
+
+	func _init(target: CanvasItem) -> void:
+		ci = target
+
+	## Runs `fn(painter)` and keeps what it draws as a mesh (one surface per
+	## batch), for art drawn many frames over with draw_mesh(). Hairlines and
+	## transforms can't be kept: use only shapes with a width.
+	static func to_mesh(fn: Callable) -> ArrayMesh:
+		var p := Painter.new(null)
+		p._mesh = ArrayMesh.new()
+		fn.call(p)
+		p.flush()
+		return p._mesh
+
+	## Keeps each draw well under 16-bit index range, which some GPUs need.
+	func _room(verts: int) -> void:
+		if _pts.size() + verts > BATCH_VERTS:
+			flush()
+
+	func flush() -> void:
+		if _idx.is_empty():
+			return
+		if _mesh:
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = _pts
+			arr[Mesh.ARRAY_COLOR] = _cols
+			arr[Mesh.ARRAY_INDEX] = _idx
+			_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		else:
+			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _idx, _pts, _cols)
+		_pts = PackedVector2Array()
+		_cols = PackedColorArray()
+		_idx = PackedInt32Array()
+
+	func _add(poly: PackedVector2Array, cols: PackedColorArray) -> void:
+		_room(poly.size())
+		var tri := Geometry2D.triangulate_polygon(poly)
+		if tri.is_empty():
+			return
+		var base := _pts.size()
+		_pts.append_array(poly)
+		_cols.append_array(cols)
+		for i in tri:
+			_idx.append(base + i)
+
+	func _flat(poly: PackedVector2Array, col: Color) -> void:
+		var cols := PackedColorArray()
+		cols.resize(poly.size())
+		cols.fill(col)
+		_add(poly, cols)
+
+	func draw_colored_polygon(poly: PackedVector2Array, col: Color) -> void:
+		if col.a > 0.0:
+			_flat(poly, col)
+
+	func draw_polygon(poly: PackedVector2Array, cols: PackedColorArray) -> void:
+		_add(poly, cols)
+
+	func draw_circle(c: Vector2, r: float, col: Color) -> void:
+		if col.a <= 0.0 or r <= 0.0:
+			return
+		var n := clampi(int(r * 0.8), 10, 48)
+		var poly := PackedVector2Array()
+		poly.resize(n)
+		for i in n:
+			poly[i] = c + Vector2.from_angle(TAU * i / n) * r
+		_flat(poly, col)
+
+	func draw_rect(r: Rect2, col: Color, filled := true, width := -1.0) -> void:
+		var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		if filled:
+			if col.a > 0.0:
+				_flat(box, col)
+		else:
+			box.append(r.position)
+			draw_polyline(box, col, width)
+
+	func draw_line(a: Vector2, b: Vector2, col: Color, width := -1.0, aa := false) -> void:
+		draw_polyline(PackedVector2Array([a, b]), col, width, aa)
+
+	func draw_polyline(pts: PackedVector2Array, col: Color, width := -1.0, aa := false) -> void:
+		if width <= 0.0:   # a hairline: the canvas draws those
+			flush()
+			ci.draw_polyline(pts, col, width, aa)
+			return
+		if col.a <= 0.0 or pts.size() < 2:
+			return
+		var half := width * 0.5
+		var clear := Color(col, 0.0)
+		if aa:   # Godot's smoothed lines: the solid core, then a 1-unit fade
+			half = maxf(half - 0.5, 0.25)
+			_strip(pts, half, half + 1.0, col, clear)
+			_strip(pts, -half, -half - 1.0, col, clear)
+		_strip(pts, -half, half, col, col)
+
+	## A band along the polyline from offset `o1` to `o2` (either side of it),
+	## mitred at the joints so no part is covered twice.
+	func _strip(pts: PackedVector2Array, o1: float, o2: float, c1: Color, c2: Color) -> void:
+		var n := pts.size()
+		_room(n * 2)
+		var base := _pts.size()
+		for i in n:
+			var prev := (pts[i] - pts[maxi(i - 1, 0)]).normalized()
+			var next := (pts[mini(i + 1, n - 1)] - pts[i]).normalized()
+			var dir := (prev + next).normalized() if (prev + next) != Vector2.ZERO else next
+			var nrm := dir.orthogonal()
+			var seg := (next if next != Vector2.ZERO else prev).orthogonal()
+			var k := 1.0 / maxf(nrm.dot(seg), 0.5)   # mitre, capped on sharp turns
+			_pts.append(pts[i] + nrm * o1 * k)
+			_pts.append(pts[i] + nrm * o2 * k)
+			_cols.append(c1)
+			_cols.append(c2)
+		for i in n - 1:
+			var j := base + i * 2
+			_idx.append_array([j, j + 1, j + 3, j, j + 3, j + 2])
+
+	func draw_set_transform_matrix(xf: Transform2D) -> void:
+		flush()
+		ci.draw_set_transform_matrix(xf)
 
 
 func _draw_low() -> void:
