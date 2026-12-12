@@ -352,8 +352,8 @@ static func _branch(ci: CanvasItem, from: Vector2, ang: float, length: float, w:
 ## moonlit edge along the top.
 static func _limb(ci: CanvasItem, pts: PackedVector2Array, w0: float, w1: float, col: Color, dark: Color, rim: Color) -> void:
 	for k in pts.size() - 1:
-		var w := lerpf(w0, w1, float(k) / maxf(1.0, pts.size() - 2.0))
-		var w2 := lerpf(w0, w1, float(k + 1) / maxf(1.0, pts.size() - 2.0))
+		var w := lerpf(w0, w1, float(k) / maxf(1.0, pts.size() - 1.0))
+		var w2 := lerpf(w0, w1, float(k + 1) / maxf(1.0, pts.size() - 1.0))
 		var d := (pts[k + 1] - pts[k]).normalized()
 		var n := Vector2(-d.y, d.x)
 		if n.y < 0.0:

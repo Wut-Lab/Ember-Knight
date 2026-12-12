@@ -203,7 +203,7 @@ func _row(title: String, kind: String, ids: Array) -> void:
 	if ids.is_empty():
 		_root.add_child(lab)
 		return
-	# Title on the left, cards centred: a matching spacer balances the right.
+	# Title on the left, the line centred as a whole (a Free Reroll sits in a matching spacer on the right).
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override("separation", 18)
@@ -216,8 +216,9 @@ func _row(title: String, kind: String, ids: Array) -> void:
 	row.add_theme_constant_override("separation", 18)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(row)
-	var pad := Control.new()
+	var pad := Control.new()   # only kept when a row has a Free Reroll: else the titles alone would pull the rows left
 	pad.custom_minimum_size.x = 150
+	pad.visible = not _free_rerolls.is_empty()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(pad)
 	var r := {"kind": kind, "cards": [], "ids": ids, "done": false, "box": row}
@@ -479,10 +480,11 @@ func _ink(l: Label) -> void:
 func _process(_dt: float) -> void:
 	_fit()
 	var ground := get_viewport_rect().size.y * 0.57
-	for l in _inked:
+	for l in _inked:   # set only on a change: an override re-lays the label out
 		if is_instance_valid(l):
-			var low := l.global_position.y + l.size.y * 0.5 > ground
-			l.add_theme_color_override("font_color", DAWN if low else Color.BLACK)
+			var col := DAWN if l.global_position.y + l.size.y * 0.5 > ground else Color.BLACK
+			if l.get_theme_color("font_color") != col:
+				l.add_theme_color_override("font_color", col)
 
 
 func _fit() -> void:
