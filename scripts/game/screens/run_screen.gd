@@ -149,6 +149,7 @@ func _on_stop_chosen(id: String) -> void:
 	Run.shrine_curse = false
 	Run.coach_haunt = false
 	Run.char_burned = false
+	Run.woods_wisp = false
 	Run.fog_tracks = false
 	Run.fog_lamp = false
 	Run.ferry_soaked = false

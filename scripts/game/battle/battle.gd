@@ -1721,6 +1721,13 @@ func _hurt_fire(sp, sfx := "hurt") -> void:
 		_crown_ready = false
 		dmg *= Defs.CROWN_SOAK
 		_add_fx("text", Vector2(0, -155), Color("#ffc94a"), 100.0, "Ember Crown")
+	if Run.woods_wisp and not ambush:   # Lights in the Trees: the bottled light takes it
+		Run.woods_wisp = false
+		_add_fx("ring", Vector2.ZERO, Color("#d8e8ff"), 130.0)
+		_add_fx("text", Vector2(0, -155), Color("#d8e8ff"), 100.0, "Bottled Light")
+		AudioDirector.play_sfx("chime", -6.0)
+		_update_hud()
+		return
 	if Run.has_oath("red_altar"):   # standing: weaker hits; broken: stronger, till the wave ends
 		var fallen: bool = _oath_altar != null and _oath_altar.broken
 		dmg *= Defs.ALTAR_FALLEN if fallen else Defs.ALTAR_STANDING
@@ -3032,6 +3039,8 @@ func _update_hud() -> void:
 		_wave_label.text += "  ·  Lost Passengers"
 	if Run.char_burned and not ambush:
 		_wave_label.text += "  ·  Burned Hands"
+	if Run.woods_wisp and not ambush:
+		_wave_label.text += "  ·  Bottled Light"
 	if Run.fog_lamp and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
 		_wave_label.text += "  ·  Lamplight"
 	if Run.ferry_soaked and not ambush and wave < 2:

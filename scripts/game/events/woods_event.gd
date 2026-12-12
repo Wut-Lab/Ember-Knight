@@ -1,23 +1,30 @@
 extends "res://scripts/game/events/road_event.gd"
 ## Road event: Lights in the Trees (repeatable). Follow the lights deep for an
-## Uncommon-or-better Oath (or get lost and miss the next dawn's Oath), follow
-## a little way for a small cache of flame (or lose a little), or stay on the road.
+## Uncommon-or-better Oath (or get lost and miss the next dawn's Oath), trade a
+## sworn Oath to them for one a rarity higher, or bottle one for the road: it
+## takes the first hit on the fire tonight (Run.woods_wisp).
 
 var _found := 0.0      ## 0..1: the cache glows open
 var _found_to := 0.0
 var _lost := 0.0       ## 0..1: the lights wink out, the trees close in
 var _lost_to := 0.0
 var _drift := 0.0      ## 0..1: lights pulled deeper once you follow
+var _old := ""         ## the Oath offered up in a trade
 
 
 func _ready() -> void:
+	var can_trade := not Defs.woods_tradeable(Run.oaths).is_empty()
 	_build("Lights in the Trees", PALE, "Pale lights drift between the trees beside the road, bobbing just out of reach, as if waiting for you to follow.", [
 		["Follow Them Deep", "%d%%: a hidden cache. Swear 1 of %d Oaths (Uncommon+).\nElse lost: no Oath at the next dawn."
 			% [roundi(Defs.WOODS_DEEP_CHANCE * 100), Defs.WOODS_OATHS], _deep],
-		["A Little Way", "%d%%: a small cache, +%d flame.\nOtherwise you're turned around: −%d flame."
-			% [roundi(Defs.WOODS_NEAR_CHANCE * 100), roundi(Defs.WOODS_NEAR_FLAME), roundi(Defs.WOODS_NEAR_LOSS)], _near],
-		["Stay on the Road", "Let the lights drift. Nothing gained, nothing lost.", _stay],
+		["Trade with the Lights", "Give up one of your Oaths. They offer %d a rarity higher; swear one." % Defs.WOODS_TRADE_OFFER
+			if can_trade else "They want an Oath you've sworn, and you have none they'll take.", _trade],
+		["Bottle a Light", "Free. Tonight, the first enemy to reach the fire does no harm.", _bottle],
 	])
+	if not can_trade:
+		var c := _row.get_child(1) as Button
+		c.disabled = true
+		c.modulate.a = 0.45
 
 
 func _deep() -> void:
@@ -31,13 +38,13 @@ func _deep() -> void:
 	_found_to = 1.0
 	AudioDirector.play_sfx("chime", -4.0)
 	if offer.is_empty():
-		Run.heal(Defs.WOODS_NEAR_FLAME)
-		_result("Deep in the trees, a mossy chest: you know every oath it holds already. You take the embers inside. (+%d flame)" % roundi(Defs.WOODS_NEAR_FLAME))
+		var heal := Run.max_flame * Defs.WOODS_CACHE
+		Run.heal(heal)
+		_result("Deep in the trees, a mossy chest: you know every oath it holds already. You take the embers inside. (+%d flame)" % roundi(heal))
 		return
 	var opts := []
 	for id in offer:
-		var o: Dictionary = Defs.OATHS[id]
-		opts.append([o["name"], "%s Oath:  %s" % [Defs.RARITY[o.get("rarity", "uncommon")]["name"], o["short"]], _swear.bind(id)])
+		opts.append(_oath_card(id, _swear.bind(id)))
 	_reoffer("Deep in the trees the lights gather round a mossy chest. Inside, old oaths, still warm. Swear one.", opts)
 
 
@@ -46,20 +53,58 @@ func _swear(id: String) -> void:
 	_result("You swear the %s. The lights scatter back toward the road, and you follow them home." % Defs.OATHS[id]["name"])
 
 
-func _near() -> void:
+## Step 1 of a trade: the lights circle a few of your Oaths; pick one to give up.
+func _trade() -> void:
+	var mine := Defs.woods_tradeable(Run.oaths)
+	if mine.is_empty():   # (the card is disabled; autoplay can still press it)
+		_bottle()
+		return
 	_drift = 0.5
-	if Run.rng.randf() < Defs.WOODS_NEAR_CHANCE:
-		Run.heal(Defs.WOODS_NEAR_FLAME)
-		_found_to = 0.6
-		_result("Just off the road, under a root: a traveller's tinderbox, still warm. (+%d flame)" % roundi(Defs.WOODS_NEAR_FLAME))
-	else:
-		Run.flame = maxf(1.0, Run.flame - Defs.WOODS_NEAR_LOSS)
-		_lost_to = 0.6
-		_result("The lights slip away and the road is gone. It's a cold hour before you find it again. (−%d flame)" % roundi(Defs.WOODS_NEAR_LOSS))
+	var shown := []
+	while shown.size() < Defs.WOODS_TRADE_SHOWN and not mine.is_empty():
+		shown.append(mine.pop_at(Run.rng.randi() % mine.size()))
+	var opts := []
+	for id in shown:
+		opts.append(_oath_card(id, _offer_up.bind(id)))
+	opts.append(["Keep Your Oaths", "Back away. The lights drift on.", _stay])
+	_reoffer("The lights circle you, close enough to touch. They tug at the oaths you carry, as if weighing each one.", opts, 260.0)
+
+
+## Step 2: what they offer for it. Backing out still keeps the old Oath.
+func _offer_up(id: String) -> void:
+	_old = id
+	var offer := Defs.woods_trade_offer(Run.rng, Run.oaths, id, Defs.WOODS_TRADE_OFFER)
+	var opts := []
+	for nid in offer:
+		opts.append(_oath_card(nid, _take.bind(nid)))
+	opts.append(["Keep the %s" % Defs.OATHS[id]["name"], "Close your hand. The lights drift on.", _stay])
+	_found_to = 0.6
+	AudioDirector.play_sfx("chime", -6.0)
+	_reoffer("You hold out the %s. The lights take it in, glow brighter, and open to show what they'd give." % Defs.OATHS[id]["name"], opts, 260.0)
+
+
+func _take(id: String) -> void:
+	Run.oaths.erase(_old)
+	Run.oaths.append(id)
+	_found_to = 1.0
+	_result("The %s goes out like a breath. In its place, the %s, bright and new. The lights scatter into the trees." % [Defs.OATHS[_old]["name"], Defs.OATHS[id]["name"]])
+
+
+func _bottle() -> void:
+	Run.woods_wisp = true
+	_drift = 0.3
+	AudioDirector.play_sfx("chime", -8.0)
+	_result("One light drifts close enough to cup. You coax it into an empty lantern, where it hums, waiting. (Tonight, it takes the first hit on the fire.)")
 
 
 func _stay() -> void:
 	_result("You keep to the road. Behind you, the lights drift deeper into the trees and are gone.")
+
+
+## A choice card for an Oath: its name, rarity and short text.
+static func _oath_card(id: String, fn: Callable) -> Array:
+	var o: Dictionary = Defs.OATHS[id]
+	return [o["name"], "%s Oath:  %s" % [Defs.RARITY[o.get("rarity", "uncommon")]["name"], o["short"]], fn]
 
 
 const PALE := Color("#cfe2ff")

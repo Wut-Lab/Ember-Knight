@@ -1909,13 +1909,44 @@ const FERRY_BLESS_CHANCE := 0.25
 
 ## Lights in the Trees (repeatable). Follow them deep: WOODS_DEEP_CHANCE to find
 ## a cache (swear 1 of WOODS_OATHS Oaths, Uncommon or better, on top of the
-## usual dawn pick), else lost: no Oath pick at the next dawn. Follow a little
-## way: WOODS_NEAR_CHANCE for +WOODS_NEAR_FLAME, else -WOODS_NEAR_LOSS.
+## usual dawn pick), else lost: no Oath pick at the next dawn. Trade with the
+## lights: give up one of up to WOODS_TRADE_SHOWN sworn Oaths for 1 of
+## WOODS_TRADE_OFFER a rarity higher. Bottle a light: the first hit on the fire
+## tonight does nothing. A cache of oaths you all know holds WOODS_CACHE of max flame.
 const WOODS_DEEP_CHANCE := 0.5
 const WOODS_OATHS := 2
-const WOODS_NEAR_CHANCE := 0.75
-const WOODS_NEAR_FLAME := 10.0
-const WOODS_NEAR_LOSS := 8.0
+const WOODS_TRADE_SHOWN := 3
+const WOODS_TRADE_OFFER := 2
+const WOODS_CACHE := 0.15
+
+## Up to `count` unsworn Oaths one rarity above `old_id`'s (Lights in the
+## Trees' trade), fitting the dice owned more often. Empty for a Unique Oath or
+## one tied to a place (mine, mist, fonts, merchant).
+static func woods_trade_offer(rng: RandomNumberGenerator, oaths_owned: Array, old_id: String, count: int) -> Array:
+	if not _woods_plain(old_id):
+		return []
+	var r: int = RARITY_ORDER.find(OATHS[old_id].get("rarity", "uncommon"))
+	if r < 0 or r >= RARITY_ORDER.size() - 1:
+		return []
+	var left := []
+	for id in OATHS:
+		if not id in oaths_owned and _woods_plain(id) and OATHS[id].get("rarity", "uncommon") == RARITY_ORDER[r + 1] and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+			left.append(id)
+	var have := owned_faces()
+	var out := []
+	while out.size() < count and not left.is_empty():
+		var pick := _weighted_oath(rng, left, have)
+		left.erase(pick)
+		out.append(pick)
+	return out
+
+## Sworn Oaths the lights would trade (one rarity up is on offer).
+static func woods_tradeable(oaths_owned: Array) -> Array:
+	return oaths_owned.filter(func(id): return not woods_trade_offer(RandomNumberGenerator.new(), oaths_owned, id, 1).is_empty())
+
+static func _woods_plain(id: String) -> bool:
+	var o: Dictionary = OATHS.get(id, {})
+	return not o.is_empty() and not o.get("mine_only", false) and not o.get("mist_only", false) and not o.get("font_only", false) and not o.get("merchant_only", false)
 
 ## The Old Ember Mine (repeatable, push your luck). Each dig is safe with
 ## MINE_SAFE[n] (n = digs so far) and adds MINE_GAIN + n * MINE_GAIN_STEP flame
