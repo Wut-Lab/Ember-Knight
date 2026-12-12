@@ -3027,6 +3027,8 @@ func _update_hud() -> void:
 		_wave_label.text += "  ·  Shrine's Wrath"
 	if Run.coach_haunt and not ambush:
 		_wave_label.text += "  ·  Lost Passengers"
+	if Run.char_burned and not ambush:
+		_wave_label.text += "  ·  Burned Hands"
 	if Run.ferry_soaked and not ambush and wave < 2:
 		_wave_label.text += "  ·  Soaked Dice"
 	if Run.ferry_blessed and not ambush:

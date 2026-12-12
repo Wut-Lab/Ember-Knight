@@ -14,6 +14,7 @@ const OathsMenu := preload("res://scripts/ui/oaths_menu.gd")
 const FogEvent := preload("res://scripts/game/events/fog_event.gd")
 const ShrineEvent := preload("res://scripts/game/events/shrine_event.gd")
 const CoachEvent := preload("res://scripts/game/events/coach_event.gd")
+const WagonEvent := preload("res://scripts/game/events/wagon_event.gd")
 const FerryEvent := preload("res://scripts/game/events/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/events/woods_event.gd")
 const MineEvent := preload("res://scripts/game/events/mine_event.gd")
@@ -146,6 +147,7 @@ func _on_stop_chosen(id: String) -> void:
 	Run.mist_hurry = false
 	Run.shrine_curse = false
 	Run.coach_haunt = false
+	Run.char_burned = false
 	Run.ferry_soaked = false
 	Run.ferry_blessed = false
 	Run.keeper_rerolls = 0
@@ -162,6 +164,8 @@ func _on_stop_chosen(id: String) -> void:
 			events.append(ShrineEvent)
 		if not Run.coach_seen:
 			events.append(CoachEvent)
+		if not Run.wagon_seen:
+			events.append(WagonEvent)
 		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
 		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
 				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
@@ -184,6 +188,8 @@ func _on_stop_chosen(id: String) -> void:
 		Run.shrine_seen = true
 	if ev == CoachEvent:
 		Run.coach_seen = true
+	if ev == WagonEvent:
+		Run.wagon_seen = true
 	if ev == FogEvent:
 		Run.fog_seen = true
 	if ev == WeepEvent:
@@ -227,7 +233,7 @@ func _merchant_or_loadout() -> void:
 ## Testing (--event=<name>): the road event script for a short name.
 func _event_by_name(n: String):
 	return {"fog": FogEvent, "shrine": ShrineEvent, "coach": CoachEvent, "ferry": FerryEvent,
-		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent}.get(n)
+		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent}.get(n)
 
 
 func _to_loadout() -> void:

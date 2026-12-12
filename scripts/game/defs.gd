@@ -1080,14 +1080,14 @@ const RARITY_ORDER := ["common", "uncommon", "rare", "unique"]
 const UNIQUE_EARLY_CHANCE := 0.02
 
 ## Up to DAWN_DICE die kinds, leaving out any owned MAX_DIE_COPIES times.
-static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array) -> Array:
+static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, n: int = DAWN_DICE) -> Array:
 	dice_owned = dice_owned.map(func(x): return str(x).get_slice("~", 0))   # dusted dice count as their kind
 	var pool := []
 	for id in DICE:
 		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
 			pool.append(id)
 	var out := []
-	while out.size() < DAWN_DICE and not pool.is_empty():
+	while out.size() < n and not pool.is_empty():
 		out.append(pool.pop_at(rng.randi() % pool.size()))
 	return out
 
@@ -1854,6 +1854,15 @@ const SHRINE_CURSE_HP := 1.25     ## ...but tonight's spirits have this much HP
 ## die (from the dawn pool); taking it means its lost passengers follow you:
 ## every wave tonight brings this many extra Wisps.
 const COACH_HAUNT_SPIRITS := 2
+
+## The Burned Wagon: at most once per run. Pick 1 of WAGON_DICE dice from the
+## normal pool (never one you have MAX_DIE_COPIES of), each with one random
+## non-Ashes face cracked to a Cinder face. Pulling it from the embers burns
+## Char's hands: tonight he deals WAGON_BURN of his damage. Or leave them and
+## salvage WAGON_SALVAGE Essence.
+const WAGON_DICE := 3
+const WAGON_BURN := 0.75
+const WAGON_SALVAGE := 3
 
 ## The Ferryman's Toll (repeatable): pay FERRY_FLAME, trade a die for a random
 ## one "the river took", or ford the river (soaked dice: no rerolls in wave 1,

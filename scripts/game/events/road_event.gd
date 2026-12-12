@@ -87,13 +87,13 @@ func _update_status() -> void:
 
 
 ## Swaps the choice cards for a new set (a second step), with new story text.
-func _reoffer(text: String, options: Array) -> void:
+func _reoffer(text: String, options: Array, w := 300.0) -> void:
 	_sub.text = text
 	for c in _row.get_children():
 		c.queue_free()
 	var cards := []
 	for o in options:
-		var c := ChoiceCard.make(o[0], o[1], 300.0)
+		var c := ChoiceCard.make(o[0], o[1], w)
 		c.custom_minimum_size.y = 160
 		c.pressed.connect(o[2])
 		_row.add_child(c)

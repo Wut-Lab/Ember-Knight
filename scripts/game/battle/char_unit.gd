@@ -51,6 +51,11 @@ func _ready() -> void:
 	_sprite.texture = _tex["open"]
 	_sprite.centered = false
 	_rig.add_child(_sprite)
+	if Run.char_burned:   # Burned Wagon: soot and blisters on both gauntlets tonight
+		var burn := BurnMarks.new()
+		burn.position.x = (_tex["open"].get_width() / ART_SCALE - 160.0) * 0.5 * ART_SCALE   # wider art (wings) is centred on him
+		burn.z_index = 1
+		_sprite.add_child(burn)
 
 
 ## The Seraph Knight's wings: per side a forearm piece turning at the shoulder
@@ -107,6 +112,22 @@ func _build_cape() -> void:
 	_sprite.add_child(_wisp)   # in front of the body
 
 
+## Burn marks on the backs of his gauntlets: drawn once (no per-frame redraw),
+## riding along with the body sprite. In art pixels, canvas x from 0.
+class BurnMarks extends Node2D:
+	const HANDS := [Vector2(33, 203), Vector2(127, 203)]   ## viewBox, canvas x from 0
+	func _draw() -> void:
+		var k: float = ART_SCALE
+		for h in HANDS:
+			var c: Vector2 = h * k
+			draw_set_transform(c, -0.3, Vector2(1.0, 0.7))
+			draw_circle(Vector2.ZERO, 6.5 * k, Color(0.08, 0.05, 0.04, 0.45))   # soot
+			draw_circle(Vector2(0.5, 0.3) * k, 3.8 * k, Color(0.05, 0.03, 0.02, 0.7))
+			draw_set_transform(Vector2.ZERO)
+			draw_circle(c + Vector2(-1.5, -1.0) * k, 1.3 * k, Color(1.0, 0.42, 0.18, 0.85))   # blisters, still hot
+			draw_circle(c + Vector2(2.0, 1.2) * k, 0.9 * k, Color(1.0, 0.55, 0.25, 0.75))
+
+
 func stats() -> Dictionary:
 	var s: Dictionary = Defs.CHAR_STATS[kindle].duplicate()
 	if Run.has_oath("simplicity"):
@@ -139,6 +160,8 @@ func stats() -> Dictionary:
 		s["damage"] *= Defs.HEAVY_DAMAGE
 		s["rate"] *= Defs.HEAVY_RATE
 		s["range"] *= Defs.HEAVY_RANGE
+	if Run.char_burned and not battle.ambush:   # Burned Wagon: he pulled a die from the embers
+		s["damage"] *= Defs.WAGON_BURN
 	if battle.dread():   # the last night's boss: the guttering fire shrinks his reach
 		s["range"] *= Defs.FINAL_DREAD
 	return s

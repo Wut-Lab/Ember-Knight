@@ -2,7 +2,8 @@ extends Control
 ## Before each night: fill the dice slots from the dice owned this run.
 ## Tap a die in the bag to put it in the first empty slot; tap a slot to
 ## empty it. The Faces dropdown narrows the bag to dice carrying any of the
-## faces ticked in it.
+## faces ticked in it. Modified dice (dusted, charred) are listed first, in
+## their own section, which only shows once the bag holds one.
 
 signal confirmed
 signal oaths_requested
@@ -19,6 +20,9 @@ var _slots: Array = []        ## die id per slot, "" when empty
 var _slot_row: HBoxContainer
 var _filter: FaceFilter
 var _grid: GridContainer
+var _mod_grid: GridContainer   ## Modified Dice: dusted or charred bag entries
+var _mod_head: Label
+var _rest_head: Label
 var _go: Button
 var _count: Label
 var _scroll: ScrollContainer
@@ -80,7 +84,9 @@ func _ready() -> void:
 	_filter = FaceFilter.new(250.0)
 	_filter.source = func(): return Run.bag_kinds()
 	_filter.changed.connect(_refresh)
-	_filter.opened.connect(func(open: bool): _grid.columns = 3 if open else 5)
+	_filter.opened.connect(func(open: bool):
+		_grid.columns = 3 if open else 5
+		_mod_grid.columns = _grid.columns)
 	frow.add_child(_filter)
 
 	# The bag, with the Faces panel opening beside it (never over it).
@@ -107,11 +113,17 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(center)
-	_grid = GridContainer.new()
-	_grid.columns = 5
-	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 12)
-	center.add_child(_grid)
+	var sections := VBoxContainer.new()
+	sections.add_theme_constant_override("separation", 6)
+	center.add_child(sections)
+	_mod_head = _section_head("MODIFIED DICE")
+	sections.add_child(_mod_head)
+	_mod_grid = _bag_grid()
+	sections.add_child(_mod_grid)
+	_rest_head = _section_head("DICE")
+	sections.add_child(_rest_head)
+	_grid = _bag_grid()
+	sections.add_child(_grid)
 
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -132,6 +144,23 @@ func _ready() -> void:
 	_go.grab_focus.call_deferred()
 	if Run.autoplay:
 		get_tree().create_timer(1.2).timeout.connect(_confirm)
+
+
+static func _bag_grid() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 5
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	return g
+
+
+## A small heading over a section of the bag.
+static func _section_head(s: String) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.add_theme_color_override("font_color", Style.MUTE)
+	l.add_theme_font_size_override("font_size", 14)
+	return l
 
 
 ## Last night's dice if still owned, topped up from the bag.
@@ -167,20 +196,27 @@ func _confirm() -> void:
 
 
 func _refresh() -> void:
-	for c in _slot_row.get_children() + _grid.get_children():
+	for c in _slot_row.get_children() + _grid.get_children() + _mod_grid.get_children():
 		c.queue_free()
 	_extra = 0.0
 	for id in _bag_ids():
 		if _name_lines(Run.die_name(id)).size() > 1:
 			_extra = NAME_LINE
-	# Exactly two rows of cards show; the rest scroll.
+	var mods := _bag_ids().filter(Run.is_modified)
+	_mod_head.visible = not mods.is_empty()
+	_mod_grid.visible = not mods.is_empty()
+	_rest_head.visible = not mods.is_empty()
+	# Two rows of cards fit; the rest (and the section headings) scroll.
 	_scroll.custom_minimum_size.y = 2 * (112 + _extra) + 40
 	for i in _slots.size():
 		_slot_row.add_child(_slot_button(i))
+	for id in mods:
+		_mod_grid.add_child(_bag_card(id))
 	if _filter.filters.is_empty() and _forks > 0:
 		_grid.add_child(_gate_card())
 	for id in _bag_ids():
-		_grid.add_child(_bag_card(id))
+		if not Run.is_modified(id):
+			_grid.add_child(_bag_card(id))
 	_go.disabled = "" in _slots
 	var filled := _slots.count("")
 	_count.text = "%d / %d filled" % [_slots.size() - filled, _slots.size()]
@@ -301,9 +337,11 @@ func _bag_card(id: String) -> Button:
 			x += step
 		_text(ci, "In use %d  ·  %d left" % [used, have - used], Vector2(82, 86), 116, 15,
 			Style.ACCENT if used > 0 else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
-		# Copies owned against the cap: a die leaves the Dawn Offerings at MAX_DIE_COPIES.
-		var capped := have >= Defs.MAX_DIE_COPIES
-		_text(ci, ("Owned %d / %d" % [have, Defs.MAX_DIE_COPIES]) if have <= Defs.MAX_DIE_COPIES else "Owned %d" % have,
+		# Copies of its kind owned against the cap, modified ones included: a die
+		# leaves the Dawn Offerings at MAX_DIE_COPIES.
+		var kind := Run.copies(Run.die_base(id))
+		var capped := kind >= Defs.MAX_DIE_COPIES
+		_text(ci, ("Owned %d / %d" % [kind, Defs.MAX_DIE_COPIES]) if kind <= Defs.MAX_DIE_COPIES else "Owned %d" % kind,
 			Vector2(82, 104), 116, 15, Style.MUTE.lerp(Style.ACCENT, 0.5) if capped else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 	b.add_child(art)
 	return b
