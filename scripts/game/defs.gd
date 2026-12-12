@@ -1698,7 +1698,8 @@ static func essence_for_lost_night(night_idx: int) -> int:
 ## "hook": the name of the stop's modifier, shown in bold wherever its text appears,
 ## in "hook_color", which says what it does: gold for luck on the road (more events),
 ## green for a boost to your defenses, a dimmed Essence blue for less Essence,
-## Ember Mend's coral for healing, dice-teal for a reroll.
+## Ember Mend's coral for healing, dice-teal for a reroll, violet for a toll:
+## tougher spirits paid back in double Essence.
 const STOPS := {
 	"road": {"name": "Old Road", "desc": "A plain night on the road. Well Travelled: road events are more likely on the way.",
 		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45},
@@ -1708,10 +1709,10 @@ const STOPS := {
 		"hook": "Barren Ledge", "hook_color": "#a3bce0", "essence": 0.5},
 	"lake": {"name": "Quiet Lakeside", "desc": "Camp by a calm lake. Spirits drift across the water; mist rises. Still Water: +7 flame at dawn.",
 		"hook": "Still Water", "hook_color": "#ff7a5c", "mist_bonus": 0.15, "dawn_heal": 7.0},
-	"swamp": {"name": "Swamp Turnpike", "desc": "A causeway through the bog. 3-4 trails wade murky pools under dead trees. Tougher spirits and Mud Wisps, richer spoils: double Essence.",
-		"icon": "swamp", "unlock": "swamp", "min_night": 4},
-	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tougher spirits and Bellringers; double Essence and a stronger dawn heal.",
-		"icon": "altar", "unlock": "chapel", "min_night": 8},
+	"swamp": {"name": "Swamp Turnpike", "desc": "A causeway through the bog. 3-4 trails wade murky pools under dead trees. Bog Toll: tougher spirits and Mud Wisps, for double Essence.",
+		"hook": "Bog Toll", "hook_color": "#b48cff", "icon": "swamp", "unlock": "swamp", "min_night": 4},
+	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tithe: tougher spirits and Bellringers, for double Essence and a stronger dawn heal.",
+		"hook": "Tithe", "hook_color": "#b48cff", "icon": "altar", "unlock": "chapel", "min_night": 8},
 	"town": {"name": "Abandoned Town", "desc": "A deserted town. 4-5 cobbled streets turn hard corners into the square round camp. Gates already hang at its crossroads, and spirits stop to read the signposts there. Scavenging: a free reroll of the dawn dice.",
 		"hook": "Scavenging", "hook_color": "#6fd6c8", "min_night": 2},
 }

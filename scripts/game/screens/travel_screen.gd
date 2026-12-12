@@ -38,8 +38,8 @@ const STOP_TIPS := {
 	"hill": ["High Ground: on the Hillside, Char and the defenses close to the fire reach 5% farther. Its spirits run the long spirals fast.", ["stop:hill"]],
 	"cliff": ["Barren Ledge: Cliff Edge has the fewest trails, so it's a quiet night, but it pays only half Essence.", ["stop:cliff"]],
 	"lake": ["Still Water: the lake heals Char 7 more flame at dawn. Spirits slow to a drift crossing it; watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
-	"swamp": ["The Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
-	"chapel": ["The Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
+	"swamp": ["Bog Toll: the Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
+	"chapel": ["Tithe: the Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
 	"town": ["Scavenging: the Abandoned Town gives a free reroll of the dawn dice. Its spirits stop to read the signposts, so build round the crossroads.", ["stop:town"]],
 }
 
