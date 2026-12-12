@@ -609,7 +609,7 @@ func _wave_cleared() -> void:
 	_moira_drop = -1.0
 	if ambush and mist_mother and wave < 2:   # Moira's fight: she comes in the second wave
 		_show_banner("The weeping grows louder…" + _news())
-		get_tree().create_timer(1.1).timeout.connect(_start_prep)
+		get_tree().create_timer(1.1, false).timeout.connect(_start_prep)   # held while paused
 	elif ambush:
 		phase = Phase.DONE
 		char_unit.set_mood("happy")
@@ -643,7 +643,7 @@ func _wave_cleared() -> void:
 	else:
 		_show_banner("Wave cleared" + _news())
 		var next := _show_lull if wave == Defs.WAVES_PER_NIGHT - 1 else _start_prep
-		get_tree().create_timer(1.1).timeout.connect(next)
+		get_tree().create_timer(1.1, false).timeout.connect(next)   # held while paused
 
 
 ## "  ·  Something New!" once for unlocks earned (not hidden ones) since the
