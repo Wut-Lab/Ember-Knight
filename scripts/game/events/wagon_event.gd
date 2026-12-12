@@ -274,7 +274,7 @@ func _canvas(ci: CanvasItem, time: float, flick: float) -> void:
 			var q := PackedVector2Array([_bow_pt(k, u0), _sag(k, u0), _bow_pt(k + 1, u0),
 				_bow_pt(k + 1, u1), _sag(k, u1), _bow_pt(k, u1)])
 			if hole:   # burned through: the dark inside of the hood, a singed rim still glowing
-				ci.draw_colored_polygon(q, Color("#150f0c"))
+				_strip(ci, q, Color("#150f0c"))
 				ci.draw_polyline(PackedVector2Array([q[0], q[1], q[2]]), Color(EMBER, 0.6 * flick), 1.2, true)
 				continue
 			# Faces up near the crown (moonlit), down at the near side (dark, ember-warm);
@@ -282,7 +282,7 @@ func _canvas(ci: CanvasItem, time: float, flick: float) -> void:
 			var lit := pow(sin((u0 + u1) * 0.5 * PI), 1.5)
 			var col := (CANVAS * (0.3 + 0.7 * lit) * (0.92 + 0.08 * sin(k * 3.1 + j * 1.7))).lerp(EMBER, 0.14 * (1.0 - lit))
 			col.a = 1.0
-			ci.draw_colored_polygon(q, col)
+			_strip(ci, q, col)
 			ci.draw_polyline(PackedVector2Array([q[0], q[1], q[2]]), Color(0, 0, 0, 0.18), 1.0, true)   # the fold between strips
 	for k in range(2, BOWS - 1):   # the bottom hem: sooty and torn into tatters
 		var a := _bow_pt(k, 0.0)
@@ -291,8 +291,17 @@ func _canvas(ci: CanvasItem, time: float, flick: float) -> void:
 			var x0 := a.lerp(b, t / 5.0)
 			var x1 := a.lerp(b, (t + 1) / 5.0)
 			var drop := 4.0 + fposmod(k * 5.3 + t * 3.7, 5.0) + sin(time * 1.6 + t + k) * 0.8
-			ci.draw_colored_polygon(PackedVector2Array([x0, x1, x0.lerp(x1, 0.5) + Vector2(0, drop)]), CANVAS * 0.32)
+			ci.draw_primitive(PackedVector2Array([x0, x1, x0.lerp(x1, 0.5) + Vector2(0, drop)]), PackedColorArray([CANVAS * 0.32]), PackedVector2Array())
 		ci.draw_line(a, b, Color(CHAR, 0.7), 2.0, true)
+
+
+## One strip of cover (6 points: near bow, sag, far bow, then back) as two
+## quads, drawn without triangulation, so a strip squeezed thin at the crown
+## can't fail to draw.
+static func _strip(ci: CanvasItem, q: PackedVector2Array, col: Color) -> void:
+	var c := PackedColorArray([col])
+	ci.draw_primitive(PackedVector2Array([q[0], q[1], q[4], q[5]]), c, PackedVector2Array())
+	ci.draw_primitive(PackedVector2Array([q[1], q[2], q[3], q[4]]), c, PackedVector2Array())
 
 
 ## Where the cover sags between bows k and k + 1 at point u (most at the crown).
@@ -306,7 +315,8 @@ func _canvas_flap(ci: CanvasItem, time: float, flick: float) -> void:
 	var sway := sin(time * 1.3) * 3.0
 	var flap := PackedVector2Array([top, _bow_pt(BOWS - 1, 0.05), Vector2(top.x + 2 + sway, -BED_H + 10),
 		Vector2(top.x - 3 + sway * 0.7, -BED_H + 5), Vector2(top.x - 7 + sway * 0.5, -BED_H + 12), Vector2(top.x - 10 + sway * 0.3, top.y + 12)])
-	ci.draw_colored_polygon(flap, CANVAS * 0.55)
+	for i in range(1, flap.size() - 1):   # a fan from the top: it sways, and a fan can't fail to draw
+		ci.draw_primitive(PackedVector2Array([flap[0], flap[i], flap[i + 1]]), PackedColorArray([CANVAS * 0.55]), PackedVector2Array())
 	ci.draw_polyline(flap.slice(2, 6), Color(EMBER, 0.6 * flick), 1.2, true)
 
 

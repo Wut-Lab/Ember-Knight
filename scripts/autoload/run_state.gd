@@ -34,6 +34,8 @@ var ferry_soaked := false      ## tonight's dice are soaked (Ferryman: forded th
 var ferry_blessed := false     ## tonight Char starts at Kindle level 1 (Ferryman's blessing)
 var coach_haunt := false       ## tonight every wave has extra Wisps (Abandoned Stagecoach)
 var char_burned := false       ## tonight Char deals less damage: he burned his hands (Burned Wagon)
+var fog_tracks := false        ## tonight: +1 gate (Fog Cloud: followed the wheel tracks)
+var fog_lamp := false          ## tonight: an extra die slot in wave 3 (Fog Cloud: lit the lamp)
 var keeper_rerolls := 0        ## tonight: extra rerolls every wave (rested with the Font-Keeper)
 var keeper_first_rerolls := 0  ## tonight: extra rerolls on wave 1 (rested at the Fonts)
 var shrine_curse := false      ## tonight's spirits are tougher (Ember Shrine)
@@ -133,6 +135,8 @@ func new_run() -> void:
 	coach_haunt = false
 	wagon_seen = false
 	char_burned = false
+	fog_tracks = false
+	fog_lamp = false
 	keeper_rerolls = 0
 	keeper_first_rerolls = 0
 	woods_lost = false
@@ -603,6 +607,8 @@ func load_run() -> bool:
 	mist_hurry = false
 	coach_haunt = false
 	char_burned = false
+	fog_tracks = false
+	fog_lamp = false
 	keeper_rerolls = 0
 	keeper_first_rerolls = 0
 	if d.has("rng_seed") and d.has("rng_state"):

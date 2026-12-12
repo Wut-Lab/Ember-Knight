@@ -148,6 +148,8 @@ func _on_stop_chosen(id: String) -> void:
 	Run.shrine_curse = false
 	Run.coach_haunt = false
 	Run.char_burned = false
+	Run.fog_tracks = false
+	Run.fog_lamp = false
 	Run.ferry_soaked = false
 	Run.ferry_blessed = false
 	Run.keeper_rerolls = 0
@@ -184,6 +186,12 @@ func _on_stop_chosen(id: String) -> void:
 		return
 	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
+	_travel(func(): _show(_make_event(ev)))
+
+
+## A road event, marked seen, wired to go on to the Merchant or the loadout
+## when it's done (or first to the wreck a Fog Cloud's wheel tracks led to).
+func _make_event(ev: Script) -> Control:
 	if ev == ShrineEvent:
 		Run.shrine_seen = true
 	if ev == CoachEvent:
@@ -201,8 +209,12 @@ func _on_stop_chosen(id: String) -> void:
 	e.done.connect(func(ambush: bool):
 		_ambush = ambush
 		_mist = ambush and e.get("mist_fight") == true
-		_merchant_or_loadout())
-	_travel(func(): _show(e))
+		var wreck: String = str(e.get("wreck")) if e.get("wreck") != null else ""
+		if wreck != "":
+			_show(_make_event(_event_by_name(wreck)))
+		else:
+			_merchant_or_loadout())
+	return e
 
 
 ## "Traveling...": a tip on the road (once a night, right after the stop is
@@ -300,7 +312,7 @@ func _on_ambush_over(survived: bool) -> void:
 		d.continued.connect(_start_battle)
 		_show(d)
 		return
-	Run.heal(Defs.CAMP_HEAL)
+	Profile.add_essence(Defs.fog_call_essence(Run.night))   # Call into the Fog: the ambush pays
 	_start_battle()
 
 

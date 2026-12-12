@@ -1,34 +1,83 @@
 extends "res://scripts/game/events/road_event.gd"
-## Road event: Fog Cloud. Press On risks a pothole; Make Camp Early heals but
-## may draw a Mist Wisp ambush.
+## Road event: Fog Cloud (repeatable). Follow the Wheel Tracks for an extra
+## gate (sometimes they end at a wreck, whose event follows), Light the Lamp
+## for an extra die in wave 3, or Call into the Fog: a lost spirit's gift, or a
+## Mist Wisp ambush that pays Essence.
+
+const Board := preload("res://scripts/game/battle/board.gd")
+
+var wreck := ""   ## the event the wheel tracks led to ("coach" / "wagon"), read by the run screen
 
 
 func _ready() -> void:
+	var lamp := ceili(Run.max_flame * Defs.LAMP_COST)
 	_build("Fog Cloud", Color("#bcd2ff"), "A thick fog rolls over the road. Something drifts inside it.", [
-		["Press On", "Drive through blind. The stagecoach may hit a pothole (%d%%: −%d flame)."
-			% [roundi(Defs.POTHOLE_CHANCE * 100), roundi(Defs.POTHOLE_DAMAGE)], _press_on],
-		["Make Camp Early", "Rest until it clears (+%d flame). Mist Wisps may find you first (%d%%)."
-			% [roundi(Defs.CAMP_HEAL), roundi(Defs.AMBUSH_CHANCE * 100)], _make_camp],
+		["Follow the Wheel Tracks", ("Fresh ruts lead off through the fog. Reach camp early: +1 gate tonight."
+			if Board.fork_count(Run.current_stop(), Run.layout_seed) > 0 else
+			"Fresh ruts lead off through the fog. Reach camp early and rest (+%d flame)." % roundi(Defs.TRACKS_HEAL))
+			+ ("\nSomeone else came this way..." if not (Run.coach_seen and Run.wagon_seen) else ""), _follow],
+		["Light the Lamp", "Burn %d flame to light the way. Tonight's third wave: an extra die slot, holding a %s."
+			% [lamp, Defs.DICE[Defs.LAMP_DIE]["name"]], _light.bind(lamp)],
+		["Call into the Fog", "Something might answer. A lost spirit with a gift, or Mist Wisps (a fight for Essence).", _call],
 	])
 
 
-func _press_on() -> void:
-	if Run.rng.randf() < Defs.POTHOLE_CHANCE:
-		Run.flame = maxf(1.0, Run.flame - Defs.POTHOLE_DAMAGE)
-		AudioDirector.play_sfx("hurt", -2.0)
-		_result("Thunk! The stagecoach hits a pothole (−%d flame)." % roundi(Defs.POTHOLE_DAMAGE))
+func _follow() -> void:
+	var text := "You follow the ruts and reach camp early, "
+	if Board.fork_count(Run.current_stop(), Run.layout_seed) > 0:
+		Run.fog_tracks = true
+		text += "with time to cobble an extra gate (+1 gate tonight)."
 	else:
-		_result("The wheels find the road. You come through the fog unharmed.")
+		Run.heal(Defs.TRACKS_HEAL)
+		text += "with time to rest (+%d flame)." % roundi(Defs.TRACKS_HEAL)
+	var wrecks := []
+	if not Run.coach_seen:
+		wrecks.append("coach")
+	if not Run.wagon_seen:
+		wrecks.append("wagon")
+	if not wrecks.is_empty() and Run.rng.randf() < Defs.TRACKS_WRECK_CHANCE:
+		wreck = wrecks[Run.rng.randi() % wrecks.size()]
+		text += "\nBut first, where the tracks end, a shape looms out of the fog..."
+		_result(text, false, "Take a Look", "See what's waiting at the end of the tracks.")
+		return
+	_result(text)
 
 
-func _make_camp() -> void:
-	if Run.rng.randf() < Defs.AMBUSH_CHANCE:
-		_result("Mist Wisps drift out of the fog toward your camp!", true, "Defend the Camp", "One wave, Mist Wisps only.")
-	else:
-		Run.heal(Defs.CAMP_HEAL)
-		_result("A quiet rest. The fog lifts by nightfall (+%d flame)." % roundi(Defs.CAMP_HEAL))
+func _light(cost: int) -> void:
+	Run.flame = maxf(1.0, Run.flame - cost)
+	Run.fog_lamp = true
+	AudioDirector.play_sfx("chime", -6.0)
+	_result("The lamp burns bright and steady. Its light will still be with you when the night is darkest (wave 3: +1 %s)."
+		% Defs.DICE[Defs.LAMP_DIE]["name"])
 
 
+func _call() -> void:
+	if Run.rng.randf() >= Defs.CALL_GIFT_CHANCE:
+		_result("Mist Wisps drift out of the fog toward your voice!", true, "Fight Them Off",
+			"One wave, Mist Wisps only. Banish them for +%d Essence." % Defs.fog_call_essence(Run.night))
+		return
+	Run.heal(Defs.CALL_HEAL)
+	var die: Dictionary = Defs.DICE[Defs.CALL_DIE]
+	if Run.copies(Defs.CALL_DIE) >= Defs.MAX_DIE_COPIES:
+		_result("A lost spirit drifts close and warms itself by your fire, then fades (+%d flame)." % roundi(Defs.CALL_HEAL))
+		return
+	_reoffer("A lost spirit drifts close and warms itself by your fire (+%d flame). It holds out something grey with ash: a %s."
+		% [roundi(Defs.CALL_HEAL), die["name"]], [
+		["Take the %s" % die["name"], "New die:  %s." % DawnScreen._tally(die["faces"]), _take_gift],
+		["Leave It", "Thank the spirit, and let it keep its gift.", _leave_gift],
+	])
+
+
+func _take_gift() -> void:
+	Run.pool.append(Defs.CALL_DIE)
+	_result("You take the %s. The spirit smiles, and is gone." % Defs.DICE[Defs.CALL_DIE]["name"])
+
+
+func _leave_gift() -> void:
+	_result("The spirit bows its head and drifts back into the fog.")
+
+
+const DawnScreen := preload("res://scripts/game/screens/dawn_screen.gd")
 const MIST := Color("#bcd2ff")
 
 

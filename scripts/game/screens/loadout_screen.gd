@@ -284,7 +284,8 @@ func _gate_card() -> Button:
 		_text(ci, "Cobble Gates", Vector2(82, 30), 116, 17, Style.FG, HORIZONTAL_ALIGNMENT_LEFT)
 		ci.draw_multiline_string(Style.BODY_MEDIUM, Vector2(82, 50), "%d fork%s tonight. Trade a slot for +%d gate." % [_forks, "" if _forks == 1 else "s", Defs.GATES_PER_SLOT],
 			HORIZONTAL_ALIGNMENT_LEFT, 112, 13, 3, Style.MUTE)
-		_text(ci, "In use" if used else "%d gate free" % Defs.GATES_FREE, Vector2(82, 98), 116, 15,
+		var free := Defs.GATES_FREE + (1 if Run.fog_tracks else 0)   # Fog Cloud: wheel tracks
+		_text(ci, "In use" if used else "%d gate%s free" % [free, "" if free == 1 else "s"], Vector2(82, 98), 116, 15,
 			Style.ACCENT if used else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 	b.add_child(art)
 	return b

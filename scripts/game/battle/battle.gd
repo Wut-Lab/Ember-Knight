@@ -338,7 +338,7 @@ func _layout() -> void:
 func _start_prep() -> void:
 	phase = Phase.PREP
 	if wave == 0:
-		_gates_left = Run.gates if Defs.has_forks(Run.current_stop()) else 0
+		_gates_left = (Run.gates + (1 if Run.fog_tracks and not ambush else 0)) if Defs.has_forks(Run.current_stop()) else 0   # Fog Cloud: wheel tracks
 	fighting = false
 	char_unit.set_mood("open")
 	_rerolls = mini(Defs.MAX_REROLLS, Defs.REROLLS_PER_WAVE + Run.bonus_rerolls)
@@ -369,14 +369,17 @@ func _start_prep() -> void:
 	_hella_left = (Defs.FLIER_HOUND_SCARES if Run.cheered("hound") else Defs.HOUND_SCARES) if Run.has_rider("hound") else 0
 	if wave == 0:
 		member_react("cook")   # Carson's stew is on for the night
-	var n: int = Run.dice.size()
+	var faces_in: Array = Run.dice.duplicate()
+	if Run.fog_lamp and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:   # Fog Cloud: the lamp's extra die
+		faces_in.append(Array(Defs.DICE[Defs.LAMP_DIE]["faces"]).duplicate())
+	var n: int = faces_in.size()
 	for d in _dice:
 		d.queue_free()
 	_dice.clear()
 	for i in n:
 		var d := DieView.new()
 		d.index = i
-		d.faces = Run.dice[i]
+		d.faces = faces_in[i]
 		d.tapped.connect(_on_die_tapped)
 		d.drag_started.connect(_on_drag_started)
 		d.drag_moved.connect(_on_drag_moved)
@@ -610,7 +613,7 @@ func _wave_cleared() -> void:
 	elif ambush:
 		phase = Phase.DONE
 		char_unit.set_mood("happy")
-		_show_banner("The mist lifts  ·  +%d flame" % roundi(Defs.MIST_HEAL if mist_mother else Defs.CAMP_HEAL) + _news())
+		_show_banner(("The mist lifts  ·  +%d flame" % roundi(Defs.MIST_HEAL) if mist_mother else "The mist lifts  ·  +%d Essence" % Defs.fog_call_essence(Run.night)) + _news())
 		AudioDirector.play_sfx("chime", -2.0)
 		get_tree().create_timer(2.0).timeout.connect(func(): night_over.emit(true))
 	elif wave >= Defs.WAVES_PER_NIGHT:
@@ -3029,6 +3032,8 @@ func _update_hud() -> void:
 		_wave_label.text += "  ·  Lost Passengers"
 	if Run.char_burned and not ambush:
 		_wave_label.text += "  ·  Burned Hands"
+	if Run.fog_lamp and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
+		_wave_label.text += "  ·  Lamplight"
 	if Run.ferry_soaked and not ambush and wave < 2:
 		_wave_label.text += "  ·  Soaked Dice"
 	if Run.ferry_blessed and not ambush:

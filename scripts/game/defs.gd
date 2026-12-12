@@ -1799,12 +1799,27 @@ const GATE_COOLDOWN := 4.0
 # ------------------------------------------------------------ road events
 ## From night 2 on, after the player picks a stop: EVENT_CHANCE that a road
 ## event happens, then one is picked at random from the pool (Fog Cloud is
-## repeatable; Ember Shrine and Abandoned Stagecoach happen once per run).
+## repeatable; Ember Shrine, Abandoned Stagecoach and Burned Wagon happen once
+## per run).
 const EVENT_CHANCE := 0.3
-const POTHOLE_CHANCE := 0.33   ## Press On: the stagecoach hits a pothole
-const POTHOLE_DAMAGE := 8.0
-const AMBUSH_CHANCE := 0.5     ## Make Camp Early: Mist Wisps find the camp
-const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
+
+## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
+## with no forks, TRACKS_HEAL flame instead), and TRACKS_WRECK_CHANCE that the
+## tracks end at a wreck not yet seen (the Abandoned Stagecoach or the Burned
+## Wagon, even odds), whose event follows. Light the Lamp: pay LAMP_COST of max
+## flame for an extra die slot in wave 3 tonight, holding a LAMP_DIE. Call into
+## the Fog: CALL_GIFT_CHANCE that a lost spirit heals CALL_HEAL and offers a
+## CALL_DIE (yours to refuse), else a Mist Wisp ambush paying CALL_ESSENCE + the
+## leg's number x CALL_ESSENCE_LEG Essence.
+const TRACKS_HEAL := 6.0
+const TRACKS_WRECK_CHANCE := 0.4
+const LAMP_COST := 0.1
+const LAMP_DIE := "steam"
+const CALL_GIFT_CHANCE := 0.5
+const CALL_HEAL := 8.0
+const CALL_DIE := "ashen_vent"
+const CALL_ESSENCE := 3
+const CALL_ESSENCE_LEG := 2
 
 
 ## Friendly events: a connected pair, once per run each, either order. Neither
@@ -1814,8 +1829,9 @@ const CAMP_HEAL := 10.0        ## Make Camp Early always ends with this
 const FRIENDLY_LIVE := ["fonts", "keeper"]
 ## Fog Cloud's draw weight (Moira needs it first). Retune with MIST_WEIGHT
 ## whenever the event pool changes, to keep Moira at ~15% of runs:
-## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25.
-const FOG_WEIGHT := 1.5
+## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25;
+## + Burned Wagon 1.75 / 4.75.
+const FOG_WEIGHT := 1.75
 
 ## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
 ## boss. Offer FONT_COST flame at one: that boss leaves the final pool for the
@@ -1895,7 +1911,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 4.25  ## with FOG_WEIGHT: ~15% of runs meet Moira
+const MIST_WEIGHT := 4.75  ## with FOG_WEIGHT: ~15% of runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight
@@ -1941,6 +1957,11 @@ const MINE_OATH := "heart_of_the_mine"
 const MINE_OVERFLOW := 0.5       ## Heart of the Mine: share of overflow healing that raises max flame
 const MINE_MAX_BONUS := 30.0     ## ...up to this much over the run
 const MINE_ASH_HEAL := 2.0       ## ...and each Ashes showing at wave start heals this
+
+
+## Call into the Fog: Essence for beating its Mist Wisp ambush.
+static func fog_call_essence(night: int) -> int:
+	return CALL_ESSENCE + CALL_ESSENCE_LEG * (leg_of(night) + 1)
 
 
 ## The Fog Cloud ambush: one wave of Mist Wisps, as many as the night's first wave.
