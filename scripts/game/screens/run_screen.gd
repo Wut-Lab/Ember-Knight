@@ -15,6 +15,7 @@ const FogEvent := preload("res://scripts/game/events/fog_event.gd")
 const ShrineEvent := preload("res://scripts/game/events/shrine_event.gd")
 const CoachEvent := preload("res://scripts/game/events/coach_event.gd")
 const WagonEvent := preload("res://scripts/game/events/wagon_event.gd")
+const WidowEvent := preload("res://scripts/game/events/widow_event.gd")
 const FerryEvent := preload("res://scripts/game/events/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/events/woods_event.gd")
 const MineEvent := preload("res://scripts/game/events/mine_event.gd")
@@ -154,10 +155,12 @@ func _on_stop_chosen(id: String) -> void:
 	Run.ferry_blessed = false
 	Run.keeper_rerolls = 0
 	Run.keeper_first_rerolls = 0
-	# Road events from night 2 on: one roll for whether an event happens, then
-	# one picked at random from the pool (once-per-run events drop out once seen).
+	# Road events from night 2 on: one roll for whether an event happens (more
+	# likely after quiet nights), then one picked at random from the pool
+	# (once-per-run events drop out once seen).
 	var events := []
-	if Run.night > 0 and Run.rng.randf() < Defs.STOPS[id].get("event_chance", Defs.EVENT_CHANCE):   # Old Road: Well Travelled
+	var chance: float = Defs.STOPS[id].get("event_chance", Defs.EVENT_CHANCE) + Defs.EVENT_PITY * Run.quiet_nights   # Old Road: Well Travelled
+	if Run.night > 0 and Run.rng.randf() < chance:
 		events.append(FogEvent)
 		events.append(FerryEvent)
 		events.append(WoodsEvent)
@@ -168,6 +171,8 @@ func _on_stop_chosen(id: String) -> void:
 			events.append(CoachEvent)
 		if not Run.wagon_seen:
 			events.append(WagonEvent)
+		if not Run.widow_seen and _can_fuse():   # fusing leaves one die fewer: keep enough for tonight's slots
+			events.append(WidowEvent)
 		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
 		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
 				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
@@ -181,6 +186,8 @@ func _on_stop_chosen(id: String) -> void:
 		var forced = FRIENDLY.get(pick, MERCHANTS.get(pick, _event_by_name(pick)))
 		if forced != null:
 			events = [forced]
+	if Run.night > 0:
+		Run.quiet_nights = 0 if not events.is_empty() else Run.quiet_nights + 1
 	if events.is_empty():
 		_travel(_merchant_or_loadout)
 		return
@@ -198,6 +205,8 @@ func _make_event(ev: Script) -> Control:
 		Run.coach_seen = true
 	if ev == WagonEvent:
 		Run.wagon_seen = true
+	if ev == WidowEvent:
+		Run.widow_seen = true
 	if ev == FogEvent:
 		Run.fog_seen = true
 	if ev == WeepEvent:
@@ -243,9 +252,16 @@ func _merchant_or_loadout() -> void:
 
 
 ## Testing (--event=<name>): the road event script for a short name.
+## The Forge Widow needs two plain dice of different kinds, and a bag that
+## still fills tonight's slots once two dice become one.
+func _can_fuse() -> bool:
+	var kinds := Run.bag_kinds().filter(func(id): return not Run.is_modified(id))
+	return kinds.size() >= 2 and Run.pool.size() > Defs.dice_slots(Run.night)
+
+
 func _event_by_name(n: String):
 	return {"fog": FogEvent, "shrine": ShrineEvent, "coach": CoachEvent, "ferry": FerryEvent,
-		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent}.get(n)
+		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent, "widow": WidowEvent}.get(n)
 
 
 func _to_loadout() -> void:

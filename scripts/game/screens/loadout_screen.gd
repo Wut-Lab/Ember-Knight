@@ -304,7 +304,8 @@ func _bag_card(id: String) -> Button:
 	var used := _slots.count(id)
 	var have := Run.owned(id)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 112 + _extra)
+	var owned_kinds: Array = [Run.die_base(id)] + ([Run.fused[id]["other"]] if Run.fused.has(id) else [])   # a fused die: both its kinds
+	b.custom_minimum_size = Vector2(200, 112 + _extra + OWNED_LINE * (owned_kinds.size() - 1))
 	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func():
 		var empty := _slots.find("")
@@ -339,16 +340,20 @@ func _bag_card(id: String) -> Button:
 		_text(ci, "In use %d  ·  %d left" % [used, have - used], Vector2(82, 86), 116, 15,
 			Style.ACCENT if used > 0 else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 		# Copies of its kind owned against the cap, modified ones included: a die
-		# leaves the Dawn Offerings at MAX_DIE_COPIES.
-		var kind := Run.copies(Run.die_base(id))
-		var capped := kind >= Defs.MAX_DIE_COPIES
-		_text(ci, ("Owned %d / %d" % [kind, Defs.MAX_DIE_COPIES]) if kind <= Defs.MAX_DIE_COPIES else "Owned %d" % kind,
-			Vector2(82, 104), 116, 15, Style.MUTE.lerp(Style.ACCENT, 0.5) if capped else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
+		# leaves the Dawn Offerings at MAX_DIE_COPIES. A fused die counts for
+		# both of its kinds, so it gets a line for each ("Blazing 1 / 3").
+		for k in owned_kinds.size():
+			var n := Run.copies(owned_kinds[k])
+			var capped := n >= Defs.MAX_DIE_COPIES
+			var label: String = "Owned" if owned_kinds.size() == 1 else Defs.DICE[owned_kinds[k]]["name"].trim_suffix(" Die")
+			_text(ci, ("%s %d / %d" % [label, n, Defs.MAX_DIE_COPIES]) if n <= Defs.MAX_DIE_COPIES else "%s %d" % [label, n],
+				Vector2(82, 104 + OWNED_LINE * k), 116, 15, Style.MUTE.lerp(Style.ACCENT, 0.5) if capped else Style.MUTE, HORIZONTAL_ALIGNMENT_LEFT)
 	b.add_child(art)
 	return b
 
 
 const NAME_LINE := 20.0
+const OWNED_LINE := 18.0   ## a fused die's second "Owned" line
 
 
 ## A die name split into lines that fit a bag card (at most two).

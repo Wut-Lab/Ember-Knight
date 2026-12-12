@@ -1081,7 +1081,12 @@ const UNIQUE_EARLY_CHANCE := 0.02
 
 ## Up to DAWN_DICE die kinds, leaving out any owned MAX_DIE_COPIES times.
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, n: int = DAWN_DICE) -> Array:
-	dice_owned = dice_owned.map(func(x): return str(x).get_slice("~", 0))   # dusted dice count as their kind
+	var kinds := []   # dusted and charred dice count as their kind, a fused one as both of its
+	for x in dice_owned:
+		kinds.append(str(x).get_slice("~", 0))
+		if Run.fused.has(x):
+			kinds.append(Run.fused[x]["other"])
+	dice_owned = kinds
 	var pool := []
 	for id in DICE:
 		if dice_owned.count(id) < MAX_DIE_COPIES and not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
@@ -1800,8 +1805,12 @@ const GATE_COOLDOWN := 4.0
 ## From night 2 on, after the player picks a stop: EVENT_CHANCE that a road
 ## event happens, then one is picked at random from the pool (Fog Cloud is
 ## repeatable; Ember Shrine, Abandoned Stagecoach and Burned Wagon happen once
-## per run).
+## per run). Each night that passes with no road event adds EVENT_PITY to the
+## next night's chance, until one comes (Run.quiet_nights), so the road is
+## never quiet for long: about 4.8 events a full run, the longest quiet
+## stretch about 3 nights.
 const EVENT_CHANCE := 0.3
+const EVENT_PITY := 0.1
 
 ## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
 ## with no forks, TRACKS_HEAL flame instead), and TRACKS_WRECK_CHANCE that the
@@ -1830,7 +1839,9 @@ const FRIENDLY_LIVE := ["fonts", "keeper"]
 ## Fog Cloud's draw weight (Moira needs it first). Retune with MIST_WEIGHT
 ## whenever the event pool changes, to keep Moira at ~15% of runs:
 ## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25;
-## + Burned Wagon 1.75 / 4.75.
+## + Burned Wagon 1.75 / 4.75; with EVENT_PITY 0.1 (more events, so Moira's
+## condition is met more often) and the Forge Widow, 1.75 / 2.5 keeps her
+## at about 17% of full runs.
 const FOG_WEIGHT := 1.75
 
 ## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
@@ -1880,6 +1891,14 @@ const WAGON_DICE := 3
 const WAGON_BURN := 0.75
 const WAGON_SALVAGE := 3
 
+## The Forge Widow: at most once per run, and only while the bag holds more
+## dice than tonight's slots (fusing leaves one fewer). She welds two plain
+## dice of different kinds into one: for each pair of opposite faces (1-6,
+## 2-5, 3-4) you choose which die gives it, then one face of the result that
+## isn't Ashes cracks into a Cinder Spitter (your pick). The fused die is its
+## own bag entry and counts toward the 3-copy rule for both kinds.
+const WIDOW_PAIRS := [[0, 5], [1, 4], [2, 3]]
+
 ## The Ferryman's Toll (repeatable): pay FERRY_FLAME, trade a die for a random
 ## one "the river took", or ford the river (soaked dice: no rerolls in wave 1,
 ## at most FERRY_SOAKED_W2 in wave 2). Whatever you pick, FERRY_BLESS_CHANCE
@@ -1911,7 +1930,7 @@ const MINE_CAVE_IN := 10.0
 ## the Fog Cloud has come): seek Moira out for a two-wave fight before the night
 ## (Mist Wisps, then Moira and an escort), or hurry past and every spirit
 ## tonight is MIST_HURRY faster. Drawn MIST_WEIGHT times as often as others.
-const MIST_WEIGHT := 4.75  ## with FOG_WEIGHT: ~15% of runs meet Moira
+const MIST_WEIGHT := 2.5  ## with FOG_WEIGHT: ~17% of full runs meet Moira
 const MIST_HURRY := 1.1
 const MIST_HEAL := 25.0          ## after the fight, before the night
 const MIST_OFFER := 2            ## Mist dice and Mist Oaths offered after the fight

@@ -22,6 +22,8 @@ var gates := 1                ## gates Char can cobble tonight (Defs.GATES_FREE,
 var layout_seed := 0           ## tonight's battle map, rolled when the stop is chosen
 var coach_seen := false        ## the Abandoned Stagecoach shows up once per run
 var wagon_seen := false        ## the Burned Wagon shows up once per run
+var widow_seen := false        ## the Forge Widow shows up once per run
+var quiet_nights := 0          ## nights in a row with no road event (each adds Defs.EVENT_PITY)
 var fog_seen := false          ## the Fog Cloud has come this run (Moira's event needs it)
 var moira_seen := false        ## A Weeping in the Mist shows up once per run
 var friends_met: Array = []    ## friendly event ids met this run (each once per run)
@@ -56,6 +58,7 @@ var kit := ""                  ## Defs.KITS id picked at the start ("" = Default
 var merchant_again := -1      ## the night of the Merchant's second visit (-1: none booked)
 var dust := {}                 ## Moth Dust: "<die id>~<n>" (its own bag slot) -> face indices dusted (a "+" each, max 2)
 var charred := {}              ## Burned Wagon: "<die id>~<n>" (its own bag slot) -> the face index cracked to a Cinder face
+var fused := {}                ## Forge Widow: "<die id>~<n>" -> {"other": the second die's kind, "faces": its 6 faces}
 var essence_earned := 0        ## Essence earned this run (History)
 var best_wave := 0             ## most spirits banished in one wave this run (History)
 var fell_to := ""              ## the last spirit kind to hurt the fire (History: what put it out)
@@ -124,6 +127,7 @@ func new_run() -> void:
 	essence_earned = 0
 	dust = {}
 	charred = {}
+	fused = {}
 	merchant_again = -1
 	best_wave = 0
 	fell_to = ""
@@ -134,6 +138,8 @@ func new_run() -> void:
 	coach_seen = false
 	coach_haunt = false
 	wagon_seen = false
+	widow_seen = false
+	quiet_nights = 0
 	char_burned = false
 	fog_tracks = false
 	fog_lamp = false
@@ -241,9 +247,10 @@ func owned(id: String) -> int:
 	return pool.count(id)
 
 
-## Dice of this kind in the bag, dusted copies included (the 3-copy rule).
+## Dice of this kind in the bag, dusted copies included (the 3-copy rule). A
+## fused die counts for both kinds it was made from.
 func copies(kind: String) -> int:
-	return pool.filter(func(x): return die_base(x) == kind).size()
+	return pool.filter(func(x): return die_base(x) == kind or fused.get(x, {}).get("other", "") == kind).size()
 
 
 ## A bag entry's die kind: "torch~2" (a dusted Torchbearer Die) -> "torch".
@@ -251,9 +258,10 @@ static func die_base(id: String) -> String:
 	return id.get_slice("~", 0)
 
 
-## A bag entry's faces, a Burned Wagon crack and Moth Dust included.
+## A bag entry's faces: a Forge Widow fusion, a Burned Wagon crack and Moth
+## Dust included.
 func die_faces(id: String) -> Array:
-	var faces: Array = Array(Defs.DICE.get(die_base(id), {}).get("faces", [])).duplicate()
+	var faces: Array = Array(fused[id]["faces"] if fused.has(id) else Defs.DICE.get(die_base(id), {}).get("faces", [])).duplicate()
 	if charred.has(id):
 		faces[int(charred[id])] = "cinder"
 	for i in dust.get(id, []):
@@ -263,14 +271,18 @@ func die_faces(id: String) -> Array:
 
 ## A bag entry's name: "Torchbearer Die+" once dusted, "++" twice;
 ## "Charred Torchbearer Die" from the Burned Wagon.
+## "Blazing–Mason Die" from the Forge Widow (two lines on a bag card).
 func die_name(id: String) -> String:
-	return ("Charred " if charred.has(id) else "") + Defs.DICE[die_base(id)]["name"] + "+".repeat(dust.get(id, []).size())
+	var name: String = Defs.DICE[die_base(id)]["name"]
+	if fused.has(id):
+		name = "%s–%s" % [name.trim_suffix(" Die"), Defs.DICE[fused[id]["other"]]["name"]]
+	return ("Charred " if charred.has(id) else "") + name + "+".repeat(dust.get(id, []).size())
 
 
 ## A bag entry changed from its kind (dusted or charred): it has its own slot,
 ## and the dice screen lists it under Modified Dice.
 func is_modified(id: String) -> bool:
-	return dust.has(id) or charred.has(id)
+	return dust.has(id) or charred.has(id) or fused.has(id)
 
 
 ## Unique bag entries, in the game's die order (dusted copies after their kind).
@@ -312,10 +324,22 @@ func add_charred(kind: String, face: int) -> String:
 	return tag
 
 
+## Forge Widow: plain dice `a` and `b` leave the bag and a fused die with these
+## faces takes their place (its own entry, named for both). Returns its id.
+func add_fused(a: String, b: String, faces: Array) -> String:
+	for id in [a, b]:
+		pool.erase(id)
+		loadout.erase(id)
+	var tag := _new_tag(a)
+	fused[tag] = {"other": b, "faces": faces}
+	pool.append(tag)
+	return tag
+
+
 ## An unused bag id for a modified copy of this kind: "torch~1", "torch~2", ...
 func _new_tag(kind: String) -> String:
 	var n := 1
-	while ("%s~%d" % [kind, n]) in pool or dust.has("%s~%d" % [kind, n]) or charred.has("%s~%d" % [kind, n]):
+	while ("%s~%d" % [kind, n]) in pool or dust.has("%s~%d" % [kind, n]) or charred.has("%s~%d" % [kind, n]) or fused.has("%s~%d" % [kind, n]):
 		n += 1
 	return "%s~%d" % [kind, n]
 
@@ -505,7 +529,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust", "merchant_again", "charred", "wagon_seen"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust", "merchant_again", "charred", "wagon_seen", "fused", "widow_seen", "quiet_nights"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -569,6 +593,7 @@ func load_run() -> bool:
 	nights_survived = int(d["nights_survived"])
 	dust = Dictionary(d.get("dust", {}))
 	charred = Dictionary(d.get("charred", {}))
+	fused = Dictionary(d.get("fused", {}))
 	merchant_again = int(d.get("merchant_again", -1))
 	if d.has("purse"):
 		Profile.purse = int(d["purse"])
@@ -600,6 +625,8 @@ func load_run() -> bool:
 	shrine_curse = false
 	coach_seen = bool(d.get("coach_seen", false))
 	wagon_seen = bool(d.get("wagon_seen", false))
+	widow_seen = bool(d.get("widow_seen", false))
+	quiet_nights = int(d.get("quiet_nights", 0))
 	fog_seen = bool(d.get("fog_seen", false))
 	moira_seen = bool(d.get("moira_seen", false))
 	friends_met = Array(d.get("friends_met", []))
