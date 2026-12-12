@@ -16,6 +16,7 @@ signal shed(spirit)             ## Ana sheds a scatter of Ash Wisps
 signal summoned(spirit, count)   ## Helio calls up Midnight Sun Rays   ## a Charged Wisp hits the fire from range
 
 const Defs := preload("res://scripts/game/defs.gd")
+const Board := preload("res://scripts/game/battle/board.gd")
 const Style := preload("res://scripts/ui/ui_style.gd")
 
 var kind := "wisp"
@@ -1685,45 +1686,23 @@ func _draw_mail(s: float, coif: PackedVector2Array, alpha: float) -> void:
 				x += dx
 			y += dy
 			row += 1
-	var r := Rect2(-1.6 * s, -1.6 * s, 3.2 * s, 3.0 * s)
-	var tex := _baked_mail("sh%.1f" % s, r, func(ci: CanvasItem): _sheldon_rings(ci, s, 1.0))
-	if tex:
-		draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+	draw_mesh(_mail_mesh("sh%.1f" % s, func(ci): _sheldon_rings(ci, s, 1.0)), null, Transform2D.IDENTITY, Color(1, 1, 1, alpha))
 
 
 
-var _bakes := {}   ## key -> [SubViewport, frames until rendered]
+var _mail_meshes := {}   ## key -> ArrayMesh
 
-## Detail that never changes (a boss's chainmail: hundreds of rings) is drawn
-## once into a texture, at 2x for sharpness, then shown as a single image.
-## Returns null for the few frames until it has rendered (bosses fade in then).
-func _baked_mail(key: String, rect: Rect2, fn: Callable) -> Texture2D:
-	if not _bakes.has(key):
-		if _bakes.size() >= 4:   # resized a lot: start over
-			for k in _bakes:
-				_bakes[k][0].queue_free()
-			_bakes.clear()
-		var vp := SubViewport.new()
-		vp.disable_3d = true
-		vp.transparent_bg = true
-		vp.size = Vector2i(ceili(rect.size.x * 2.0), ceili(rect.size.y * 2.0))
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		var n := Node2D.new()
-		n.scale = Vector2(2, 2)
-		n.position = -rect.position * 2.0
-		n.draw.connect(func(): fn.call(n))
-		vp.add_child(n)
-		add_child.call_deferred(vp)
-		_bakes[key] = [vp, 3]
-		return null
-	var b: Array = _bakes[key]
-	if b[1] > 0:
-		b[1] -= 1
-		return null
-	return b[0].get_texture()
+## Detail that never changes (a boss's chainmail: hundreds of rings) is built
+## once into a mesh, then drawn each frame as a single draw.
+func _mail_mesh(key: String, fn: Callable) -> ArrayMesh:
+	if not _mail_meshes.has(key):
+		if _mail_meshes.size() >= 4:   # resized a lot: start over
+			_mail_meshes.clear()
+		_mail_meshes[key] = Board.Painter.to_mesh(fn)
+	return _mail_meshes[key]
 
 
-func _sheldon_rings(ci: CanvasItem, s: float, alpha: float) -> void:
+func _sheldon_rings(ci: Object, s: float, alpha: float) -> void:
 	var light := Vector2(-0.5, -0.86)
 	for m in _mail:
 		var p: Vector2 = m[0]
@@ -1736,13 +1715,13 @@ func _sheldon_rings(ci: CanvasItem, s: float, alpha: float) -> void:
 		var c := p * s
 		var rx := s * 0.056 * edge
 		var ry := s * 0.042
-		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is baked once
+		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is built once
 		_mail_ring(ci, c, rx, ry, tilt, lit, glint, s, alpha)
 
 
 ## One mail ring, lit by `lit` (0..1): a solid steel ring with its hole punched
 ## through, a lit upper wire, a shadowed underside, a dark outline and a glint.
-func _mail_ring(ci: CanvasItem, c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
+func _mail_ring(ci: Object, c: Vector2, rx: float, ry: float, tilt: float, lit: float, glint: float, s: float, alpha: float) -> void:
 	var steel := Color(0.2, 0.21, 0.24).lerp(Color(0.72, 0.74, 0.79), lit)
 	# A solid steel ring with its hole punched through (dark), the hole set a
 	# little low so the ring's upper wire looks thicker (seen from above).
@@ -1901,15 +1880,12 @@ func _draw_hounskull(s: float, f: float, alpha: float) -> void:
 				rx += 0.11
 			ry += 0.08
 			row += 1
-	var mr := Rect2(-1.8 * s, -0.7 * s, 3.6 * s, 1.9 * s)
-	var mtex := _baked_mail("mo%.1f/%d" % [s, int(f)], mr, func(ci: CanvasItem): _monty_rings(ci, s, o, 1.0))
-	if mtex:
-		draw_texture_rect(mtex, mr, false, Color(1, 1, 1, alpha))
+	draw_mesh(_mail_mesh("mo%.1f/%d" % [s, int(f)], func(ci): _monty_rings(ci, s, o, 1.0)), null, Transform2D.IDENTITY, Color(1, 1, 1, alpha))
 
 	_monty_after_mail(s, h, H, alpha, av, ink, steel, steel_dk, steel_lt, f)
 
 
-func _monty_rings(ci: CanvasItem, s: float, o: Vector2, alpha: float) -> void:
+func _monty_rings(ci: Object, s: float, o: Vector2, alpha: float) -> void:
 	var light := Vector2(-0.5, -0.86)
 	for m in _mail:
 		var p: Vector2 = m[0]
@@ -1919,7 +1895,7 @@ func _monty_rings(ci: CanvasItem, s: float, o: Vector2, alpha: float) -> void:
 		lit *= lerpf(1.0, 0.72, clampf((ry - 0.8) / 0.6, 0.0, 1.0))   # darker as it falls
 		var edge := clampf(1.0 - pow(absf(p.x - o.x / s) / 1.25, 4.0), 0.4, 1.0)   # side-on where it wraps round him
 		var tilt := 0.45 if int(m[1]) % 2 == 0 else -0.45
-		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is baked once
+		var glint := 0.5 + 0.5 * sin(p.x * 3.0 - p.y * 4.0)   # fixed: the mail is built once
 		_mail_ring(ci, p * s, s * 0.06 * edge, s * 0.046, tilt, lit, glint, s, alpha)
 
 
