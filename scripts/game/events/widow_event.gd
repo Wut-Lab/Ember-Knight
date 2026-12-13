@@ -21,9 +21,9 @@ func _ready() -> void:
 	])
 
 
-## Plain bag dice (no dust, crack or weld), one entry per kind.
+## Bag dice she can weld (plain or Stitched: no dust, crack or weld), one entry per kind.
 func _plain() -> Array:
-	return Run.bag_kinds().filter(func(id): return not Run.is_modified(id))
+	return Run.bag_kinds().filter(Run.fusable)
 
 
 func _pick_first() -> void:

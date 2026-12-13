@@ -1092,6 +1092,19 @@ const RARITY := {
 const RARITY_ORDER := ["common", "uncommon", "rare", "unique"]
 const UNIQUE_EARLY_CHANCE := 0.02
 
+## Faces the Scarecrow's coat can stitch onto a die: the base faces of every
+## die kind the player could be offered at dawn, never Ashes or Cinder.
+static func stitch_faces() -> Array:
+	var out := []
+	for id in DICE:
+		if not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE \
+				and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
+			for f in DICE[id]["faces"]:
+				var b := base_face(f)
+				if not b in out and not b in ASH_FACES:
+					out.append(b)
+	return out
+
 ## Up to DAWN_DICE die kinds, leaving out any owned MAX_DIE_COPIES times.
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, n: int = DAWN_DICE) -> Array:
 	var kinds := []   # dusted and charred dice count as their kind, a fused one as both of its
@@ -1149,7 +1162,8 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 ## max flame, by leg: permanent costs weigh less late), for one Oath of the two
 ## it offers: a random unsworn Rare one, or its own Hollow Watcher.
 const SCARECROW_PRICE := [0.08, 0.08, 0.06]
-const SCARECROW_COAT := [8, 12, 16]   ## Take Its Coat: Essence in its pockets, by leg
+const SCARECROW_COAT := [4, 6, 8]     ## Take Its Coat: Essence in its pockets, by leg
+const STITCH_FACES := 2               ## ... and a die with this many faces stitched over
 const SCARECROW_ESSENCE := 1          ## extra Essence for banishing it
 const WATCHER_R := 200.0      ## Hollow Watcher: a spirit first this close to the fire (world) ...
 const WATCHER_FEAR := 1.5     ## ... flees back up its trail this long (s) ...

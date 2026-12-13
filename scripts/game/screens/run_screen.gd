@@ -254,7 +254,7 @@ func _merchant_or_loadout() -> void:
 ## The Forge Widow needs two plain dice of different kinds, and a bag that
 ## still fills tonight's slots once two dice become one.
 func _can_fuse() -> bool:
-	var kinds := Run.bag_kinds().filter(func(id): return not Run.is_modified(id))
+	var kinds := Run.bag_kinds().filter(Run.fusable)
 	return kinds.size() >= 2 and Run.pool.size() > Defs.dice_slots(Run.night)
 
 

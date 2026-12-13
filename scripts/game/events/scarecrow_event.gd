@@ -5,10 +5,13 @@ extends "res://scripts/game/events/road_event.gd"
 ## flame for good, for a boon), take its coat (a prize now, and tonight it
 ## comes down off its post), or burn it (flame now, for an easier night).
 
+const DawnScreen := preload("res://scripts/game/screens/dawn_screen.gd")
+
+
 func _ready() -> void:
 	_build("The Crossroads Scarecrow", Color("#b9c98a"), "Four roads meet in a dead field under a boiling storm. The signposts' names are scratched away. At the crossing a scarecrow hangs on its post... and as the caravan passes, its head turns to follow the fire.", [
 		["Strike a Bargain", "It knows what you need. It will name its price.", _bargain],
-		["Take Its Coat", "Its pockets are heavy: Essence and a die. It won't stay on its post.", _coat],
+		["Take Its Coat", "Its pockets are heavy: Essence, and a die with two faces stitched over. It won't stay on its post.", _coat],
 		["Burn It", "Let Char put it to the torch, and light the roads.", _burn],
 	])
 
@@ -57,17 +60,28 @@ func _coat() -> void:
 	var gain: int = Defs.SCARECROW_COAT[Defs.leg_of(Run.night)]
 	Profile.add_essence(gain)
 	var found := ""
-	var dice := Defs.dawn_dice(Run.rng, Run.pool, 1)   # and a die, rattling in the lining
+	var dice := Defs.dawn_dice(Run.rng, Run.pool, 1)   # and a die, rattling in the lining, two faces stitched over
 	if not dice.is_empty():
-		found = dice[0]
-		Run.pool.append(found)
+		var faces: Array = Defs.DICE[dice[0]]["faces"]
+		var have := faces.map(Defs.base_face)
+		var new_faces := Defs.stitch_faces().filter(func(f): return not f in have)
+		var spots := range(faces.size())
+		var stitches := []
+		for k in Defs.STITCH_FACES:
+			if new_faces.is_empty():
+				break
+			var at: int = spots.pop_at(Run.rng.randi() % spots.size())
+			stitches.append([at, new_faces[Run.rng.randi() % new_faces.size()]])   # the same face can come up twice
+		found = Run.add_stitched(dice[0], stitches) if not stitches.is_empty() else dice[0]
+		if stitches.is_empty():
+			Run.pool.append(found)
 	Run.scarecrow_walks = true
 	_coatless = true
 	_eyes_to = 1.0
 	AudioDirector.play_sfx("gate_creak", -4.0, 0.0)
 	var loot := "+%d Essence" % gain
 	if found != "":
-		loot += ", and a %s rattling in the lining" % Defs.DICE[found]["name"]
+		loot += ", and a %s rattling in the lining:  %s" % [Run.die_name(found), DawnScreen._tally(Run.die_faces(found))]
 	_result("You pull the coat off its shoulders. The pockets are heavy with old coins and something like teeth (%s).\n\nBehind you, wood creaks. When you look back, the post at the crossing is empty." % loot,
 		false, "Onward", "Tonight, in the last wave, it comes for its coat.")
 
