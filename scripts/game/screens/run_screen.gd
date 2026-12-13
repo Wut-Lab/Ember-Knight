@@ -207,6 +207,8 @@ func _make_event(ev: Script) -> Control:
 		Run.wagon_seen = true
 	if ev == WidowEvent:
 		Run.widow_seen = true
+	if ev == ScarecrowEvent:
+		Run.scarecrow_seen = true
 	if ev == FogEvent:
 		Run.fog_seen = true
 	if ev == WeepEvent:
@@ -266,6 +268,7 @@ func _can_happen(e: String) -> bool:
 		"shrine": return not Run.shrine_seen
 		"coach": return not Run.coach_seen
 		"wagon": return not Run.wagon_seen
+		"scarecrow": return not Run.scarecrow_seen
 		"widow": return not Run.widow_seen and _can_fuse()   # fusing leaves one die fewer: keep enough for tonight's slots
 		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
 		"weep": return Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \

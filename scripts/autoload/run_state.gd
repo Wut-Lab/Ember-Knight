@@ -23,6 +23,7 @@ var layout_seed := 0           ## tonight's battle map, rolled when the stop is 
 var coach_seen := false        ## the Abandoned Stagecoach shows up once per run
 var wagon_seen := false        ## the Burned Wagon shows up once per run
 var widow_seen := false        ## the Forge Widow shows up once per run
+var scarecrow_seen := false    ## so does the Crossroads Scarecrow
 var quiet_nights := 0          ## nights in a row with no road event (each adds Defs.EVENT_PITY)
 var fog_seen := false          ## the Fog Cloud has come this run (Moira's event needs it)
 var moira_seen := false        ## A Weeping in the Mist shows up once per run
@@ -145,6 +146,7 @@ func new_run() -> void:
 	coach_haunt = false
 	wagon_seen = false
 	widow_seen = false
+	scarecrow_seen = false
 	quiet_nights = 0
 	char_burned = false
 	woods_wisp = false
@@ -557,7 +559,7 @@ const SAVE_PATH := "user://run.save"
 const SAVE_KEYS := ["night", "flame", "max_flame", "stop_options", "chosen_stops",
 	"spirits_banished", "nights_survived"]
 ## Newer keys: older saves load without them.
-const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust", "merchant_again", "charred", "stitched", "wagon_seen", "fused", "widow_seen", "quiet_nights"]
+const EXTRA_KEYS := ["bonus_rerolls", "shrine_seen", "coach_seen", "gates", "spare_parts", "forged", "rites_used", "mine_bonus", "dawn_rerolls", "kit", "essence_earned", "best_wave", "fog_seen", "moira_seen", "friends_met", "friend_flags", "long_road", "dust", "merchant_again", "charred", "stitched", "wagon_seen", "fused", "widow_seen", "scarecrow_seen", "quiet_nights"]
 
 var resume := false   ## set by the menu's Continue; read by the run screen
 var _checkpoint := {}
@@ -655,6 +657,7 @@ func load_run() -> bool:
 	coach_seen = bool(d.get("coach_seen", false))
 	wagon_seen = bool(d.get("wagon_seen", false))
 	widow_seen = bool(d.get("widow_seen", false))
+	scarecrow_seen = bool(d.get("scarecrow_seen", false))
 	quiet_nights = int(d.get("quiet_nights", 0))
 	fog_seen = bool(d.get("fog_seen", false))
 	moira_seen = bool(d.get("moira_seen", false))

@@ -1894,7 +1894,7 @@ const EVENT_POOLS := {
 	"road": ["fonts", "keeper"],                    ## Old Road, Forest Edge
 	"heights": ["mine", "shrine", "woods"],         ## Hillside Clearing, Cliff Edge
 	"river": ["ferry", "coach", "wagon", "widow"],  ## Quiet Lakeside, Abandoned Town
-	"cursed": ["fonts", "keeper", "shrine"],        ## Swamp Turnpike, Sunken Chapel
+	"cursed": ["fonts", "keeper", "shrine", "scarecrow"],   ## Swamp Turnpike, Sunken Chapel
 }
 const EVENT_SHARED_SHARE := 0.3   ## with FOG_WEIGHT / MIST_WEIGHT: Moira in ~16% of full runs
 
