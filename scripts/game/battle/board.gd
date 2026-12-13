@@ -1543,6 +1543,319 @@ func _draw_stump(S: Array) -> void:
 	_ellipse_xy(b + Vector2(rr * 0.5, -h * 0.25), rr * 0.45, h * 0.3, Color("#2a3a1c").lerp(Color("#5a7030"), lit * 0.8))
 
 
+# ------------------------------------------------------------ forest
+## Forest Edge: an old wood fills about half the map, its ragged edge running
+## past the camp. Trails on that side wind between the trunks. Pines and a few
+## broad oaks, ferns along the edge, glowing mushrooms at the roots, a
+## rune-cut standing stone, fireflies, and 1-3 pairs of eyes in the dark.
+const FOREST_EDGE := 60.0   ## how far past the fire (world, along the wood's side) its edge runs
+var _wood_dir := Vector2.ZERO   ## toward the wood (world, unit)
+var _wood_ph := 0.0             ## phase of the edge's wobble
+var _woods: Array = []    ## [world, height, kind (0 pine, 1 oak), seed]
+var _ferns: Array = []    ## [world, size, seed]
+var _shrooms: Array = []  ## [world, seed]
+var _stone: Array = []    ## [world, height, seed] (empty if none fit)
+var _motes: Array = []    ## [phase x, phase y, speed, size]
+var _eyes: Array = []     ## [world, height, phase, colour]
+
+
+## Is world point w in the wood? Its edge wobbles along its length.
+func in_wood(w: Vector2) -> bool:
+	return w.dot(_wood_dir) > FOREST_EDGE + sin(w.dot(_wood_dir.orthogonal()) * 0.011 + _wood_ph) * 40.0
+
+
+## Is the trail system clear of w by m (world)?
+func _trails_clear(w: Vector2, m: float) -> bool:
+	var trails: Array = paths.duplicate()
+	for L in links:
+		trails.append(L["pts"])
+	for p in trails:
+		for q in p:
+			if q.distance_to(w) < m:
+				return false
+	return true
+
+
+func _build_forest_art() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = layout_seed + 113
+	_wood_dir = Vector2.from_angle(r.randf_range(-PI, 0.0))   # left, behind or right: never across the front
+	_wood_ph = r.randf() * TAU
+	for attempt in 1200:   # trees, clear of the camp, the tiles and the trails
+		if _woods.size() >= 40:
+			break
+		var w := Vector2(r.randf_range(-VIEW_FIT.x - 80.0, VIEW_FIT.x + 80.0), r.randf_range(-VIEW_FIT.y - 40.0, VIEW_FIT.y + 40.0))
+		if not in_wood(w) or w.length() < 200.0 or Defs.COACH_ZONE.grow(40.0).has_point(w):
+			continue
+		var h := r.randf_range(120.0, 185.0)
+		var top := w - Vector2(0, h * 1.05 / K)   # the crown, in ground terms
+		var ok := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, w, top).length() > 170.0 and _trails_clear(w, 40.0)
+		for k in 5:   # the crown keeps off the coach
+			if Defs.COACH_ZONE.grow(30.0).has_point(w.lerp(top, k / 4.0)):
+				ok = false
+		for t in tiles:
+			if Geometry2D.get_closest_point_to_segment(t, w, top).distance_to(t) < TILE_RADIUS + 30.0:
+				ok = false
+		for T in _woods:
+			if T[0].distance_to(w) < 50.0:
+				ok = false
+		if ok:
+			_woods.append([w, h, 0 if r.randf() < 0.72 else 1, r.randi()])
+	_woods.sort_custom(func(a, b): return a[0].y < b[0].y)   # back to front
+	for attempt in 400:   # ferns along the edge
+		if _ferns.size() >= 14:
+			break
+		var w := Vector2(r.randf_range(-VIEW_FIT.x, VIEW_FIT.x), r.randf_range(-VIEW_FIT.y + 40.0, VIEW_FIT.y - 10.0))
+		var e := w.dot(_wood_dir) - FOREST_EDGE - sin(w.dot(_wood_dir.orthogonal()) * 0.011 + _wood_ph) * 40.0
+		if absf(e) < 30.0 and _scenery_clear(w, 16.0):
+			_ferns.append([w, r.randf_range(14.0, 22.0), r.randi()])
+	for T in _woods:   # glowing mushrooms at a few roots
+		if _shrooms.size() >= 3:
+			break
+		var w: Vector2 = T[0] + Vector2(r.randf_range(16.0, 26.0) * (1.0 if r.randf() < 0.5 else -1.0), r.randf_range(6.0, 14.0))
+		if r.randf() < 0.45 and _scenery_clear(w, 10.0) and absf(w.x) < VIEW_FIT.x - 20.0 and absf(w.y) < VIEW_FIT.y - 10.0:
+			_shrooms.append([w, r.randi()])
+	for attempt in 200:   # the standing stone, just inside the wood
+		var w := Vector2(r.randf_range(-VIEW_FIT.x + 40.0, VIEW_FIT.x - 40.0), r.randf_range(-VIEW_FIT.y + 90.0, VIEW_FIT.y - 30.0))
+		var ok := in_wood(w) and not in_wood(w - _wood_dir * 70.0) and _scenery_clear(w, 30.0)
+		for T in _woods:
+			if T[0].distance_to(w) < 50.0:
+				ok = false
+		if ok:
+			_stone = [w, r.randf_range(52.0, 64.0), r.randi()]
+			break
+	var n_eyes := r.randi_range(1, 3)
+	for T in _woods:   # eyes beside a trunk, out where the firelight thins
+		if _eyes.size() >= n_eyes:
+			break
+		var w: Vector2 = T[0] + Vector2(r.randf_range(22.0, 30.0) * (1.0 if r.randf() < 0.5 else -1.0), -r.randf_range(4.0, 10.0))
+		var ok := light_at(w) < 0.45 and absf(w.x) < VIEW_FIT.x - 15.0 and absf(w.y) < VIEW_FIT.y - 15.0 and _trails_clear(w, 40.0)
+		for E in _eyes:
+			if E[0].distance_to(w) < 140.0:
+				ok = false
+		if ok:
+			var col := Color("#ffcf5a") if r.randf() < 0.6 else Color("#9df0c8")
+			_eyes.append([w, r.randf_range(18.0, 34.0), r.randf() * 20.0, col])
+	for k in 10:
+		_motes.append([r.randf() * TAU, r.randf() * TAU, r.randf_range(0.18, 0.4), r.randf_range(0.8, 1.2)])
+
+
+## The wood's floor (darker, mossy), leaf litter where the firelight reaches.
+func _draw_forest_ground() -> void:
+	if _woods.is_empty() and _ferns.is_empty():
+		_build_forest_art()
+	var s := view_scale
+	var u := _wood_dir.orthogonal()
+	var edge := PackedVector2Array()
+	for k in 41:
+		var t := lerpf(-1100.0, 1100.0, k / 40.0)
+		var p := u * t
+		p += _wood_dir * (FOREST_EDGE + sin(p.dot(u) * 0.011 + _wood_ph) * 40.0)
+		edge.append(p)
+	for band in 3:   # a soft edge: three steps darker into the wood
+		var floor := PackedVector2Array()
+		for p in edge:
+			floor.append(proj(p + _wood_dir * band * 26.0))
+		floor.append(proj(edge[-1] + _wood_dir * 1600.0))
+		floor.append(proj(edge[0] + _wood_dir * 1600.0))
+		_ci.draw_colored_polygon(floor, Color(0.03, 0.06, 0.03, 0.24))
+	var r := RandomNumberGenerator.new()
+	r.seed = layout_seed + 117
+	for k in 140:   # leaves and needles
+		var w := Vector2(r.randf_range(-VIEW_FIT.x - 40.0, VIEW_FIT.x + 40.0), r.randf_range(-VIEW_FIT.y, VIEW_FIT.y + 20.0))
+		var tone := r.randf()
+		if not in_wood(w):
+			continue
+		var lit := light_at(w) * fire_glow
+		if lit < 0.06:
+			continue
+		var col := Color("#6a4a24").lerp(Color("#8a7a34"), tone)
+		col.a = 0.55 * lit
+		_ellipse_xy(proj(w), r.randf_range(2.0, 4.0) * s, r.randf_range(1.0, 2.0) * s, col)
+	for F in _ferns:
+		_draw_fern(F)
+
+
+## A low fern: fronds arching out from the root, lit on the fire's side.
+func _draw_fern(F: Array) -> void:
+	var s := view_scale
+	var c := proj(F[0])
+	var sz: float = F[1] * s
+	var lit := maxf(light_at(F[0]) * fire_glow, 0.12)
+	var r := RandomNumberGenerator.new()
+	r.seed = F[2]
+	_ellipse_xy(c + Vector2(2.0, 1.0) * s, sz * 0.9, sz * 0.3, Color(0, 0, 0, 0.3))
+	var warm_side := -signf(F[0].x)
+	for k in 7:
+		var a := lerpf(-PI * 0.92, -PI * 0.08, k / 6.0) + r.randf_range(-0.1, 0.1)
+		var tip := c + Vector2(cos(a) * sz * 1.2, sin(a) * sz * 0.9)
+		var mid := c.lerp(tip, 0.5) + Vector2(0, -sz * 0.25)
+		var facing := clampf(cos(a) * warm_side, 0.0, 1.0)
+		var col := Color("#0f1a0e").lerp(Color("#4d6a2c"), lit * (0.55 + 0.45 * facing))
+		_ci.draw_polyline(PackedVector2Array([c, mid, tip]), col, 2.4 * s, true)
+		if k < 3:   # moonlight on the fronds to the upper left
+			_ci.draw_line(mid, tip, Color(MOON_RIM, 0.1 + 0.06 * lit), 1.0 * s, true)
+
+
+## Trees, back to front: every cast shadow first (so none lies over a trunk),
+## then each tree; then the standing stone.
+func _draw_forest_trees() -> void:
+	for T in _woods:
+		_draw_tree(T, true)
+	if not _stone.is_empty():
+		_draw_stone(true)
+	for T in _woods:
+		_draw_tree(T, false)
+	if not _stone.is_empty():
+		_draw_stone(false)
+
+
+## A pine (tiers of drooping boughs) or an oak (a cloud of leafy clumps) on a
+## short trunk. Form shading: dark needles, the fire-facing flank warmed by
+## the camp's light, a cold moonlit rim on the upper left. `shadow` draws only
+## its shadow, cast along the ground away from the moon.
+func _draw_tree(T: Array, shadow: bool) -> void:
+	var s := view_scale
+	var w: Vector2 = T[0]
+	var base := proj(w)
+	var h: float = T[1] * s
+	var lit := maxf(light_at(w) * fire_glow, 0.1)
+	var warm := -signf(w.x)   # screen side facing the fire
+	var r := RandomNumberGenerator.new()
+	r.seed = T[3]
+	var dark := Color("#0a110c")
+	var leaf := Color("#2f4a26") if T[2] == 0 else Color("#3a4f24")
+	var fire_tint := Color("#b8743a")
+	var bark := Color("#140f0c").lerp(Color("#5a4632"), lit)
+	if shadow:
+		_shadow_begin(base)
+	else:
+		_ellipse_xy(base + Vector2(3.0, 1.5) * s, 20.0 * s, 6.0 * s, Color(0, 0, 0, 0.45))   # contact
+	var trunk_h := h * (0.24 if T[2] == 0 else 0.4)
+	var tw := (6.0 if T[2] == 0 else 9.0) * s
+	if shadow:
+		_ci.draw_rect(Rect2(base + Vector2(-tw, -trunk_h), Vector2(tw * 2.0, trunk_h)), Color(0, 0, 0, 0.3))
+	else:
+		_ci.draw_rect(Rect2(base + Vector2(-tw, -trunk_h), Vector2(tw * 2.0, trunk_h)), bark)
+		_ci.draw_rect(Rect2(base + Vector2(-tw, -trunk_h), Vector2(tw * 0.6, trunk_h)), bark.lerp(MOON_RIM, 0.1))
+		if warm != 0.0:
+			_ci.draw_rect(Rect2(base + Vector2(tw * 0.4 * warm - (tw * 0.6 if warm < 0 else 0.0), -trunk_h), Vector2(tw * 0.6, trunk_h)), Color(fire_tint, 0.25 * lit))
+		for k in 2:   # roots
+			var d := Vector2((k * 2 - 1) * tw * 1.8, tw * 0.3)
+			_ci.draw_line(base + Vector2((k * 2 - 1) * tw * 0.6, -2.0 * s), base + d, bark.darkened(0.2), tw * 0.7, true)
+	if T[2] == 0:   # pine: five tiers, wide at the bottom
+		var lean := r.randf_range(-0.04, 0.04) * h
+		for i in 5:
+			var y0 := base.y - trunk_h * 0.7 - h * 0.15 * i
+			var wd := h * (0.34 - 0.055 * i)
+			var th := h * 0.3
+			var cx := base.x + lean * i / 4.0
+			var tier := PackedVector2Array([Vector2(cx, y0 - th)])
+			for k in 7:   # the drooping bough tips along the bottom
+				var f := k / 6.0
+				tier.append(Vector2(cx + wd * (f * 2.0 - 1.0) * (-1.0), y0 + (4.0 + 5.0 * float(k % 2)) * s * (1.0 - absf(f * 2.0 - 1.0) * 0.5)))
+			if shadow:
+				_ci.draw_colored_polygon(tier, Color(0, 0, 0, 0.3))
+				continue
+			_ci.draw_colored_polygon(tier, dark.lerp(leaf, lit * 0.75))
+			var half := PackedVector2Array([Vector2(cx, y0 - th), Vector2(cx + wd * warm, y0 + 3.0 * s), Vector2(cx, y0 + 6.0 * s)])
+			if warm != 0.0:   # the fire-facing flank
+				_ci.draw_colored_polygon(half, dark.lerp(leaf, lit).lerp(fire_tint, 0.28 * lit))
+			_ci.draw_line(Vector2(cx, y0 - th), Vector2(cx - wd, y0 + 3.0 * s), Color(MOON_RIM, 0.14 + 0.1 * lit), 1.4 * s, true)
+			_ci.draw_line(Vector2(cx - wd * 0.9, y0 + 4.0 * s), Vector2(cx + wd * 0.9, y0 + 4.0 * s), Color(0, 0, 0, 0.25), 2.0 * s)   # under each tier
+	else:   # oak: clumps round a crown, shadowed underneath
+		var cc := base - Vector2(0, trunk_h + h * 0.26)
+		var clumps := []
+		for k in 8:
+			var a := TAU * k / 8.0 + r.randf_range(-0.3, 0.3)
+			clumps.append([cc + Vector2(cos(a) * h * 0.24, sin(a) * h * 0.17), h * r.randf_range(0.15, 0.2)])
+		clumps.append([cc, h * 0.24])
+		clumps.sort_custom(func(a, b): return a[0].y < b[0].y)
+		for C in clumps:
+			if shadow:
+				_ci.draw_circle(C[0], C[1], Color(0, 0, 0, 0.3))
+				continue
+			_ci.draw_circle(C[0], C[1], dark.lerp(leaf, lit * 0.6))
+			if warm != 0.0:
+				_ci.draw_circle(C[0] + Vector2(C[1] * 0.3 * warm, C[1] * 0.15), C[1] * 0.65, Color(dark.lerp(leaf, lit).lerp(fire_tint, 0.3 * lit), 0.7))
+			_ci.draw_circle(C[0] + Vector2(-C[1] * 0.35, -C[1] * 0.35), C[1] * 0.45, Color(MOON_RIM.lerp(leaf, 0.75), 0.18 + 0.12 * lit))
+	if shadow:
+		_shadow_end()
+
+
+## A weathered standing stone, a rune cut in its face (lit live).
+func _draw_stone(shadow: bool) -> void:
+	var s := view_scale
+	var w: Vector2 = _stone[0]
+	var b := proj(w)
+	var h: float = _stone[1] * s
+	var hw := 14.0 * s
+	var lit := maxf(light_at(w) * fire_glow, 0.15)
+	var face := PackedVector2Array([b + Vector2(-hw, 0), b + Vector2(-hw * 0.8, -h * 0.8), b + Vector2(-hw * 0.2, -h), b + Vector2(hw * 0.7, -h * 0.9), b + Vector2(hw, 0)])
+	if shadow:
+		_shadow_begin(b)
+		_ci.draw_colored_polygon(face, Color(0, 0, 0, 0.32))
+		_shadow_end()
+		return
+	_ellipse_xy(b + Vector2(2.0, 1.0) * s, hw * 1.4, hw * 0.45, Color(0, 0, 0, 0.45))
+	var side := PackedVector2Array([b + Vector2(hw, 0), b + Vector2(hw * 0.7, -h * 0.9), b + Vector2(hw * 1.35, -h * 0.82), b + Vector2(hw * 1.5, -3.0 * s)])
+	var stone := Color("#1a1a1c").lerp(Color("#7a7468"), lit)
+	_ci.draw_colored_polygon(side, stone.darkened(0.35))
+	_ci.draw_colored_polygon(face, stone)
+	_ci.draw_line(face[1], face[2], Color(MOON_RIM, 0.3), 1.5 * s, true)
+	_ci.draw_line(face[0], face[1], Color(MOON_RIM, 0.18), 1.5 * s, true)
+	_ellipse_xy(b + Vector2(-hw * 0.3, -h * 0.15), hw * 0.6, h * 0.12, Color("#2a3a1c").lerp(Color("#5a7030"), lit * 0.8))   # moss at the foot
+
+
+## Live: the rune's slow glow, mushroom glow, fireflies and the eyes.
+func _draw_forest_live() -> void:
+	var s := view_scale
+	if not _stone.is_empty():
+		var b := proj(_stone[0]) - Vector2(0, _stone[1] * 0.55 * s)
+		var g := 0.5 + 0.5 * sin(_t * 0.8)
+		var rc := Color(0.55, 0.95, 0.85, 0.25 + 0.35 * g)
+		_ci.draw_circle(b, 12.0 * s, Color(0.5, 0.95, 0.85, 0.06 * g))
+		_ci.draw_polyline(PackedVector2Array([b + Vector2(-3, -9) * s, b + Vector2(0, 0), b + Vector2(-3, 8) * s]), rc, 1.6 * s, true)
+		_ci.draw_line(b + Vector2(0, 0), b + Vector2(4, -4) * s, rc, 1.6 * s, true)
+	for M in _shrooms:
+		var c := proj(M[0])
+		var r := RandomNumberGenerator.new()
+		r.seed = M[1]
+		var g := 0.7 + 0.3 * sin(_t * 1.1 + M[1] % 7)
+		_ellipse_xy(c, 20.0 * s, 9.0 * s, Color(0.45, 0.9, 1.0, 0.07 * g))   # the glow on the ground
+		for k in r.randi_range(3, 5):
+			var p := c + Vector2(r.randf_range(-10.0, 10.0), r.randf_range(-3.0, 3.0)) * s
+			var sh := r.randf_range(5.0, 10.0) * s
+			_ci.draw_line(p, p - Vector2(0, sh), Color("#c8d8d0"), 1.6 * s, true)
+			var cap := p - Vector2(0, sh)
+			var cw := r.randf_range(3.0, 5.0) * s
+			_ellipse_xy(cap, cw, cw * 0.55, Color(0.35, 0.85, 0.95, 0.75 + 0.25 * g))
+			_ellipse_xy(cap - Vector2(cw * 0.3, cw * 0.2), cw * 0.4, cw * 0.2, Color(0.85, 1.0, 1.0, 0.5 * g))
+	for k in _motes.size():
+		var M: Array = _motes[k]
+		var w := Vector2(sin(_t * M[2] + M[0]) * VIEW_FIT.x, cos(_t * M[2] * 0.7 + M[1]) * VIEW_FIT.y)
+		if not in_wood(w):
+			continue
+		var c := proj(w) - Vector2(0, (24.0 + 10.0 * sin(_t * 0.9 + k)) * s)
+		var blink := clampf(sin(_t * 1.7 + k * 2.3) * 1.5 + 0.5, 0.0, 1.0)
+		_ci.draw_circle(c, 7.0 * M[3] * s, Color(1.0, 0.9, 0.45, 0.06 * blink))
+		_ci.draw_circle(c, 1.8 * M[3] * s, Color(1.0, 0.95, 0.6, 0.7 * blink))
+	for E in _eyes:   # they open, look, blink, and now and then slip away
+		var cyc := fmod(_t + E[2], 14.0)
+		var a := clampf(minf(cyc - 1.0, 9.0 - cyc), 0.0, 1.0)   # gone for ~5 s of every 14
+		if a <= 0.0:
+			continue
+		var open := 0.15 if fmod(cyc, 3.7) < 0.14 else 1.0
+		var c := proj(E[0]) - Vector2(0, E[1] * s)
+		var col: Color = E[3]
+		var look := sin(_t * 0.5 + E[2]) * 1.2 * s
+		for side in [-1.0, 1.0]:
+			var p := c + Vector2(side * 6.5 * s + look, 0)
+			_ci.draw_circle(p, 8.0 * s, Color(col, 0.1 * a))
+			_ellipse_xy(p, 3.6 * s, 2.2 * s * open, Color(col, 0.95 * a))
+			_ellipse_xy(p + Vector2(look * 0.4, 0), 1.0 * s, 1.7 * s * open, Color(0, 0, 0, 0.85 * a))
+
+
 # ------------------------------------------------------------ chapel
 ## Sunken Chapel: a ruined nave half sunk in the earth. Flagstones, rows of
 ## broken pews, snapped pillars, candle clusters and shafts of stained-glass
@@ -3271,6 +3584,8 @@ func _draw_scene() -> void:
 			_draw_mire(m)
 		if stop == "swamp":
 			_draw_swamp_trees()
+		elif stop == "forest":
+			_draw_forest_trees()
 		elif stop == "chapel":
 			_draw_chapel_props()
 		elif stop == "town":
@@ -3298,6 +3613,8 @@ func _draw_ground_rings() -> void:
 			col = Color("#0a0c0b").lerp(Color("#4a4434"), clampf(lit, 0.0, 1.0))
 		elif stop == "chapel":   # cold old stone
 			col = Color("#09090c").lerp(Color("#4d4742"), clampf(lit, 0.0, 1.0))
+		elif stop == "forest":   # dark loam, a little greener
+			col = Color("#09090a").lerp(Color("#4e3e28"), clampf(lit, 0.0, 1.0))
 		elif stop == "town":   # dusty yards and old paving
 			col = Color("#0a090b").lerp(Color("#554839"), clampf(lit, 0.0, 1.0))
 		_ellipse(Vector2.ZERO, rad, col)
@@ -3317,6 +3634,8 @@ func _draw_ground_on() -> void:
 		_draw_chapel_floor()
 	elif stop == "town":
 		_draw_town_ground()
+	elif stop == "forest":
+		_draw_forest_ground()
 	_draw_group_patches()
 	# Trails, lighter packed dirt, fading into the dark.
 	var trails: Array = paths.slice(0, lane_count)
@@ -3425,6 +3744,8 @@ func _draw() -> void:
 							_ring(cj, rx * 1.3, rx * K * 1.3, Color(1, 0.92, 0.6, 0.45), 2.5 * view_scale)
 	if stop == "swamp":
 		_draw_swamp_orbs()
+	elif stop == "forest":
+		_draw_forest_live()
 	elif stop == "chapel":
 		_draw_chapel_beams()
 	_draw_forks(pulse)
@@ -3555,6 +3876,7 @@ const SLAB_LOOK := {
 	"road": ["#2e2725", "#6b5b4f", "#463c37", "#93806f", "#3e4a22", "#6d7d34"],   # warm fieldstone
 	"cliff": ["#262a30", "#56606a", "#3a4048", "#8a939c", "#6b6a4c", "#aaa77a"],  # cold slate, pale lichen
 	"hill": ["#2b2a22", "#5b5844", "#3d3c2f", "#837d5f", "#3d5222", "#73923a"],   # weathered, mossy
+	"forest": ["#24241f", "#55574a", "#34362e", "#7c7d68", "#2f4a20", "#638a34"],  # damp, thick with moss
 	"lake": ["#272624", "#5c5650", "#3b3936", "#8c8379", "#34472a", "#5f7a3e"],   # damp river stone
 	"chapel": ["#26252b", "#5e5a64", "#38363e", "#8a8590", "#2c2f38", "#4c5468"],  # worn grey marble, dusty
 	"swamp": ["#22241f", "#4e5148", "#33362f", "#74776a", "#2c3a22", "#55693a"],  # grey bog stone, thick moss
