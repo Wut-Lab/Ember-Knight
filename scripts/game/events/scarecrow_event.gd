@@ -13,7 +13,7 @@ func _ready() -> void:
 	_build("The Crossroads Scarecrow", Color("#b9c98a"), "Four roads meet in a dead field under a boiling storm. The signposts' names are scratched away. At the crossing a scarecrow hangs on its post... and as the caravan passes, its head turns to follow the fire.", [
 		["Strike a Bargain", "It knows what you need. It will name its price.", _bargain],
 		["Take Its Coat", "Its pockets are heavy: Essence, and a die with two faces stitched over. It won't stay on its post.", _coat],
-		["Burn It", "Let Char put it to the torch, and light the roads.", _burn],
+		["Burn It", "−%d flame. The crossing burns all night: tonight every wave brings %d fewer Wisps, and +1 gate if the map forks." % [roundi(Defs.share(Defs.SCARECROW_BURN_COST)), Defs.SCARECROW_BURN_FEWER], _burn],
 	])
 
 
