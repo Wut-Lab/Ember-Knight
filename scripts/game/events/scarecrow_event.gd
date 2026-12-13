@@ -346,10 +346,10 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 ## one reaching all the way down to the scarecrow; in its middle, one eye.
 func _draw_thing(ci: CanvasItem, time: float, f: float) -> void:
 	var sz := _ambient.size
-	var a := 0.08 + 0.84 * f
+	var a := 0.05 + 0.5 * f
 	var c := Vector2(sz.x * 0.8 + sin(time * 0.05) * 20.0, sz.y * 0.12)
 	var flesh := Color(0.035, 0.03, 0.05)
-	var rim := Color(BOLT, 0.5 * f)
+	var rim := Color(BOLT, 0.25 * f)
 	for k in 6:   # limbs, rooted deep in the mass so they grow out of it
 		var base := PI * (-0.1 + 1.2 * k / 5.0)
 		var pts := PackedVector2Array()
@@ -375,8 +375,8 @@ func _draw_thing(ci: CanvasItem, time: float, f: float) -> void:
 	if f > 0.0:   # folds in its hide catch the flash
 		for k in 5:
 			var p := c + Vector2(-110.0 + k * 50.0, -36.0 + (k % 2) * 10.0)
-			ci.draw_arc(p, 30.0, PI * 1.1, PI * 1.8, 10, Color(BOLT, 0.25 * f), 2.0, true)
-	_thing_eye(ci, c + Vector2(-6, 6), clampf(0.14 + f, 0.0, 1.0), time)
+			ci.draw_arc(p, 30.0, PI * 1.1, PI * 1.8, 10, Color(BOLT, 0.12 * f), 2.0, true)
+	_thing_eye(ci, c + Vector2(-6, 6), clampf(0.1 + 0.65 * f, 0.0, 1.0), time)
 
 
 ## A limb tapering from `w0` at its root to a point, rim-lit along its top by

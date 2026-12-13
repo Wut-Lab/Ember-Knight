@@ -500,8 +500,8 @@ const OATHS := {
 		"rarity": "unique",
 		"scarecrow_only": true,
 		"icon": "scarecrow",
-		"short": "Spirits close to the fire move 15% slower.",
-		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nSpirits within the fire's inner light move 15% slower.",
+		"short": "Each spirit that comes close to the fire flees in terror, once.",
+		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nThe first time each spirit comes into the fire's inner light, it turns and flees back up its trail for 1.5 seconds. Bosses only flinch.",
 	},
 	## Font Oaths (FONT_OATHS, font_only): sworn only at the Four Fonts in the Forest.
 	"ember_crown": {
@@ -1145,8 +1145,10 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 ## max flame, by leg: permanent costs weigh less late), for one Oath of the two
 ## it offers: a random unsworn Rare one, or its own Hollow Watcher.
 const SCARECROW_PRICE := [0.08, 0.08, 0.06]
-const WATCHER_R := 200.0      ## Hollow Watcher: spirits this close to the fire (world) ...
-const WATCHER_SLOW := 0.85    ## ... move at this share of their speed
+const WATCHER_R := 200.0      ## Hollow Watcher: a spirit first this close to the fire (world) ...
+const WATCHER_FEAR := 1.5     ## ... flees back up its trail this long (s) ...
+const WATCHER_FLINCH := 0.4   ## ... (a boss only this long) ...
+const WATCHER_FLEE := 0.7     ## ... at this share of its speed
 
 ## A random unsworn Rare Oath for the Scarecrow's bargain ("" if none is left),
 ## Oaths that fit no owned face weighted down as at dawn.

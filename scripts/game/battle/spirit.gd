@@ -37,6 +37,8 @@ var wake_jumps := 0       ## Oath of the Ember Wake: jumps this burn has made
 var smoke_t := 0.0         ## time left slowed by Smoke Signals
 var watch_t := 0.0         ## Watch bond: time left slowed (the first Wisp of a wave)
 var vine_t := 0.0          ## time left wrapped in the Forest Friend's vines
+var fear_t := 0.0          ## Oath of the Hollow Watcher: time left fleeing back up the trail
+var feared := false        ## has had its fright (once each)
 var dead := false
 var revive_chance := 0.0   ## >0 (Mud Wisp): chance to get back up when banished (once)
 var down_t := 0.0          ## time left lying in the mud before it gets back up
@@ -599,7 +601,14 @@ func _process(delta: float) -> void:
 	if haste_t > 0.0:
 		burst *= 1.0 + haste
 	burst *= boost
+	if not feared and world.length() < Defs.WATCHER_R and Run.has_oath("hollow_watcher"):   # it sees what watches the camp
+		feared = true
+		fear_t = Defs.WATCHER_FLINCH if boss else Defs.WATCHER_FEAR
+	if fear_t > 0.0:   # and runs
+		fear_t -= delta
+		burst = -Defs.WATCHER_FLEE
 	dist += speed * burst * (1.0 - slow) * board.speed_at(world) * delta   # water slows them
+	dist = maxf(dist, 0.0)
 	if dig_at > 0.0 and mole == 0 and dist > dig_at:
 		dist = dig_at
 	for w in board.walls:   # an Ember Wall ahead: stop and burn through it
