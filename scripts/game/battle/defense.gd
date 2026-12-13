@@ -99,6 +99,8 @@ func _stats() -> Dictionary:
 		st["slow"] = minf(st["slow"], Defs.SLOW_CAP)
 	if st.has("rate") and kind in Defs.LIGHT_DEFENSES:   # a Dark Wisp's dimming
 		st["rate"] *= 1.0 - battle.dim_at(world)
+	if st.has("rate"):   # a planted Scarecrow's dread
+		st["rate"] *= 1.0 - battle.dread_at(world)
 	if battle.banked > 0.0 and st.has("damage"):   # Oath of the Banked Fire
 		st["damage"] *= 1.0 + battle.banked
 	if battle.stoked and st.has("rate"):   # lull reward: Stoke
@@ -174,7 +176,7 @@ func _process(delta: float) -> void:
 		gnawer = null
 	# Being chewed: a nervous shake.
 	position = board.proj(world) + (Vector2(sin(_t * 47.0), cos(_t * 39.0)) * 1.6 * board.view_scale if chewed else Vector2.ZERO)
-	var dimmed: float = 1.0 if chewed or _snuffed > 0.0 or kind in Defs.LIGHT_DEFENSES and battle.dim_at(world) > 0.0 else 0.0
+	var dimmed: float = 1.0 if chewed or _snuffed > 0.0 or kind in Defs.LIGHT_DEFENSES and battle.dim_at(world) > 0.0 or battle.dread_at(world) > 0.0 else 0.0
 	_dimmed = move_toward(_dimmed, dimmed, delta * 3.0)
 	modulate = Color.WHITE.lerp(Color(0.42, 0.38, 0.58), _dimmed)
 	queue_redraw()

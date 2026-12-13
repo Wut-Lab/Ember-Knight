@@ -494,6 +494,15 @@ const OATHS := {
 		"short": "Steam Vent clouds 40% wider; Torches 15% less range.",
 		"desc": "The fog never lifts now. It hides the spirits, and the camp.\n\nEvery Steam Vent's cloud reaches 40% farther. Every Torch's range is 15% shorter.",
 	},
+	## The Crossroads Scarecrow's own Oath (scarecrow_only): only from its bargain.
+	"hollow_watcher": {
+		"name": "Oath of the Hollow Watcher",
+		"rarity": "unique",
+		"scarecrow_only": true,
+		"icon": "scarecrow",
+		"short": "Spirits near the fire flee in terror, once each, but come back 10% faster.",
+		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nThe first time each spirit comes into the fire's inner light, it turns and flees back up its trail for 1.5 seconds. Bosses only flinch.\n\nWhat it saw stays with it: once it turns back, it comes on 10% faster.",
+	},
 	## Font Oaths (FONT_OATHS, font_only): sworn only at the Four Fonts in the Forest.
 	"ember_crown": {
 		"name": "Oath of the Ember Crown",
@@ -942,6 +951,10 @@ const BESTIARY := {
 		"does": "Slow, but hits the fire hard. Stops to shimmer twice. Tap it to send it one lane clockwise.",
 		"lore": "It flickers like something that was never meant to be here.",
 		"lore2": "Look too long and the night itself seems to skip a beat."},
+	"scarecrow": {"name": "The Crossroads Scarecrow", "where": "Comes down off its post if you take its coat", "elite": true,
+		"does": "Elite. Never rushes the fire: it stalks in, plants itself at the edge of the light, and while it stands there every defense near it fires 30% slower. Then it lurches closer. +1 Essence when banished.",
+		"lore": "It was put up to keep the crows off. Nobody remembers who put it up, or what it was really keeping in.",
+		"lore2": "Farmers say it only ever moves when you blink."},
 	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
 		"does": "Tough. Zaps the fire from range until it is banished.",
 		"lore": "It hums like a storm that hasn't decided where to land.",
@@ -1079,6 +1092,19 @@ const RARITY := {
 const RARITY_ORDER := ["common", "uncommon", "rare", "unique"]
 const UNIQUE_EARLY_CHANCE := 0.02
 
+## Faces the Scarecrow's coat can stitch onto a die: the base faces of every
+## die kind the player could be offered at dawn, never Ashes or Cinder.
+static func stitch_faces() -> Array:
+	var out := []
+	for id in DICE:
+		if not id in SWAMP_DICE and not id in CHAPEL_DICE and not id in MIST_DICE and not id in FONT_DICE and not id in MERCHANT_ONLY_DICE \
+				and (not id in LOCKED_DICE or Profile.is_unlocked(id)) and (not SHOP_DICE.has(id) or id in Profile.dice_bought):
+			for f in DICE[id]["faces"]:
+				var b := base_face(f)
+				if not b in out and not b in ASH_FACES:
+					out.append(b)
+	return out
+
 ## Up to DAWN_DICE die kinds, leaving out any owned MAX_DIE_COPIES times.
 static func dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, n: int = DAWN_DICE) -> Array:
 	var kinds := []   # dusted and charred dice count as their kind, a fused one as both of its
@@ -1114,7 +1140,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("scarecrow_only", false) and not OATHS[id].get("merchant_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var have := owned_faces()
 	var out := []
@@ -1131,6 +1157,33 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 		left.erase(pick)
 		out.append(pick)
 	return out
+
+## The Crossroads Scarecrow's bargain: max flame given up for good (share of
+## max flame, by leg: permanent costs weigh less late), for one Oath of the two
+## it offers: a random unsworn Rare one, or its own Hollow Watcher.
+const SCARECROW_PRICE := [0.08, 0.08, 0.06]
+const SCARECROW_COAT := [4, 6, 8]     ## Take Its Coat: Essence in its pockets, by leg
+const STITCH_FACES := 2               ## ... and a die with this many faces stitched over
+const SCARECROW_ESSENCE := 1          ## extra Essence for banishing it
+const SCARECROW_BURN_COST := 0.06     ## Burn It: share of max flame Char spends setting it alight ...
+const SCARECROW_BURN_FEWER := 2       ## ... and tonight every wave brings this many fewer plain Wisps (+1 gate, if the map forks)
+const WATCHER_R := 200.0      ## Hollow Watcher: a spirit first this close to the fire (world) ...
+const WATCHER_FEAR := 1.5     ## ... flees back up its trail this long (s) ...
+const WATCHER_FLINCH := 0.4   ## ... (a boss only this long) ...
+const WATCHER_FLEE := 0.7     ## ... at this share of its speed,
+const WATCHER_RAGE := 0.1     ## ... then comes on this much faster for good
+
+## A random unsworn Rare Oath for the Scarecrow's bargain ("" if none is left),
+## Oaths that fit no owned face weighted down as at dawn.
+static func scarecrow_rare(rng: RandomNumberGenerator, oaths_owned: Array) -> String:
+	var left := []
+	for id in OATHS:
+		var o: Dictionary = OATHS[id]
+		if o.get("rarity", "common") == "rare" and not id in oaths_owned and not o.get("mine_only", false) and not o.get("mist_only", false) \
+				and not o.get("font_only", false) and not o.get("merchant_only", false) and not o.get("scarecrow_only", false) \
+				and (not id in LOCKED_OATHS or Profile.is_unlocked(o.get("unlock", id))):
+			left.append(id)
+	return "" if left.is_empty() else _weighted_oath(rng, left, owned_faces())
 
 ## Faces (base kinds) and die kinds on the dice owned this run.
 static func owned_faces() -> Dictionary:
@@ -1165,7 +1218,7 @@ static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Diction
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("scarecrow_only", false) and not OATHS[id].get("merchant_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():
@@ -1383,6 +1436,13 @@ const SPIRITS := {
 	## centre, kept under Char's shortest reach so he can always hit it.
 	"charged_wisp": {"elite": true, "hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
 		"zap_range": 80.0, "zap_every": 2.0},
+	## Elite, the Crossroads Scarecrow (wave 3 of a night you took its coat): hops
+	## in on its post, never diving. At each stalk_r (distance from the fire) it
+	## plants itself for plant_time, and every defense within dread_range fires
+	## `dread` slower; then it lurches on (lurch_mult x speed for lurch_time).
+	"scarecrow": {"elite": true, "hp": 90.0, "speed": 24.0, "damage": 18.0, "size": 1.5, "color": Color("#6b5a3e"),
+		"stalk_r": [270.0, 200.0, 135.0], "plant_time": 3.2, "lurch_mult": 2.8, "lurch_time": 0.8,
+		"dread_range": 170.0, "dread": 0.3},
 	## Boss: Carl, the Dark Wisp. A big, slow black Wisp with a lavender glow.
 	## Light defenses (LIGHT_DEFENSES) inside his dim_range fire dim slower. He
 	## bobs, and the dimming circle bobs with him (dim_bob world units, back and forth).
@@ -1713,19 +1773,23 @@ static func essence_for_lost_night(night_idx: int) -> int:
 ## tougher spirits paid back in double Essence.
 const STOPS := {
 	"road": {"name": "Old Road", "desc": "A plain night on the road. Well Travelled: road events are more likely on the way.",
-		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45},
+		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45, "pool": "road", "wild": 0.5},
+	## Forest Edge: Old Road's pair, offered from night 1 like it.
+	"forest": {"name": "Forest Edge", "desc": "Camp where the road meets an old wood. Magical Edge: road events are a little more likely, the Four Fonts and the Font-Keeper turn up more often, and a night with no road event pays +3 Essence at dawn.",
+		"hook": "Magical Edge", "hook_color": "#c9a47e", "event_chance": 0.38, "pool": "road", "wild": 0.3,
+		"fonts_weight": 2.0, "quiet_essence": 3},
 	"hill": {"name": "Hillside Clearing", "desc": "Camp on a hilltop. 3 trails spiral round the stagecoach. High Ground: Char and the defenses near the fire reach 5% farther.",
-		"hook": "High Ground", "hook_color": "#9fd876"},
+		"hook": "High Ground", "hook_color": "#9fd876", "pool": "heights"},
 	"cliff": {"name": "Cliff Edge", "desc": "A sheer drop behind camp. 2-3 trails, front and sides. Barren Ledge: half Essence.",
-		"hook": "Barren Ledge", "hook_color": "#a3bce0", "essence": 0.5},
+		"hook": "Barren Ledge", "hook_color": "#a3bce0", "essence": 0.5, "pool": "heights"},
 	"lake": {"name": "Quiet Lakeside", "desc": "Camp by a calm lake. Spirits drift across the water; mist rises. Still Water: +7 flame at dawn.",
-		"hook": "Still Water", "hook_color": "#ff7a5c", "mist_bonus": 0.15, "dawn_heal": 7.0},
+		"hook": "Still Water", "hook_color": "#ff7a5c", "mist_bonus": 0.15, "dawn_heal": 7.0, "pool": "river"},
 	"swamp": {"name": "Swamp Turnpike", "desc": "A causeway through the bog. 3-4 trails wade murky pools under dead trees. Bog Toll: tougher spirits and Mud Wisps, for double Essence.",
-		"hook": "Bog Toll", "hook_color": "#b48cff", "icon": "swamp", "unlock": "swamp", "min_night": 4},
+		"hook": "Bog Toll", "hook_color": "#b48cff", "icon": "swamp", "unlock": "swamp", "min_night": 4, "pool": "cursed"},
 	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tithe: tougher spirits and Bellringers, for double Essence and a stronger dawn heal.",
-		"hook": "Tithe", "hook_color": "#b48cff", "icon": "altar", "unlock": "chapel", "min_night": 8},
+		"hook": "Tithe", "hook_color": "#b48cff", "icon": "altar", "unlock": "chapel", "min_night": 8, "pool": "cursed"},
 	"town": {"name": "Abandoned Town", "desc": "A deserted town. 4-5 cobbled streets turn hard corners into the square round camp. Gates already hang at its crossroads, and spirits stop to read the signposts there. Scavenging: a free reroll of the dawn dice.",
-		"hook": "Scavenging", "hook_color": "#6fd6c8", "min_night": 2},
+		"hook": "Scavenging", "hook_color": "#6fd6c8", "min_night": 2, "pool": "river"},
 }
 ## Quiet Lakeside: a lake fills one side, its near shore this far from the fire.
 ## Spirits crossing the water drift slower. 2-3 land trails + 1 water crossing.
@@ -1813,10 +1877,26 @@ const GATE_COOLDOWN := 4.0
 ## repeatable; Ember Shrine, Abandoned Stagecoach and Burned Wagon happen once
 ## per run). Each night that passes with no road event adds EVENT_PITY to the
 ## next night's chance, until one comes (Run.quiet_nights), so the road is
-## never quiet for long: about 4.8 events a full run, the longest quiet
-## stretch about 3 nights.
+## never quiet for long: about 4.1 events a full run, the longest quiet
+## stretch about 4 nights.
 const EVENT_CHANCE := 0.3
-const EVENT_PITY := 0.1
+const EVENT_PITY := 0.03
+## Which road event: EVENT_SHARED_SHARE of the time from the shared pool (any
+## stop), else from the stop's own pair pool (STOPS "pool"); if one side has
+## nothing left, the other. A stop's "wild" is the chance its pair pool is
+## swapped for every pair pool at once (Old Road: Well Travelled; Forest Edge:
+## Magical Edge, which also weighs Fonts and the Font-Keeper by "fonts_weight"
+## and pays "quiet_essence" at dawn after a night with no road event). Pools hold
+## event ids (once-per-run ones drop out once seen; Fonts and the Font-Keeper
+## sit in two pools but still happen once a run).
+const EVENT_SHARED := ["fog", "weep"]
+const EVENT_POOLS := {
+	"road": ["fonts", "keeper"],                    ## Old Road, Forest Edge
+	"heights": ["mine", "shrine", "woods"],         ## Hillside Clearing, Cliff Edge
+	"river": ["ferry", "coach", "wagon", "widow"],  ## Quiet Lakeside, Abandoned Town
+	"cursed": ["fonts", "keeper", "shrine", "scarecrow"],   ## Swamp Turnpike, Sunken Chapel
+}
+const EVENT_SHARED_SHARE := 0.3   ## with FOG_WEIGHT / MIST_WEIGHT: Moira in ~16% of full runs
 
 ## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
 ## with no forks, TRACKS_HEAL of max flame instead), and TRACKS_WRECK_CHANCE that the
@@ -1847,7 +1927,8 @@ const FRIENDLY_LIVE := ["fonts", "keeper"]
 ## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25;
 ## + Burned Wagon 1.75 / 4.75; with EVENT_PITY 0.1 (more events, so Moira's
 ## condition is met more often) and the Forge Widow, 1.75 / 2.5 keeps her
-## at about 17% of full runs.
+## at about 17% of full runs. Since the pair pools (Fog and Moira alone in
+## EVENT_SHARED), these weigh only against each other: tune EVENT_SHARED_SHARE.
 const FOG_WEIGHT := 1.75
 
 ## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
@@ -1952,7 +2033,7 @@ static func woods_tradeable(oaths_owned: Array) -> Array:
 
 static func _woods_plain(id: String) -> bool:
 	var o: Dictionary = OATHS.get(id, {})
-	return not o.is_empty() and not o.get("mine_only", false) and not o.get("mist_only", false) and not o.get("font_only", false) and not o.get("merchant_only", false)
+	return not o.is_empty() and not o.get("mine_only", false) and not o.get("mist_only", false) and not o.get("font_only", false) and not o.get("scarecrow_only", false) and not o.get("merchant_only", false)
 
 ## The Old Ember Mine (repeatable, push your luck). Each dig is safe with
 ## MINE_SAFE[n] (n = digs so far) and adds MINE_GAIN + n * MINE_GAIN_STEP flame

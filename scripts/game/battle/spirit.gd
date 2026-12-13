@@ -37,6 +37,19 @@ var wake_jumps := 0       ## Oath of the Ember Wake: jumps this burn has made
 var smoke_t := 0.0         ## time left slowed by Smoke Signals
 var watch_t := 0.0         ## Watch bond: time left slowed (the first Wisp of a wave)
 var vine_t := 0.0          ## time left wrapped in the Forest Friend's vines
+var stalk_r: Array = []    ## Crossroads Scarecrow: distances from the fire where it plants itself
+var plant_time := 0.0
+var lurch_mult := 1.0
+var lurch_time := 0.0
+var dread_range := 0.0     ## while planted, defenses this close fire `dread` slower
+var dread := 0.0
+var _stalk_i := 0          ## the next stalk_r it will plant at
+var _plant_t := 0.0        ## time left planted
+var _lurch_t := 0.0        ## time left lurching
+var _lurch_dir := 1.0      ## screen side it leans toward as it lurches
+var fear_t := 0.0          ## Oath of the Hollow Watcher: time left fleeing back up the trail
+var feared := false        ## has had its fright (once each)
+static var _fright_sfx_at := -1000   ## when a fright last shrieked (ms), shared
 var dead := false
 var revive_chance := 0.0   ## >0 (Mud Wisp): chance to get back up when banished (once)
 var down_t := 0.0          ## time left lying in the mud before it gets back up
@@ -239,6 +252,12 @@ func setup(b, k: String, path: int, hp_scale: float) -> void:
 	shield_time = d.get("shield_time", 0.0)
 	shield_slow = d.get("shield_slow", 1.0)
 	elite = d.get("elite", false)
+	stalk_r = d.get("stalk_r", [])
+	plant_time = d.get("plant_time", 0.0)
+	lurch_mult = d.get("lurch_mult", 1.0)
+	lurch_time = d.get("lurch_time", 0.0)
+	dread_range = d.get("dread_range", 0.0)
+	dread = d.get("dread", 0.0)
 	_shield_t = shield_every * 0.3
 	dais_at = d.get("dais_at", 0.0)
 	studied = d.get("studied", 0.0)
@@ -520,6 +539,19 @@ func _process(delta: float) -> void:
 			zapped.emit(self)
 		queue_redraw()
 		return
+	if not stalk_r.is_empty():   # the Scarecrow: plant, stare, then lurch on
+		if _plant_t > 0.0:
+			_plant_t -= delta
+			if _plant_t <= 0.0:
+				_lurch_t = lurch_time
+			queue_redraw()
+			return
+		if _stalk_i < stalk_r.size() and world.length() <= stalk_r[_stalk_i]:
+			_stalk_i += 1
+			_plant_t = plant_time
+			AudioDirector.play_sfx("gate_creak", -7.0, 0.1)   # the post bites into the ground
+			queue_redraw()
+			return
 	if halted():
 		_haunt_tick(delta)
 		queue_redraw()
@@ -599,7 +631,23 @@ func _process(delta: float) -> void:
 	if haste_t > 0.0:
 		burst *= 1.0 + haste
 	burst *= boost
+	if not feared and world.length() < Defs.WATCHER_R and Run.has_oath("hollow_watcher"):   # it sees what watches the camp
+		feared = true
+		fear_t = Defs.WATCHER_FLINCH if boss else Defs.WATCHER_FEAR
+		var now := Time.get_ticks_msec()
+		if now - _fright_sfx_at > 250:   # one shriek for a crowd, not a choir
+			_fright_sfx_at = now
+			AudioDirector.play_sfx("fright", -7.0, 0.12)
+	if _lurch_t > 0.0:   # the Scarecrow lurches
+		_lurch_t -= delta
+		burst *= lurch_mult
+	if fear_t > 0.0:   # and runs
+		fear_t -= delta
+		burst = -Defs.WATCHER_FLEE
+	elif feared:   # and comes back the worse for it
+		burst *= 1.0 + Defs.WATCHER_RAGE
 	dist += speed * burst * (1.0 - slow) * board.speed_at(world) * delta   # water slows them
+	dist = maxf(dist, 0.0)
 	if dig_at > 0.0 and mole == 0 and dist > dig_at:
 		dist = dig_at
 	for w in board.walls:   # an Ember Wall ahead: stop and burn through it
@@ -787,6 +835,11 @@ func _guard_tick(delta: float) -> void:
 
 
 ## Frederick, halted mid-trail: bolts the fire, raises Phantom Wisps, and fades.
+## The Crossroads Scarecrow, planted at the edge of the light.
+func planted() -> bool:
+	return _plant_t > 0.0
+
+
 func halted() -> bool:
 	return halt_at > 0.0 and not dead and world.length() <= halt_at
 
@@ -889,6 +942,8 @@ func _helio_tick(delta: float) -> void:
 func _draw() -> void:
 	if smoulder_t > 0.0 and not dead:
 		_draw_smoulder()
+	if fear_t > 0.0 and not dead:
+		_draw_fright()
 	if dais_at > 0.0:
 		_draw_king()
 		return
@@ -915,6 +970,9 @@ func _draw() -> void:
 		return
 	if kind == "crown_guard":
 		_draw_guard()
+		return
+	if kind == "scarecrow":
+		_draw_scarecrow()
 		return
 	if burn_range > 0.0:
 		_draw_helio()
@@ -1238,6 +1296,192 @@ func _draw_skull(s: float, alpha: float) -> void:
 		segs.append(Vector2(x, s * 0.5))
 		segs.append(Vector2(x, s * 0.66))
 	draw_multiline(segs, c, w)   # one batch instead of a dozen lines
+
+
+## The Crossroads Scarecrow: it comes on its own post, hopping, the stake
+## gouging the dirt, roots dragging behind. Sack head lumpy and tilted, one
+## eye a torn hole and one a squint, both burning sickly green; a grin
+## stitched too wide and hanging open; twig fingers far too long. Planted,
+## the stake bites in, its arms spread, its fingers reach, and a ring of
+## dread spreads over the ground round it. Lit by the fire on the side that
+## faces it, by the moon on its upper left; a contact shadow and a long
+## moon shadow falling right.
+func _draw_scarecrow() -> void:
+	var vs: float = board.view_scale
+	var s: float = 15.0 * size_k * vs
+	var alpha := _fade_in * (1.0 - _death / 0.35)
+	var lit: float = maxf(board.light_at(world), 0.15)
+	var warm := -signf(position.x - board.proj(Vector2.ZERO).x)   # screen side facing the fire
+	var moon := Color(0.78, 0.84, 1.0)
+	var sick := Color("#c8e05a")
+	var fire := Color("#ffb35a")
+	var wood := Color("#1c1510").lerp(Color("#5a4632"), lit)
+	var coat := Color("#141010").lerp(Color("#3e322a"), lit)
+	var burlap := Color("#2a2418").lerp(Color("#7a6644"), lit)
+	var straw := Color("#5a4a28").lerp(Color("#b8975a"), lit)
+	var stand := planted()
+	var dread_k := clampf(minf(_plant_t, plant_time - _plant_t) * 3.0, 0.0, 1.0) if stand else 0.0
+	if stand:   # the ring of dread on the ground: where defenses falter
+		var rx: float = (board.proj(world + Vector2(dread_range, 0)) - position).x
+		var ry: float = (board.proj(world + Vector2(0, dread_range)) - position).y
+		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
+		_oval(Vector2.ZERO, rx, ry, Color(0.05, 0.07, 0.02, 0.22 * dread_k * alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, ry / rx))
+		draw_arc(Vector2.ZERO, rx, 0.0, TAU, 48, Color(0.02, 0.03, 0.01, 0.6 * dread_k * alpha), 6.0 * vs, true)
+		draw_arc(Vector2.ZERO, rx, 0.0, TAU, 48, Color(sick, (0.35 + 0.3 * pulse) * dread_k * alpha), 2.0 * vs, true)
+		for k in 6:   # cracks of dark creeping in from the ring
+			var a := TAU * k / 6.0 + _t * 0.15
+			var p0 := Vector2(cos(a), sin(a)) * rx
+			var p1 := p0 * (0.75 - 0.08 * sin(_t * 2.0 + k))
+			draw_line(p0, p1, Color(0.02, 0.03, 0.01, 0.5 * dread_k * alpha), 2.0 * vs, true)
+		draw_set_transform(Vector2.ZERO)
+	var hop := 0.0 if stand else absf(sin(_t * 5.5)) * s * 0.45   # it hops on its stake
+	var lean := 0.0
+	if _lurch_t > 0.0:
+		lean = 0.28 * signf(board.proj(Vector2.ZERO).x - position.x + 0.01)
+	var H := s * 4.6
+	# Shadows: the contact shadow, then a long moon shadow falling right.
+	_oval(Vector2(0, 2), s * (0.9 - hop / s * 0.4), s * 0.25, Color(0, 0, 0, 0.5 * alpha))
+	draw_line(Vector2(0, 1), Vector2(H * 0.55, H * 0.12), Color(0, 0, 0, 0.22 * alpha), s * 0.35, true)
+	draw_line(Vector2(H * 0.3, H * 0.07), Vector2(H * 0.48, H * 0.02), Color(0, 0, 0, 0.18 * alpha), s * 0.3, true)
+	_oval(Vector2(H * 0.58, H * 0.13), s * 0.6, s * 0.22, Color(0, 0, 0, 0.18 * alpha))
+	if stand:   # the stake bitten into the dirt
+		_oval(Vector2(0, 1), s * 0.45, s * 0.14, Color(0.08, 0.06, 0.04, 0.8 * alpha))
+	draw_set_transform(Vector2(0, -hop), lean, Vector2.ONE)
+	var col_k := 0.8 if _flash > 0.0 else 0.0   # struck: blanched for an instant
+	# Roots dragging behind it, wet and black.
+	for k in 4:
+		var pts := PackedVector2Array()
+		var dir := (-1.0 if k < 2 else 1.0) * (0.6 + 0.3 * (k % 2))
+		for j in 7:
+			var u := j / 6.0
+			pts.append(Vector2(dir * s * 1.4 * u + sin(_t * 2.0 + k * 2.0 + u * 5.0) * s * 0.12, hop - s * 0.1 + u * s * 0.1))
+		draw_polyline(pts, Color(0.03, 0.03, 0.03, alpha), s * (0.14 - 0.05 * (k % 2)), true)
+	# The stake.
+	var top := Vector2(0, -H * 0.62)
+	draw_line(Vector2(0, 0), top, wood.lerp(Color.WHITE, col_k), s * 0.2)
+	draw_line(Vector2(-s * 0.07, 0), top + Vector2(-s * 0.07, 0), Color(moon, 0.25 * alpha), maxf(1.0, s * 0.05))
+	# The coat, ragged at the hem, stirring.
+	var arm_y := -H * 0.62
+	var hem := PackedVector2Array()
+	for k in 11:
+		var u := k / 10.0
+		var x := lerpf(s * 1.05, -s * 1.05, u)
+		hem.append(Vector2(x + sin(_t * 2.0) * s * 0.06, -H * 0.2 + (s * 0.22 if k % 2 == 0 else -s * 0.1) + sin(_t * 3.0 + k) * s * 0.05))
+	var coat_poly := PackedVector2Array([Vector2(-s * 0.85, arm_y - s * 0.1), Vector2(s * 0.85, arm_y - s * 0.1)])
+	coat_poly.append_array(hem)
+	draw_colored_polygon(coat_poly, Color(coat.lerp(Color.WHITE, col_k), alpha))
+	var shade_side := -warm if warm != 0.0 else 1.0   # the side turned from the fire, in shadow
+	draw_colored_polygon(PackedVector2Array([Vector2(0, arm_y), Vector2(shade_side * s * 0.85, arm_y - s * 0.1), hem[0 if shade_side > 0.0 else 10], hem[2 if shade_side > 0.0 else 8], Vector2(shade_side * s * 0.2, -H * 0.22)]), Color(0, 0, 0, 0.3 * alpha))
+	if warm != 0.0:   # firelight up its near flank
+		draw_line(Vector2(warm * s * 0.85, arm_y - s * 0.05), hem[10 if warm < 0.0 else 0], Color(fire, 0.35 * lit * alpha), maxf(1.2, s * 0.08), true)
+	draw_line(Vector2(-s * 0.85, arm_y - s * 0.1), hem[10], Color(moon, 0.2 * alpha), maxf(1.0, s * 0.05), true)
+	draw_line(Vector2(s * 0.05, arm_y + s * 0.1), Vector2(s * 0.1, -H * 0.24), Color(0, 0, 0, 0.6 * alpha), maxf(1.0, s * 0.06))   # the coat's dark opening
+	draw_rect(Rect2(Vector2(-s * 0.6, -H * 0.42), Vector2(s * 0.35, s * 0.3)), Color(burlap.darkened(0.3), alpha))   # a patch
+	# Arms out along the crossbar: sleeves, straw at the cuffs, fingers far too long.
+	var reach := 1.0 + 0.5 * dread_k   # planted, the fingers stretch toward you
+	for side in [-1.0, 1.0]:
+		var cuff := Vector2(side * s * 1.85, arm_y + s * 0.05)
+		draw_line(Vector2(side * s * 0.6, arm_y), cuff, Color(coat.lerp(Color.WHITE, col_k), alpha), s * 0.5, true)
+		draw_line(Vector2(side * s * 0.6, arm_y - s * 0.22), cuff + Vector2(0, -s * 0.22), Color(moon, 0.15 * alpha), maxf(1.0, s * 0.05), true)
+		for j in 5:   # straw bursting from the cuff
+			var d := Vector2(side, 0).rotated(side * (-0.7 + j * 0.35) + sin(_t * 3.0 + j) * 0.1)
+			draw_line(cuff, cuff + d * s * (0.4 + 0.15 * (j % 2)), Color(straw, alpha), maxf(1.0, s * 0.06), true)
+		for j in 3:   # three jointed twig fingers, curling
+			var p := cuff + Vector2(side * s * 0.25, s * 0.08)
+			var ang: float = (0.0 if side > 0.0 else PI) + side * (0.35 + j * 0.4) + sin(_t * 1.6 + j * 1.3) * 0.15
+			var q := p + Vector2.from_angle(ang) * s * 0.55 * reach
+			var r := q + Vector2.from_angle(ang + side * 0.8) * s * 0.45 * reach
+			var t2 := r + Vector2.from_angle(ang + side * 1.5) * s * 0.25 * reach
+			draw_polyline(PackedVector2Array([p, q, r, t2]), Color(0.1, 0.08, 0.06, alpha), maxf(1.2, s * 0.08), true)
+	# A crow that won't leave it, hunched on one arm.
+	var cw := Vector2(s * 1.4, arm_y - s * 0.35)
+	_oval(cw, s * 0.3, s * 0.2, Color(0.04, 0.04, 0.05, alpha))
+	draw_circle(cw + Vector2(s * 0.25, -s * 0.2), s * 0.15, Color(0.04, 0.04, 0.05, alpha))
+	draw_circle(cw + Vector2(s * 0.3, -s * 0.22), s * 0.04, Color(sick, 0.8 * alpha))
+	# The head: a lumpy sack, tilted, twitching (worse while it stares).
+	var tw := 0.0
+	var cyc := fmod(_t + get_instance_id() % 7, 3.1 if stand else 5.0)
+	if cyc < 0.25:
+		tw = sin(cyc * 50.0) * (0.25 if stand else 0.12)
+	var hc := Vector2(0, -H * 0.84)
+	draw_set_transform(Vector2(0, -hop) + hc.rotated(lean), lean - 0.32 + sin(_t * 0.4) * 0.05 + tw, Vector2.ONE)
+	var hr := s * 0.66
+	var lump := PackedVector2Array()
+	for k in 20:
+		var a := TAU * k / 20.0
+		var rr := 1.0 + 0.09 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 5.0) + (0.13 if a > 0.3 and a < 1.6 else 0.0)
+		lump.append(Vector2(cos(a), sin(a) * 1.15) * hr * rr)
+	draw_colored_polygon(lump, Color(burlap.darkened(0.35).lerp(Color.WHITE, col_k), alpha))
+	_oval(Vector2(-hr * 0.12, -hr * 0.12), hr * 0.85, hr * 0.92, Color(burlap.lerp(Color.WHITE, col_k), alpha))
+	_oval(Vector2(-hr * 0.45, -hr * 0.5), hr * 0.35, hr * 0.3, Color(moon, 0.15 * alpha))   # moon on its crown
+	_oval(Vector2(hr * 0.4, hr * 0.25), hr * 0.5, hr * 0.6, Color(0, 0, 0, 0.3 * alpha))   # shade under the bulge
+	var burn := 1.0 + 1.2 * dread_k
+	var look := sin(_t * 0.7) * hr * 0.06
+	_oval(Vector2(-hr * 0.42, -hr * 0.2), hr * 0.3, hr * 0.28, Color(0.03, 0.02, 0.02, alpha))   # the torn eye
+	draw_line(Vector2(-hr * 0.62, 0), Vector2(-hr * 0.72, hr * 0.35), Color(0.03, 0.02, 0.02, alpha), maxf(1.0, s * 0.07), true)
+	draw_circle(Vector2(-hr * 0.42 + look, -hr * 0.17), hr * 0.22 * burn, Color(sick, 0.18 * alpha))
+	draw_circle(Vector2(-hr * 0.42 + look, -hr * 0.17), hr * 0.08, Color(sick, alpha))
+	draw_colored_polygon(PackedVector2Array([Vector2(hr * 0.08, -hr * 0.6), Vector2(hr * 0.52, -hr * 0.65), Vector2(hr * 0.48, -hr * 0.47), Vector2(hr * 0.12, -hr * 0.48)]), Color(0.03, 0.02, 0.02, alpha))   # the squint
+	draw_circle(Vector2(hr * 0.3 + look * 0.6, -hr * 0.55), hr * 0.16 * burn, Color(sick, 0.18 * alpha))
+	draw_circle(Vector2(hr * 0.3 + look * 0.6, -hr * 0.55), hr * 0.06, Color(sick, alpha))
+	var upper := PackedVector2Array()   # the grin: torn up toward the squint, hanging open
+	var lower := PackedVector2Array()
+	var gape := 0.6 + 0.4 * sin(_t * 1.4) + 0.6 * dread_k
+	for k in 9:
+		var u := k / 8.0
+		var y := hr * (0.25 + sin(u * PI) * 0.18 - pow(u, 3.0) * 0.7)
+		upper.append(Vector2(hr * (-0.8 + 1.5 * u), y))
+		lower.append(Vector2(hr * (-0.8 + 1.5 * u), y + hr * (0.25 - 0.2 * u) * gape))
+	var mouth := upper.duplicate()
+	for k in range(8, -1, -1):
+		mouth.append(lower[k])
+	draw_colored_polygon(mouth, Color(0.02, 0.01, 0.01, alpha))
+	draw_polyline(upper, Color(0.08, 0.06, 0.04, alpha), maxf(1.0, s * 0.07), true)
+	for k in range(1, 8, 2):   # stitches of no two lengths
+		var hl := hr * (0.1 + fmod(k * 0.37, 0.12))
+		draw_line(upper[k] + Vector2(0, -hl), lower[k] + Vector2(0, hl * 0.5), Color(0.16, 0.12, 0.08, alpha), maxf(1.0, s * 0.05))
+	draw_line(Vector2(-hr * 0.7, hr * 0.95), Vector2(hr * 0.6, hr * 1.0), Color(0.22, 0.17, 0.12, alpha), maxf(1.5, s * 0.14), true)   # the rope at its neck
+	for k in 4:
+		draw_line(Vector2(hr * (-0.35 + 0.22 * k), hr * 1.0), Vector2(hr * (-0.45 + 0.3 * k), hr * (1.35 + 0.12 * (k % 2))), Color(straw, alpha), maxf(1.0, s * 0.06), true)
+	var brim := PackedVector2Array([Vector2(-hr * 1.35, -hr * 0.95), Vector2(hr * 1.35, -hr * 1.05), Vector2(hr * 1.1, -hr * 0.8), Vector2(-hr * 1.1, -hr * 0.75)])
+	draw_colored_polygon(brim, Color(0.07, 0.06, 0.06, alpha))
+	draw_colored_polygon(PackedVector2Array([Vector2(-hr * 0.6, -hr * 0.95), Vector2(-hr * 0.5, -hr * 1.75), Vector2(hr * 0.25, -hr * 1.95), Vector2(hr * 0.6, -hr * 1.0)]), Color(0.09, 0.08, 0.07, alpha))
+	draw_line(brim[0], brim[1], Color(moon, 0.25 * alpha), maxf(1.0, s * 0.05), true)
+	draw_set_transform(Vector2.ZERO)
+	# Health bar once hurt, above the hat.
+	if hp < max_hp and not dead:
+		var w := s * 2.4
+		var y := -H - s * 0.9 - hop
+		draw_rect(Rect2(-w / 2, y, w, 4), Color(0, 0, 0, 0.6 * alpha))
+		draw_rect(Rect2(-w / 2, y, w * clampf(hp / max_hp, 0, 1), 4), Color(sick, alpha))
+
+
+## Hollow Watcher: the moment it sees: a cold ring bursting off it, shiver
+## marks either side, and a few wisps of straw flung back the way it came.
+func _draw_fright() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var total := Defs.WATCHER_FLINCH if boss else Defs.WATCHER_FEAR
+	var e := clampf(1.0 - fear_t / total, 0.0, 1.0)   # 0 at the scare .. 1 as it turns back
+	var burst := clampf(e * 4.0, 0.0, 1.0)
+	var vs: float = board.view_scale
+	if burst < 1.0:   # the cold of what it saw, bursting off it, the Watcher's sickly green
+		draw_arc(Vector2.ZERO, s * (1.2 + 1.8 * burst), 0.0, TAU, 28, Color(0.05, 0.06, 0.03, 0.55 * (1.0 - burst)), 5.0 * vs, true)
+		draw_arc(Vector2.ZERO, s * (1.2 + 1.8 * burst), 0.0, TAU, 28, Color(0.78, 0.88, 0.35, 0.9 * (1.0 - burst)), 2.2 * vs, true)
+	var a := 1.0 - e
+	var sh: float = sin(_t * 60.0) * 1.8 * vs
+	for side in [-1.0, 1.0]:   # shiver marks, dark with a pale edge so they read on any glow
+		for k in 2:
+			var c := Vector2(side * s * (1.45 + 0.4 * k) + sh, -s * 0.15)
+			var a0 := PI * (0.7 if side < 0.0 else -0.3)
+			var a1 := PI * (1.3 if side < 0.0 else 0.3)
+			draw_arc(c, s * (0.5 + 0.2 * k), a0, a1, 7, Color(0.05, 0.04, 0.06, 0.8 * a), 3.2 * vs, true)
+			draw_arc(c, s * (0.5 + 0.2 * k), a0, a1, 7, Color(0.85, 0.92, 0.6, 0.85 * a), 1.3 * vs, true)
+	for k in 5:   # straw flung loose
+		var d := Vector2.from_angle(-PI * 0.5 + (k - 2.0) * 0.6)
+		var p := d * s * (1.0 + 2.4 * burst) + Vector2(0, s * e * 1.5)
+		draw_line(p, p + d.rotated(0.7) * 7.0 * vs, Color(0.2, 0.14, 0.05, 0.9 * a), 3.0 * vs, true)
+		draw_line(p, p + d.rotated(0.7) * 7.0 * vs, Color(0.86, 0.7, 0.36, a), 1.6 * vs, true)
 
 
 func _draw_smoulder() -> void:

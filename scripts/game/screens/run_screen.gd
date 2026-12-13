@@ -20,6 +20,7 @@ const FerryEvent := preload("res://scripts/game/events/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/events/woods_event.gd")
 const MineEvent := preload("res://scripts/game/events/mine_event.gd")
 const WeepEvent := preload("res://scripts/game/events/weep_event.gd")
+const ScarecrowEvent := preload("res://scripts/game/events/scarecrow_event.gd")
 ## Friendly events by id (Defs.FRIENDLY_LIVE says which can show up).
 const FRIENDLY := {
 	"fonts": preload("res://scripts/game/events/fonts_event.gd"),
@@ -150,6 +151,8 @@ func _on_stop_chosen(id: String) -> void:
 	Run.coach_haunt = false
 	Run.char_burned = false
 	Run.woods_wisp = false
+	Run.scarecrow_walks = false
+	Run.field_burned = false
 	Run.fog_tracks = false
 	Run.fog_lamp = false
 	Run.ferry_soaked = false
@@ -157,30 +160,23 @@ func _on_stop_chosen(id: String) -> void:
 	Run.keeper_rerolls = 0
 	Run.keeper_first_rerolls = 0
 	# Road events from night 2 on: one roll for whether an event happens (more
-	# likely after quiet nights), then one picked at random from the pool
-	# (once-per-run events drop out once seen).
+	# likely after quiet nights), then one picked from the shared pool or this
+	# stop's pair pool (Defs.EVENT_SHARED_SHARE; once-per-run events drop out once seen).
 	var events := []
-	var chance: float = Defs.STOPS[id].get("event_chance", Defs.EVENT_CHANCE) + Defs.EVENT_PITY * Run.quiet_nights   # Old Road: Well Travelled
+	var stop: Dictionary = Defs.STOPS[Run.current_stop()]
+	var chance: float = stop.get("event_chance", Defs.EVENT_CHANCE) + Defs.EVENT_PITY * Run.quiet_nights   # Old Road: Well Travelled
 	if Run.night > 0 and Run.rng.randf() < chance:
-		events.append(FogEvent)
-		events.append(FerryEvent)
-		events.append(WoodsEvent)
-		events.append(MineEvent)
-		if not Run.shrine_seen:
-			events.append(ShrineEvent)
-		if not Run.coach_seen:
-			events.append(CoachEvent)
-		if not Run.wagon_seen:
-			events.append(WagonEvent)
-		if not Run.widow_seen and _can_fuse():   # fusing leaves one die fewer: keep enough for tonight's slots
-			events.append(WidowEvent)
-		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
-		if Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
-				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1:
-			events.append(WeepEvent)
-		for fid in Defs.FRIENDLY_LIVE:
-			if not fid in Run.friends_met:
-				events.append(FRIENDLY[fid])
+		var ids: Array = Defs.EVENT_POOLS[stop.pool]
+		if Run.rng.randf() < stop.get("wild", 0.0):   # Old Road: every pair pool at once
+			ids = []
+			for pool in Defs.EVENT_POOLS.values():
+				for e in pool:
+					if not e in ids:
+						ids.append(e)
+		var shared := Defs.EVENT_SHARED.filter(_can_happen)
+		var pair := ids.filter(_can_happen)
+		var use_shared := pair.is_empty() or not shared.is_empty() and Run.rng.randf() < Defs.EVENT_SHARED_SHARE
+		events = (shared if use_shared else pair).map(_event_script)
 	if Run.test_event != "" and Run.night > 0:   # testing: force events, one per night in turn
 		var names := Run.test_event.split(",")
 		var pick := names[(Run.night - 1) % names.size()]
@@ -189,10 +185,13 @@ func _on_stop_chosen(id: String) -> void:
 			events = [forced]
 	if Run.night > 0:
 		Run.quiet_nights = 0 if not events.is_empty() else Run.quiet_nights + 1
+	Run.quiet_gift = stop.get("quiet_essence", 0) if events.is_empty() else 0   # Forest Edge: Magical Edge
 	if events.is_empty():
 		_travel(_merchant_or_loadout)
 		return
-	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
+	var fonts_w: float = stop.get("fonts_weight", 1.0)   # Forest Edge: Magical Edge
+	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent \
+			else fonts_w if e == FRIENDLY["fonts"] or e == FRIENDLY["keeper"] else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
 	_travel(func(): _show(_make_event(ev)))
 
@@ -208,6 +207,8 @@ func _make_event(ev: Script) -> Control:
 		Run.wagon_seen = true
 	if ev == WidowEvent:
 		Run.widow_seen = true
+	if ev == ScarecrowEvent:
+		Run.scarecrow_seen = true
 	if ev == FogEvent:
 		Run.fog_seen = true
 	if ev == WeepEvent:
@@ -256,13 +257,35 @@ func _merchant_or_loadout() -> void:
 ## The Forge Widow needs two plain dice of different kinds, and a bag that
 ## still fills tonight's slots once two dice become one.
 func _can_fuse() -> bool:
-	var kinds := Run.bag_kinds().filter(func(id): return not Run.is_modified(id))
+	var kinds := Run.bag_kinds().filter(Run.fusable)
 	return kinds.size() >= 2 and Run.pool.size() > Defs.dice_slots(Run.night)
+
+
+## Whether road event `e` (an id from Defs.EVENT_SHARED / EVENT_POOLS) can
+## happen tonight: once-per-run ones not yet seen, and their own conditions.
+func _can_happen(e: String) -> bool:
+	match e:
+		"shrine": return not Run.shrine_seen
+		"coach": return not Run.coach_seen
+		"wagon": return not Run.wagon_seen
+		"scarecrow": return not Run.scarecrow_seen
+		"widow": return not Run.widow_seen and _can_fuse()   # fusing leaves one die fewer: keep enough for tonight's slots
+		# Moira's event: legs 2-3, not a boss night (nor the final night), once a run, only after the Fog Cloud.
+		"weep": return Run.fog_seen and not Run.moira_seen and Defs.leg_of(Run.night) >= 1 \
+				and not Defs.ends_leg(Run.night) and Run.night < Defs.NIGHTS - 1
+	if FRIENDLY.has(e):
+		return e in Defs.FRIENDLY_LIVE and not e in Run.friends_met
+	return true
+
+
+func _event_script(e: String) -> Script:
+	return FRIENDLY.get(e, _event_by_name(e))
 
 
 func _event_by_name(n: String):
 	return {"fog": FogEvent, "shrine": ShrineEvent, "coach": CoachEvent, "ferry": FerryEvent,
-		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent, "widow": WidowEvent}.get(n)
+		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent, "widow": WidowEvent,
+		"scarecrow": ScarecrowEvent}.get(n)
 
 
 func _to_loadout() -> void:

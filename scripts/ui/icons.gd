@@ -147,6 +147,13 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			_shift(ci, c, s, col)
 		"hearth":
 			_hearth(ci, c, s, col)
+		"scarecrow":   # a sack head on a cross post, arms out
+			ci.draw_line(c + Vector2(0, s * 0.45), c + Vector2(0, -s * 0.1), col, s * 0.07, true)
+			ci.draw_line(c + Vector2(-s * 0.38, s * 0.02), c + Vector2(s * 0.38, -s * 0.02), col, s * 0.07, true)
+			ci.draw_arc(c + Vector2(0, -s * 0.26), s * 0.16, 0.0, TAU, 16, col, s * 0.06, true)
+			ci.draw_line(c + Vector2(-s * 0.26, -s * 0.4), c + Vector2(s * 0.26, -s * 0.43), col, s * 0.06, true)
+			ci.draw_circle(c + Vector2(-s * 0.06, -s * 0.28), s * 0.03, col)
+			ci.draw_circle(c + Vector2(s * 0.06, -s * 0.27), s * 0.03, col)
 		"mortar":
 			_mortar(ci, c, s, col)
 		"guide":
