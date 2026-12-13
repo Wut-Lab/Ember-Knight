@@ -1714,10 +1714,10 @@ static func essence_for_lost_night(night_idx: int) -> int:
 const STOPS := {
 	"road": {"name": "Old Road", "desc": "A plain night on the road. Well Travelled: road events are more likely on the way.",
 		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45, "pool": "road", "wild": 0.5},
-	## Forest Edge: Old Road's pair. hidden: not offered on the map until its scene is drawn.
+	## Forest Edge: Old Road's pair, offered from night 1 like it.
 	"forest": {"name": "Forest Edge", "desc": "Camp where the road meets an old wood. Magical Edge: road events are a little more likely, the Four Fonts and the Font-Keeper turn up more often, and a night with no road event pays +3 Essence at dawn.",
 		"hook": "Magical Edge", "hook_color": "#c9a47e", "event_chance": 0.38, "pool": "road", "wild": 0.3,
-		"fonts_weight": 2.0, "quiet_essence": 3, "hidden": true},
+		"fonts_weight": 2.0, "quiet_essence": 3},
 	"hill": {"name": "Hillside Clearing", "desc": "Camp on a hilltop. 3 trails spiral round the stagecoach. High Ground: Char and the defenses near the fire reach 5% farther.",
 		"hook": "High Ground", "hook_color": "#9fd876", "pool": "heights"},
 	"cliff": {"name": "Cliff Edge", "desc": "A sheer drop behind camp. 2-3 trails, front and sides. Barren Ledge: half Essence.",

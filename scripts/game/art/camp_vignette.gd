@@ -30,6 +30,7 @@ static func draw(ci: CanvasItem, id: String, sz: Vector2, t: float, dawn := fals
 		"swamp": _swamp(ci, sz, t)
 		"chapel": _chapel(ci, sz, t)
 		"town": _town(ci, sz, t)
+		"forest": _forest(ci, sz, t)
 		_: _road(ci, sz, t)
 	if dawn:   # first light washes over everything
 		ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(1.0, 0.75, 0.5, 0.08))
@@ -212,6 +213,42 @@ static func _swamp(ci: CanvasItem, sz: Vector2, t: float) -> void:
 		var a := 0.55 + 0.35 * sin(t * 2.3 + i)
 		ci.draw_circle(p, 5.0, Color(BOG_GLOW, 0.12 * a))
 		ci.draw_circle(p, 1.6, Color(BOG_GLOW, a))
+	_fire(ci, Vector2(sz.x * 0.56, sz.y * 0.86), t)
+
+
+## Forest Edge: the road skirting a dark wood of pines, mushrooms glowing at
+## the roots, a pair of eyes watching the fire from the trees.
+static func _forest(ci: CanvasItem, sz: Vector2, t: float) -> void:
+	var hy := sz.y * 0.55
+	ci.draw_rect(Rect2(0, hy, sz.x, sz.y - hy), GROUND)
+	var road := PackedVector2Array([Vector2(sz.x * 0.5, sz.y), Vector2(sz.x * 0.7, hy), Vector2(sz.x * 0.74, hy), Vector2(sz.x * 0.86, sz.y)])
+	ci.draw_colored_polygon(road, DIRT)
+	for side in [0.35, 0.65]:   # ruts
+		ci.draw_line(road[0].lerp(road[3], side), road[1].lerp(road[2], side), RUT, 1.0)
+	for row in 2:   # the tree line, far row darker
+		for i in 6:
+			var x := sz.x * (0.02 + 0.09 * i + 0.04 * row) + _r(i, 40 + row) * 6.0
+			var b := Vector2(x, hy + 6.0 + row * 12.0)
+			var h := 26.0 + _r(i, 50 + row) * 10.0 + row * 6.0
+			var col := Color("#0c140f") if row == 0 else Color("#16241a")
+			ci.draw_line(b, b - Vector2(0, 5), Color("#1a130e"), 2.0)
+			for k in 3:
+				var y := b.y - 4.0 - k * h * 0.26
+				var w := (9.0 - k * 2.2) * (1.0 + row * 0.2)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(x - w, y), Vector2(x, y - h * 0.38), Vector2(x + w, y)]), col)
+				ci.draw_line(Vector2(x, y - h * 0.38), Vector2(x - w, y), Color(0.78, 0.84, 1.0, 0.12), 1.0)
+	var blink := 0.15 if fmod(t, 4.0) < 0.15 else 1.0   # eyes between the trunks
+	var e := Vector2(sz.x * 0.2, hy + 10.0)
+	for side in [-1.0, 1.0]:
+		ci.draw_circle(e + Vector2(side * 2.5, 0), 2.6, Color("#ffcf5a", 0.12))
+		_oval(ci, e + Vector2(side * 2.5, 0), Vector2(1.3, 0.9 * blink), Color("#ffcf5a"))
+	var m := Vector2(sz.x * 0.3, sz.y * 0.8)   # glowing mushrooms
+	var g := 0.7 + 0.3 * sin(t * 1.3)
+	_oval(ci, m, Vector2(8.0, 3.0), Color(0.45, 0.9, 1.0, 0.12 * g))
+	for k in 3:
+		var p := m + Vector2(-3.0 + k * 3.0, 1.0 - (k % 2) * 1.5)
+		ci.draw_line(p, p - Vector2(0, 3), Color("#c8d8d0"), 0.8)
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-2, -2.5), p + Vector2(0, -4.5), p + Vector2(2, -2.5)]), Color(0.4, 0.88, 0.97, 0.8 + 0.2 * g))
 	_fire(ci, Vector2(sz.x * 0.56, sz.y * 0.86), t)
 
 

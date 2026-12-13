@@ -40,6 +40,7 @@ const STOP_TIPS := {
 	"lake": ["Still Water: the lake heals Char 7 more flame at dawn. Spirits slow to a drift crossing it; watch for Mist Wisps rising off it.", ["stop:lake", "spirit:mist_wisp"]],
 	"swamp": ["Bog Toll: the Swamp Turnpike's spirits are tougher, but the night pays double Essence and a swamp die waits at dawn.", ["stop:swamp", "spirit:mud_wisp"]],
 	"chapel": ["Tithe: the Sunken Chapel is the hardest stop and the richest: double Essence, a bigger dawn heal and a chapel die. Banish Bellringers first.", ["stop:chapel", "spirit:bellringer"]],
+	"forest": ["Magical Edge: road events turn up a little more often at the Forest Edge, the Four Fonts and their Keeper most of all. A night with no road event still pays 3 Essence at dawn.", ["stop:forest"]],
 	"town": ["Scavenging: the Abandoned Town gives a free reroll of the dawn dice. Its spirits stop to read the signposts, so build round the crossroads.", ["stop:town"]],
 }
 
@@ -293,6 +294,38 @@ func _draw_stop(ci: CanvasItem, id: String) -> void:
 			ci.draw_circle(sh + Vector2(0, -32), 3.0, Color("#ff9a3c"))
 			for k in 3:   # a lantern far down the road: something waiting there
 				ci.draw_circle(Vector2(PX * 0.62, PX * 0.47), 6.0 - 1.5 * k, Color(1, 0.8, 0.4, 0.15 + 0.25 * k * g / 2.0))
+		"forest":   # the wood's edge: a font glowing between the pines, eyes in the dark
+			ci.draw_rect(Rect2(0, 0, PX, PX * 0.4), Color("#121729"))
+			ci.draw_rect(Rect2(0, PX * 0.4, PX, PX * 0.6), Color("#141611"))
+			ci.draw_circle(Vector2(PX * 0.8, PX * 0.14), 6.0, moon)
+			for i in 7:   # pines, back row then front
+				var front := i >= 4
+				var x: float = PX * [0.08, 0.3, 0.62, 0.9, 0.14, 0.82, 0.48][i]
+				var b := Vector2(x, PX * (0.62 if front else 0.46))
+				var h := PX * (0.42 if front else 0.3)
+				var needle := Color("#1c3020") if front else Color("#0e1812")
+				ci.draw_rect(Rect2(b + Vector2(-2, -6), Vector2(4, 6)), Color("#2a1e14"))
+				for k in 3:
+					var y := b.y - 5.0 - k * h * 0.24
+					var w := h * (0.3 - k * 0.07)
+					ci.draw_colored_polygon(PackedVector2Array([Vector2(x - w, y), Vector2(x, y - h * 0.36), Vector2(x + w, y)]), needle)
+					ci.draw_line(Vector2(x, y - h * 0.36), Vector2(x - w, y), Color(moon, 0.18), 1.0, true)
+			var fc := Vector2(PX * 0.5, PX * 0.84)   # a font: a stone basin brimming with light
+			var g := 0.6 + 0.4 * sin(_t * 2.0)
+			ci.draw_set_transform(fc + Vector2(8, 3), 0.0, Vector2(1.0, 0.35))
+			ci.draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.45))
+			ci.draw_set_transform(Vector2.ZERO)
+			ci.draw_circle(fc - Vector2(0, 16), 18.0, Color(1, 0.85, 0.5, 0.1 * g))
+			ci.draw_rect(Rect2(fc + Vector2(-5, -12), Vector2(10, 12)), stone)
+			ci.draw_rect(Rect2(fc + Vector2(-5, -12), Vector2(3, 12)), Color(moon, 0.22))
+			ci.draw_rect(Rect2(fc + Vector2(-12, -17), Vector2(24, 6)), stone.lightened(0.1))
+			ci.draw_rect(Rect2(fc + Vector2(-10, -18), Vector2(20, 2)), Color(1, 0.85, 0.5, 0.6 + 0.4 * g))
+			var e := Vector2(PX * 0.22, PX * 0.6)   # eyes in the trees
+			var open := 0.2 if fmod(_t, 3.5) < 0.15 else 1.0
+			for side in [-1.0, 1.0]:
+				var p := e + Vector2(side * 3.5, 0)
+				ci.draw_circle(p, 3.5, Color(1, 0.85, 0.4, 0.1))
+				ci.draw_line(p - Vector2(1.8, 0), p + Vector2(1.8, 0), Color("#ffcf5a"), 2.4 * open, true)
 		"hill":   # the summit, a spiral trail, and a Torch's ring reaching wider up top
 			ci.draw_rect(Rect2(0, 0, PX, PX), Color("#0d0b10"))
 			for k in 4:   # the slope falls away in rings
