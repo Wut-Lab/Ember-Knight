@@ -20,6 +20,7 @@ const FerryEvent := preload("res://scripts/game/events/ferry_event.gd")
 const WoodsEvent := preload("res://scripts/game/events/woods_event.gd")
 const MineEvent := preload("res://scripts/game/events/mine_event.gd")
 const WeepEvent := preload("res://scripts/game/events/weep_event.gd")
+const ScarecrowEvent := preload("res://scripts/game/events/scarecrow_event.gd")
 ## Friendly events by id (Defs.FRIENDLY_LIVE says which can show up).
 const FRIENDLY := {
 	"fonts": preload("res://scripts/game/events/fonts_event.gd"),
@@ -278,7 +279,8 @@ func _event_script(e: String) -> Script:
 
 func _event_by_name(n: String):
 	return {"fog": FogEvent, "shrine": ShrineEvent, "coach": CoachEvent, "ferry": FerryEvent,
-		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent, "widow": WidowEvent}.get(n)
+		"woods": WoodsEvent, "mine": MineEvent, "weep": WeepEvent, "wagon": WagonEvent, "widow": WidowEvent,
+		"scarecrow": ScarecrowEvent}.get(n)
 
 
 func _to_loadout() -> void:

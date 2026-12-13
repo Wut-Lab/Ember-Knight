@@ -1,0 +1,295 @@
+extends "res://scripts/game/events/road_event.gd"
+## Road event: The Crossroads Scarecrow (Swamp Turnpike / Sunken Chapel pool).
+## Four roads meet in a dead field under a storm; a scarecrow hangs at the
+## crossing, and its head turns to follow the fire. Strike its bargain (max
+## flame for good, for a boon), take its coat (a prize now, and tonight it
+## comes down off its post), or burn it (flame now, for an easier night).
+
+func _ready() -> void:
+	_build("The Crossroads Scarecrow", Color("#b9c98a"), "Four roads meet in a dead field under a boiling storm. The signposts' names are scratched away. At the crossing a scarecrow hangs on its post... and as the caravan passes, its head turns to follow the fire.", [
+		["Strike a Bargain", "It knows what you need. It will name its price.", _bargain],
+		["Take Its Coat", "Something weighs down its pockets. It won't stay on its post.", _coat],
+		["Burn It", "Let Char put it to the torch, and light the roads.", _burn],
+	])
+
+
+func _bargain() -> void:
+	_result("(The bargain isn't built yet.)")
+
+
+func _coat() -> void:
+	_result("(Taking the coat isn't built yet.)")
+
+
+func _burn() -> void:
+	_result("(Burning it isn't built yet.)")
+
+
+const MOON := Color("#b8c4e0")
+const BOLT := Color("#e8f0ff")
+const SICK := Color("#c8e05a")     ## the light in its eyes, and in the storm
+const STRAW := Color("#a88a4a")
+const BURLAP := Color("#6b5a3e")
+const COAT := Color("#2e2622")
+const WOOD := Color("#3a2c22")
+const LANTERN := Color("#ffb35a")  ## the caravan's lamps, off to the lower left
+
+
+## Lightning: 0 most of the time, a double strobe every few seconds.
+static func _flash(time: float) -> float:
+	var c := fposmod(time, 6.7)
+	if c < 0.09:
+		return 1.0
+	if c < 0.16:
+		return 0.25
+	if c < 0.24:
+		return 0.85
+	return clampf(1.0 - (c - 0.24) / 0.5, 0.0, 1.0) * 0.35
+
+
+## Where tonight's bolt strikes (screen x as a share of the width); it moves each storm cycle.
+static func _bolt_x(time: float) -> float:
+	return [0.78, 0.22, 0.66, 0.31, 0.85][int(time / 6.7) % 5]
+
+
+## The storm over the whole screen: boiling cloud banks, rain, lightning, and
+## in the clouds, lit only by the flash, something vast with one eye open.
+func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
+	var f := _flash(time)
+	ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.025, 0.03, 0.55))   # darker than the road
+	for k in 9:   # cloud banks rolling slowly across the top
+		var x := fposmod(k * 260.0 + time * (6.0 + k * 1.3), sz.x + 600.0) - 300.0
+		var y := 30.0 + (k % 4) * 46.0
+		var cloud := Color("#14131b").lerp(Color("#2a2836"), 0.3 * (k % 3)).lerp(Color("#6a6a80"), f * 0.5)
+		for j in 3:   # each puff soft-edged: rings of faint fill, densest at the core
+			var pc := Vector2(x + j * 70.0 - 70.0, y + sin(time * 0.3 + k + j) * 6.0)
+			for ring in 4:
+				_ellipse(ci, pc + Vector2(0, ring * 3.0), Vector2(170.0 - j * 20.0 - ring * 30.0, 52.0 - j * 6.0 - ring * 9.0), Color(cloud, 0.07))
+	if f > 0.05:   # the thing in the storm: a coil of limbs and a slit eye, there only while the sky is lit
+		var c := Vector2(sz.x * (0.16 if _bolt_x(time) > 0.5 else 0.84) + sin(time * 0.05) * 30.0, sz.y * 0.1)
+		var a := f * 0.3
+		for k in 7:
+			var pts := PackedVector2Array()
+			var base := PI * (0.1 + 0.8 * k / 6.0)
+			for j in 14:
+				var u := j / 13.0
+				var ang := base + sin(time * 0.6 + k * 1.7 + u * 3.0) * 0.35 * u
+				pts.append(c + Vector2(cos(ang) * (90.0 + 420.0 * u), -sin(ang) * 0.35 * (90.0 + 300.0 * u) + 40.0 * u))
+			ci.draw_polyline(pts, Color(0.03, 0.03, 0.05, a * 2.2), 22.0 - k * 1.5, true)
+		_ellipse(ci, c, Vector2(130, 44), Color(0.03, 0.03, 0.05, a * 2.6))
+		_ellipse(ci, c, Vector2(70, 12), Color(SICK, a * 0.6))   # the eye, glowing
+		_ellipse(ci, c, Vector2(52, 7), Color(SICK, a * 2.4))
+		_ellipse(ci, c + Vector2(sin(time * 0.4) * 10.0, 0), Vector2(5, 9), Color(0, 0, 0, minf(a * 3.5, 1.0)))   # its pupil, a slit
+	if f > 0.0:
+		ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(BOLT, 0.12 * f))
+	for k in 70:   # rain, driven slant by the wind
+		var life := fposmod(time * (1.1 + 0.15 * (k % 4)) + k * 0.0173, 1.0)
+		var x := fposmod(k * 97.0 + life * 260.0, sz.x + 200.0) - 100.0
+		var p := Vector2(x, life * (sz.y + 60.0) - 30.0)
+		ci.draw_line(p, p + Vector2(-9, 22), Color(MOON.lerp(BOLT, f), 0.12 + 0.2 * f), 1.0)
+	for k in 5:   # low fog over the field
+		var x := fposmod(k * 380.0 + time * (12.0 + k * 3.0), sz.x + 600.0) - 300.0
+		_ellipse(ci, Vector2(x, sz.y - 50.0 - (k % 3) * 40.0), Vector2(300.0, 36.0), Color(MOON, 0.018))
+	for k in 6:   # the caravan's lamplight, low on the left
+		_ellipse(ci, Vector2(-40.0, sz.y + 30.0), Vector2(sz.x * (0.1 + 0.05 * k), 80.0 + 30.0 * k), Color(LANTERN, 0.007))
+
+
+## The crossing: two dirt roads in an X across a dead cornfield, a leaning
+## signpost with its names scratched out, broken fence rails, and the
+## scarecrow on its post at the centre: burlap head stitched into a grin far
+## too wide, pinpoint lights in its eyes that follow the fire, twig fingers
+## too long, and something black and rootlike moving under its coat's hem.
+## Lit by a drowned moon (top left), the caravan's lamps (low left), and
+## each lightning flash, which throws hard shadows away from the bolt.
+func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
+	var f := _flash(time)
+	var ground := sz.y - 8.0
+	var cx := sz.x * 0.5
+	var wind := sin(time * 0.9) * 0.6 + sin(time * 2.3) * 0.25
+	var bx := sz.x * _bolt_x(time)
+	var away := signf(cx - bx)   # flash shadows fall this way along the ground
+	var lit := MOON.lerp(BOLT, f)
+	# The horizon: a far treeline of dead trunks, only shapes against the sky.
+	var hz := ground - 46.0
+	for k in 5:   # the field, fading out at the edges rather than ending in a box
+		_ellipse(ci, Vector2(cx, ground - 8.0), Vector2(sz.x * (0.5 - k * 0.05), 46.0 - k * 4.0), Color("#15140f", 0.35))
+	for k in 12:
+		var x := 40.0 + k * 34.0 + fposmod(k * 23.0, 17.0)
+		var h := 12.0 + fposmod(k * 7.3, 14.0)
+		ci.draw_line(Vector2(x, hz + 2), Vector2(x + 1, hz - h), Color("#0d0d10"), 2.0)
+		ci.draw_line(Vector2(x + 1, hz - h * 0.6), Vector2(x + 6, hz - h * 0.9), Color("#0d0d10"), 1.2)
+	ci.draw_line(Vector2(30, hz), Vector2(sz.x - 30, hz), Color(lit, 0.06 + 0.2 * f), 1.0)
+	if f > 0.6:   # the bolt itself, forking down to the far field
+		var p := Vector2(bx, -90)
+		var r := RandomNumberGenerator.new()
+		r.seed = int(time / 6.7) * 31 + 7
+		var pts := PackedVector2Array([p])
+		while p.y < hz:
+			p += Vector2(r.randf_range(-12.0, 12.0), r.randf_range(10.0, 18.0))
+			pts.append(p)
+			if r.randf() < 0.2:
+				ci.draw_line(p, p + Vector2(r.randf_range(-24.0, 24.0), r.randf_range(10.0, 22.0)), Color(BOLT, 0.6 * f), 1.2, true)
+		ci.draw_polyline(pts, Color(BOLT, 0.35 * f), 6.0, true)
+		ci.draw_polyline(pts, Color(BOLT, f), 1.8, true)
+	# The roads: two dirt tracks crossing in an X, ruts full of rainwater.
+	var X := Vector2(cx, ground - 18.0)
+	for d in [-1.0, 1.0]:
+		var near := Vector2(cx - d * 250.0, ground + 12.0)
+		var far := Vector2(cx + d * 150.0, hz + 2.0)
+		var poly := PackedVector2Array([near + Vector2(-34, 0), X + Vector2(-16, 0), far + Vector2(-3, 0), far + Vector2(3, 0), X + Vector2(16, 0), near + Vector2(34, 0)])
+		ci.draw_colored_polygon(poly, Color("#2c2319"))
+		for side in [-0.45, 0.45]:   # ruts, puddled: a sliver of sky in them
+			var a := near + Vector2(34.0 * side, 0)
+			var b := far + Vector2(3.0 * side, 0)
+			ci.draw_line(a, b, Color("#1a1510"), 2.0, true)
+			ci.draw_line(a.lerp(b, 0.15), a.lerp(b, 0.45), Color(lit, 0.08 + 0.35 * f), 1.0, true)
+	# The dead corn, row on row behind and beside the roads, bent by the wind.
+	for row in 3:
+		var y := hz + 8.0 + row * 12.0
+		for k in 30:
+			var x := k * 16.5 + fposmod(k * 11.0 + row * 7.0, 9.0) - 4.0
+			if absf(x - cx) > sz.x * (0.44 - row * 0.03):   # the rows thin out toward the edges
+				continue
+			if absf(x - cx) < 40.0 + row * 30.0 and row > 0:
+				continue
+			var h := 18.0 + fposmod(k * 5.3 + row * 3.0, 10.0) + row * 5.0
+			var lean := (wind + sin(time * 1.7 + k * 0.6) * 0.25) * (5.0 + row * 2.0)
+			var top := Vector2(x + lean, y - h)
+			var stalk := Color("#2a251a").lerp(Color("#5a4c30"), 0.15 + row * 0.12)
+			if f > 0.0 and row == 2:   # flash: their shadows lash across the field
+				ci.draw_line(Vector2(x, y), Vector2(x + away * h * 0.9, y + 3), Color(0, 0, 0, 0.3 * f), 2.0)
+			ci.draw_line(Vector2(x, y), top, stalk, 1.6, true)
+			ci.draw_line(top.lerp(Vector2(x, y), 0.4), top.lerp(Vector2(x, y), 0.4) + Vector2(6 + lean * 0.5, 2), stalk, 1.2, true)   # a dry leaf
+			ci.draw_line(top.lerp(Vector2(x, y), 0.65), top.lerp(Vector2(x, y), 0.65) + Vector2(-5 + lean * 0.5, 3), stalk, 1.2, true)
+			ci.draw_line(top, top + Vector2(-1, 3), Color(lit, 0.15 + 0.4 * f), 1.0)   # moon on the tassel
+	# Broken fence rails along the near road.
+	for k in 4:
+		var p := Vector2(cx - 210.0 + k * 34.0, ground - 4.0 + k * 1.5)
+		_ellipse(ci, p + Vector2(3, 1), Vector2(6, 2), Color(0, 0, 0, 0.5))
+		ci.draw_line(p, p - Vector2(0, 16 - (k % 2) * 5), WOOD, 3.0)
+		ci.draw_line(p - Vector2(1, 15 - (k % 2) * 5), p - Vector2(2, 16), Color(lit, 0.3 + 0.4 * f), 1.0)
+		if k < 3 and k != 1:
+			ci.draw_line(p - Vector2(0, 10), p + Vector2(34, -9 + (k % 2) * 4), WOOD.lightened(0.05), 2.2, true)
+	# The signpost, leaning, its boards pointing every way, names gouged out.
+	var sp := Vector2(cx - 92.0, ground - 10.0)
+	_ellipse(ci, sp + Vector2(4, 1), Vector2(10, 3), Color(0, 0, 0, 0.55))
+	_shadow_line(ci, sp, 58.0, f, away)
+	var st := sp + Vector2(6, -58)
+	ci.draw_line(sp, st, WOOD, 4.0, true)
+	ci.draw_line(sp + Vector2(-1.5, 0), st + Vector2(-1.5, 0), Color(lit, 0.18 + 0.4 * f), 1.0, true)
+	for k in 3:
+		var y := 8.0 + k * 13.0
+		var root := sp.lerp(st, 1.0 - y / 58.0)
+		var dir: float = [1.0, -1.0, 1.0][k]
+		var tilt: float = [-0.12, 0.2, 0.35][k]
+		var tip := root + Vector2(dir * 30.0, dir * 30.0 * tilt)
+		var board := PackedVector2Array([root + Vector2(0, -4), tip + Vector2(0, -4), tip + Vector2(dir * 5, 0), tip + Vector2(0, 4), root + Vector2(0, 4)])
+		ci.draw_colored_polygon(board, Color("#4a3a2c"))
+		ci.draw_line(root + Vector2(0, -4), tip + Vector2(0, -4), Color(lit, 0.2 + 0.4 * f), 1.0, true)
+		for j in 4:   # the gouges
+			var g := root.lerp(tip, 0.2 + 0.18 * j)
+			ci.draw_line(g + Vector2(-2, -2), g + Vector2(3, 2), Color("#1a1410"), 1.3)
+	# The scarecrow.
+	var base := Vector2(cx + 6.0, ground - 20.0)
+	var post_h := 112.0
+	var top := base - Vector2(0, post_h)
+	var arm_y := top.y + 26.0
+	_ellipse(ci, base + Vector2(5, 1), Vector2(22, 5), Color(0, 0, 0, 0.6))   # contact
+	for k in 4:   # its moon shadow, long and soft, falling right
+		_ellipse(ci, base + Vector2(40.0 + k * 14.0, 1.5), Vector2(36.0 - k * 4.0, 3.5), Color(0, 0, 0, 0.09))
+	if f > 0.0:   # the flash flings its shape across the crossing, arms and all
+		var sh := base + Vector2(away * 120.0, 4.0)
+		ci.draw_line(base, sh, Color(0, 0, 0, 0.45 * f), 5.0, true)
+		ci.draw_line(sh - Vector2(away * 30.0, 2.0) + Vector2(0, -1), sh - Vector2(away * 30.0, 2.0) + Vector2(away * 16.0, -10), Color(0, 0, 0, 0.4 * f), 4.0, true)
+		ci.draw_line(sh - Vector2(away * 30.0, 2.0), sh - Vector2(away * 50.0, 10), Color(0, 0, 0, 0.4 * f), 4.0, true)
+		_ellipse(ci, sh + Vector2(away * 10.0, -2), Vector2(12, 5), Color(0, 0, 0, 0.45 * f))
+	# Roots: black, wet, too many, slithering out from under the hem.
+	for k in 7:
+		var pts := PackedVector2Array()
+		var dir := -1.0 + 2.0 * k / 6.0
+		for j in 9:
+			var u := j / 8.0
+			pts.append(base + Vector2(dir * 60.0 * u + sin(time * 1.3 + k * 2.0 + u * 5.0) * 5.0 * u, -18.0 + 20.0 * u + sin(u * PI) * -4.0))
+		ci.draw_polyline(pts, Color("#0b0a0c"), 4.0 - 2.5 * float(k % 2), true)
+		ci.draw_polyline(pts.slice(2, 6), Color(lit, 0.08 + 0.3 * f), 1.0, true)   # wet sheen
+	ci.draw_line(base, top, WOOD, 6.0)   # the post
+	ci.draw_line(base + Vector2(-2, 0), top + Vector2(-2, 0), Color(lit, 0.15 + 0.4 * f), 1.4)
+	ci.draw_line(Vector2(cx - 50.0, arm_y), Vector2(cx + 62.0, arm_y - 3.0), WOOD, 5.0, true)   # the crossbar
+	# Its coat: tattered, hanging off the crossbar, hem ragged and stirring.
+	var coat := PackedVector2Array([Vector2(base.x - 22, arm_y - 6), Vector2(base.x + 24, arm_y - 7)])
+	for k in 11:
+		var u := 1.0 - k / 10.0
+		var x := base.x - 30.0 + 62.0 * u
+		var y := base.y - 34.0 + (6.0 if k % 2 == 0 else -4.0) + sin(time * 3.0 + k) * 2.0 * (1.0 + absf(wind))
+		coat.append(Vector2(x + wind * 4.0, y))
+	ci.draw_colored_polygon(coat, COAT)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(base.x + 4, arm_y - 6), Vector2(base.x + 24, arm_y - 7), coat[2], coat[4], Vector2(base.x + 8, base.y - 40)]), Color(0, 0, 0, 0.3))   # its shaded side
+	ci.draw_rect(Rect2(base + Vector2(-16, -70), Vector2(10, 9)), Color("#4a3a30"))   # a patch
+	ci.draw_line(base + Vector2(-16, -70), base + Vector2(-6, -61), Color("#1a1410"), 1.0)
+	ci.draw_line(Vector2(base.x - 22, arm_y - 6), coat[coat.size() - 1], Color(lit, 0.12 + 0.35 * f), 1.2, true)   # the lit edge
+	ci.draw_line(Vector2(base.x - 4, arm_y - 2), Vector2(base.x - 2, base.y - 34), Color("#120f0e"), 1.5)   # the coat's opening, dark inside
+	for side in [-1.0, 1.0]:   # sleeves along the crossbar, straw bursting from the cuffs, twig fingers too long
+		var sh := Vector2(base.x + side * 20.0, arm_y - 4.0)
+		var cuff := Vector2(base.x + side * (50.0 if side < 0.0 else 58.0), arm_y - 2.0 - side * 1.5)
+		ci.draw_line(sh, cuff, COAT, 11.0, true)
+		ci.draw_line(sh + Vector2(0, -5), cuff + Vector2(0, -5), Color(lit, 0.1 + 0.3 * f), 1.0, true)
+		for j in 5:
+			var a := Vector2(side, 0).rotated(side * (-0.6 + j * 0.3) + sin(time * 2.0 + j) * 0.08)
+			ci.draw_line(cuff, cuff + a * (8.0 + (j % 2) * 4.0), STRAW, 1.3, true)
+		for j in 3:   # fingers: long, jointed, curling
+			var p := cuff + Vector2(side * 4.0, 2.0)
+			var ang: float = (0.0 if side > 0.0 else PI) + side * (0.5 + j * 0.35) + sin(time * 0.8 + j * 1.3) * 0.1
+			var q := p + Vector2.from_angle(ang) * 11.0
+			var r2 := q + Vector2.from_angle(ang + side * 0.7) * 9.0
+			ci.draw_polyline(PackedVector2Array([p, q, r2]), Color("#2a221c"), 1.4, true)
+	# A crow on the right arm, hunched against the rain.
+	var cw := Vector2(cx + 54.0, arm_y - 5.0)
+	_ellipse(ci, cw, Vector2(6, 4), Color("#0c0b0d"))
+	ci.draw_circle(cw + Vector2(5, -4), 3.0, Color("#0c0b0d"))
+	ci.draw_line(cw + Vector2(7, -4), cw + Vector2(11, -3), Color("#2a2a2a"), 1.4)
+	ci.draw_line(cw + Vector2(-5, 0), cw + Vector2(-10, 3), Color("#0c0b0d"), 2.0)
+	ci.draw_circle(cw + Vector2(6, -5), 0.8, Color(SICK, 0.7))
+	# The head: a burlap sack, cinched with rope, tilted, twitching.
+	var tw := 0.0
+	var cyc := fposmod(time, 5.3)
+	if cyc > 4.9:   # a sudden jerk, then still again
+		tw = sin((cyc - 4.9) * 40.0) * 0.12
+	var tilt := -0.22 + sin(time * 0.35) * 0.06 + tw
+	var hc := top + Vector2(2, 10)
+	ci.draw_set_transform(hc, tilt, Vector2.ONE)
+	_ellipse(ci, Vector2(0, -4), Vector2(17, 19), BURLAP.darkened(0.25))
+	_ellipse(ci, Vector2(-2, -6), Vector2(15, 17), BURLAP)
+	_ellipse(ci, Vector2(-7, -12), Vector2(7, 7), Color(lit, 0.08 + 0.3 * f))   # moon on its crown
+	_ellipse(ci, Vector2(6, 2), Vector2(9, 12), Color(0, 0, 0, 0.25))   # shade
+	for k in 5:   # coarse weave
+		ci.draw_line(Vector2(-14, -18 + k * 6), Vector2(12, -18 + k * 6 + 1), Color(0, 0, 0, 0.12), 1.0)
+	var look := sin(time * 0.5) * 2.0 - 1.5   # its gaze slides after the fire, low left
+	for side in [-1.0, 1.0]:   # eye holes: dark, ragged, a pinpoint deep inside
+		var e := Vector2(side * 6.0 - 1.0, -8.0)
+		_ellipse(ci, e, Vector2(4.5, 3.8), Color("#0a0806"))
+		ci.draw_circle(e + Vector2(look, 0.5), 3.4, Color(SICK, 0.12 + 0.12 * f))
+		ci.draw_circle(e + Vector2(look, 0.5), 1.2, Color(SICK, 0.9))
+	var grin := PackedVector2Array()   # a stitched grin, ear to ear and then some
+	for k in 13:
+		var u := k / 12.0
+		grin.append(Vector2(-15.0 + 30.0 * u, 2.0 + sin(u * PI) * 5.0))
+	ci.draw_polyline(grin, Color("#150f0b"), 1.8, true)
+	for k in range(1, 12, 2):
+		ci.draw_line(grin[k] + Vector2(0, -3), grin[k] + Vector2(0, 3), Color("#150f0b"), 1.2)
+	ci.draw_line(Vector2(-13, 12), Vector2(13, 13), Color("#3a2f22"), 3.0, true)   # the rope at the neck
+	for k in 4:   # straw spilling from the neck
+		ci.draw_line(Vector2(-6 + k * 4, 13), Vector2(-8 + k * 5, 20 + (k % 2) * 3), STRAW, 1.2, true)
+	# The hat: a wide, sagging brim and a crooked crown.
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(-24, -19), Vector2(24, -21), Vector2(20, -16), Vector2(-20, -15)]), Color("#1c1816"))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(-11, -19), Vector2(-9, -34), Vector2(4, -38), Vector2(11, -20)]), Color("#221d1a"))
+	ci.draw_line(Vector2(-24, -19), Vector2(24, -21), Color(lit, 0.14 + 0.4 * f), 1.0, true)
+	ci.draw_line(Vector2(-9, -34), Vector2(4, -38), Color(lit, 0.14 + 0.4 * f), 1.0, true)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# The caravan's lamplight just catches its lower left.
+	ci.draw_line(Vector2(base.x - 22, arm_y - 4), Vector2(base.x - 30, base.y - 36), Color(LANTERN, 0.18), 1.5, true)
+
+
+## A thin post's shadow when the lightning flashes.
+static func _shadow_line(ci: CanvasItem, at: Vector2, h: float, f: float, away: float) -> void:
+	if f > 0.0:
+		ci.draw_line(at, at + Vector2(away * h * 1.4, 3.0), Color(0, 0, 0, 0.4 * f), 3.0, true)
