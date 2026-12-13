@@ -1042,6 +1042,16 @@ func _process(delta: float) -> void:
 		_wave_cleared()
 
 
+## How much a planted Crossroads Scarecrow slows every defense at this spot
+## (0 = not at all). Strongest wins.
+func dread_at(at: Vector2) -> float:
+	var d := 0.0
+	for sp in spirits:
+		if sp.dread > 0.0 and sp.planted() and not sp.dead and at.distance_to(sp.world) <= sp.dread_range:
+			d = maxf(d, sp.dread)
+	return d
+
+
 ## How much a Dark Wisp dims light at this spot (0 = not at all). Strongest wins.
 func dim_at(at: Vector2) -> float:
 	var dim := 0.0
@@ -1059,6 +1069,8 @@ func _plan_spawns(fix_lanes: bool) -> Array:
 	if Run.coach_haunt and not ambush:   # the stagecoach's lost passengers follow
 		for i in Defs.COACH_HAUNT_SPIRITS:
 			kinds.append("wisp")
+	if Run.scarecrow_walks and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:   # it wants its coat back
+		kinds.append("scarecrow")
 	var q := []
 	for k in kinds:
 		var lane := _swarm_lane if mod == "swarmy" and Run.rng.randf() < Defs.SWARM_SHARE else -1
@@ -1467,6 +1479,8 @@ func _spawn(kind: String, lane := -1, hearty := false):
 	sp.shed.connect(_on_shed)
 	if sp.zap_range > 0.0:
 		AudioDirector.play_sfx("charge_hum", -5.0)
+	if kind == "scarecrow":   # far off, wood creaks in the storm
+		AudioDirector.play_sfx("gate_creak", -3.0, 0.0)
 	if sp.ring_every > 0.0:   # a Bellringer drifts in tolling
 		AudioDirector.play_sfx("bell_toll", -6.0, 0.03)
 	if sp.boss:
@@ -1605,6 +1619,9 @@ func _on_banished(sp) -> void:
 		Run.heal(mend)
 		_add_fx("text", sp.world + Vector2(0, -20), Color("#ffd98a"), 100.0, "+%s" % str(mend).trim_suffix(".0"))
 		_update_hud()
+	if sp.kind == "scarecrow":
+		Profile.add_essence(Defs.SCARECROW_ESSENCE)
+		_add_fx("text", sp.world + Vector2(0, -60), Color("#9fd0ff"), 100.0, "+%d" % Defs.SCARECROW_ESSENCE)
 	if sp.kind == "bellringer":
 		Profile.add_essence(Defs.BELL_ESSENCE)
 		_add_fx("text", sp.world, Color("#9fd0ff"), 100.0, "+%d" % Defs.BELL_ESSENCE)
@@ -3043,6 +3060,8 @@ func _update_hud() -> void:
 		_wave_label.text += "  ·  Shrine's Wrath"
 	if Run.coach_haunt and not ambush:
 		_wave_label.text += "  ·  Lost Passengers"
+	if Run.scarecrow_walks and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
+		_wave_label.text += "  ·  The Scarecrow Walks"
 	if Run.char_burned and not ambush:
 		_wave_label.text += "  ·  Burned Hands"
 	if Run.woods_wisp and not ambush:

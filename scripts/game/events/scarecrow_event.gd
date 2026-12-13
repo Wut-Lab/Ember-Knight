@@ -50,8 +50,17 @@ func _refuse() -> void:
 	_result("You keep walking. The rain fills the silence where its answer should be... and the head turns, slowly, to watch you go.")
 
 
+## Take Its Coat: Essence from its pockets now (Defs.SCARECROW_COAT, by leg),
+## and tonight it comes down off its post for it (wave 3, an elite).
 func _coat() -> void:
-	_result("(Taking the coat isn't built yet.)")
+	var gain: int = Defs.SCARECROW_COAT[Defs.leg_of(Run.night)]
+	Profile.add_essence(gain)
+	Run.scarecrow_walks = true
+	_coatless = true
+	_eyes_to = 1.0
+	AudioDirector.play_sfx("gate_creak", -4.0, 0.0)
+	_result("You pull the coat off its shoulders. The pockets are heavy with old coins and something like teeth (+%d Essence).\n\nBehind you, wood creaks. When you look back, the post at the crossing is empty." % gain,
+		false, "Onward", "Tonight, in the last wave, it comes for its coat.")
 
 
 func _burn() -> void:
@@ -59,12 +68,15 @@ func _burn() -> void:
 
 
 var _gone := false    ## it took its price: the post stands bare
+var _coatless := false   ## its coat taken: it stands bare-shouldered, then is gone
 var _eyes := 0.0      ## how hard its eyes burn: up while it bargains
 var _eyes_to := 0.0
 
 
 func _process(delta: float) -> void:
 	_eyes = lerpf(_eyes, _eyes_to, minf(1.0, delta * 2.0))
+	if _coatless and _eyes > 0.95:   # it stares a moment longer... then the post is empty
+		_gone = true
 	super(delta)
 
 
@@ -248,18 +260,22 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 		ci.draw_line(Vector2(base.x, arm_y + 2), Vector2(base.x + 3, arm_y + 14), Color("#3a2f22"), 2.0, true)
 		return
 	# Its coat: tattered, hanging off the crossbar, hem ragged and stirring.
-	var coat := PackedVector2Array([Vector2(base.x - 22, arm_y - 6), Vector2(base.x + 24, arm_y - 7)])
-	for k in 11:
-		var u := 1.0 - k / 10.0
-		var x := base.x - 30.0 + 62.0 * u
-		var y := base.y - 34.0 + (6.0 if k % 2 == 0 else -4.0) + sin(time * 3.0 + k) * 2.0 * (1.0 + absf(wind))
-		coat.append(Vector2(x + wind * 4.0, y))
-	ci.draw_colored_polygon(coat, COAT)
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(base.x + 4, arm_y - 6), Vector2(base.x + 24, arm_y - 7), coat[2], coat[4], Vector2(base.x + 8, base.y - 40)]), Color(0, 0, 0, 0.3))   # its shaded side
-	ci.draw_rect(Rect2(base + Vector2(-16, -70), Vector2(10, 9)), Color("#4a3a30"))   # a patch
-	ci.draw_line(base + Vector2(-16, -70), base + Vector2(-6, -61), Color("#1a1410"), 1.0)
-	ci.draw_line(Vector2(base.x - 22, arm_y - 6), coat[coat.size() - 1], Color(lit, 0.12 + 0.35 * f), 1.2, true)   # the lit edge
-	ci.draw_line(Vector2(base.x - 4, arm_y - 2), Vector2(base.x - 2, base.y - 34), Color("#120f0e"), 1.5)   # the coat's opening, dark inside
+	if not _coatless:   # taken: bare sticks and straw where it hung
+		var coat := PackedVector2Array([Vector2(base.x - 22, arm_y - 6), Vector2(base.x + 24, arm_y - 7)])
+		for k in 11:
+			var u := 1.0 - k / 10.0
+			var x := base.x - 30.0 + 62.0 * u
+			var y := base.y - 34.0 + (6.0 if k % 2 == 0 else -4.0) + sin(time * 3.0 + k) * 2.0 * (1.0 + absf(wind))
+			coat.append(Vector2(x + wind * 4.0, y))
+		ci.draw_colored_polygon(coat, COAT)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(base.x + 4, arm_y - 6), Vector2(base.x + 24, arm_y - 7), coat[2], coat[4], Vector2(base.x + 8, base.y - 40)]), Color(0, 0, 0, 0.3))   # its shaded side
+		ci.draw_rect(Rect2(base + Vector2(-16, -70), Vector2(10, 9)), Color("#4a3a30"))   # a patch
+		ci.draw_line(base + Vector2(-16, -70), base + Vector2(-6, -61), Color("#1a1410"), 1.0)
+		ci.draw_line(Vector2(base.x - 22, arm_y - 6), coat[coat.size() - 1], Color(lit, 0.12 + 0.35 * f), 1.2, true)   # the lit edge
+		ci.draw_line(Vector2(base.x - 4, arm_y - 2), Vector2(base.x - 2, base.y - 34), Color("#120f0e"), 1.5)   # the coat's opening, dark inside
+	if _coatless:   # its straw ribs, bare
+		for k in 5:
+			ci.draw_line(Vector2(base.x - 14 + k * 7, arm_y - 2), Vector2(base.x - 18 + k * 9, base.y - 40 + (k % 2) * 6), STRAW, 1.3, true)
 	for side in [-1.0, 1.0]:   # sleeves along the crossbar, straw bursting from the cuffs, twig fingers too long
 		var sh := Vector2(base.x + side * 20.0, arm_y - 4.0)
 		var cuff := Vector2(base.x + side * (50.0 if side < 0.0 else 58.0), arm_y - 2.0 - side * 1.5)

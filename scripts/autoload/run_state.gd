@@ -70,6 +70,7 @@ var dev_setup := {}
 var dev_mode := false
 ## `-- --autoplay`: the game plays itself (for previews and balance checks).
 ## `-- --autoplay --quit-at-end` also prints the result and quits.
+var scarecrow_walks := false   ## took its coat: tonight's wave 3 brings the Crossroads Scarecrow
 var quiet_gift := 0    ## Forest Edge: Essence paid at dawn tonight (no road event on the way)
 var test_stop := ""   ## --stop=<id>: every night uses this map (testing)
 var autoplay := "--autoplay" in OS.get_cmdline_user_args()

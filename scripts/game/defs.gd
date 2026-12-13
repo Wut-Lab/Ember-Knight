@@ -951,6 +951,10 @@ const BESTIARY := {
 		"does": "Slow, but hits the fire hard. Stops to shimmer twice. Tap it to send it one lane clockwise.",
 		"lore": "It flickers like something that was never meant to be here.",
 		"lore2": "Look too long and the night itself seems to skip a beat."},
+	"scarecrow": {"name": "The Crossroads Scarecrow", "where": "Comes down off its post if you take its coat", "elite": true,
+		"does": "Elite. Never rushes the fire: it stalks in, plants itself at the edge of the light, and while it stands there every defense near it fires 30% slower. Then it lurches closer. +1 Essence when banished.",
+		"lore": "It was put up to keep the crows off. Nobody remembers who put it up, or what it was really keeping in.",
+		"lore2": "Farmers say it only ever moves when you blink."},
 	"charged_wisp": {"name": "Charged Wisp", "where": "Wave 3", "elite": true,
 		"does": "Tough. Zaps the fire from range until it is banished.",
 		"lore": "It hums like a storm that hasn't decided where to land.",
@@ -1145,6 +1149,8 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 ## max flame, by leg: permanent costs weigh less late), for one Oath of the two
 ## it offers: a random unsworn Rare one, or its own Hollow Watcher.
 const SCARECROW_PRICE := [0.08, 0.08, 0.06]
+const SCARECROW_COAT := [8, 12, 16]   ## Take Its Coat: Essence in its pockets, by leg
+const SCARECROW_ESSENCE := 1          ## extra Essence for banishing it
 const WATCHER_R := 200.0      ## Hollow Watcher: a spirit first this close to the fire (world) ...
 const WATCHER_FEAR := 1.5     ## ... flees back up its trail this long (s) ...
 const WATCHER_FLINCH := 0.4   ## ... (a boss only this long) ...
@@ -1414,6 +1420,13 @@ const SPIRITS := {
 	## centre, kept under Char's shortest reach so he can always hit it.
 	"charged_wisp": {"elite": true, "hp": 40.0, "speed": 38.0, "damage": 3.0, "size": 1.2, "color": Color("#ffe36b"),
 		"zap_range": 80.0, "zap_every": 2.0},
+	## Elite, the Crossroads Scarecrow (wave 3 of a night you took its coat): hops
+	## in on its post, never diving. At each stalk_r (distance from the fire) it
+	## plants itself for plant_time, and every defense within dread_range fires
+	## `dread` slower; then it lurches on (lurch_mult x speed for lurch_time).
+	"scarecrow": {"elite": true, "hp": 90.0, "speed": 24.0, "damage": 18.0, "size": 1.5, "color": Color("#6b5a3e"),
+		"stalk_r": [270.0, 200.0, 135.0], "plant_time": 3.2, "lurch_mult": 2.8, "lurch_time": 0.8,
+		"dread_range": 170.0, "dread": 0.3},
 	## Boss: Carl, the Dark Wisp. A big, slow black Wisp with a lavender glow.
 	## Light defenses (LIGHT_DEFENSES) inside his dim_range fire dim slower. He
 	## bobs, and the dimming circle bobs with him (dim_bob world units, back and forth).
