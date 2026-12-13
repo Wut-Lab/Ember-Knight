@@ -2038,6 +2038,9 @@ func _build_wall(levels: int) -> void:
 	w.setup(self, board, _wall_at, _wall_tan)
 	for i in levels - 1:
 		w.level_up()
+	# Crumbled walls free themselves: drop them first, as touching a freed one
+	# (outside the editor's debugger) reads freed memory and can crash the game.
+	board.walls = board.walls.filter(func(x): return is_instance_valid(x))
 	board.walls.append(w)
 	_add_fx("ring", _wall_at, Color("#d9743a"), 50.0)
 	if board.walls.filter(func(x): return x.get("oath_altar") != true).size() >= 3:
