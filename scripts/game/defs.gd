@@ -1813,10 +1813,10 @@ const GATE_COOLDOWN := 4.0
 ## repeatable; Ember Shrine, Abandoned Stagecoach and Burned Wagon happen once
 ## per run). Each night that passes with no road event adds EVENT_PITY to the
 ## next night's chance, until one comes (Run.quiet_nights), so the road is
-## never quiet for long: about 4.8 events a full run, the longest quiet
-## stretch about 3 nights.
+## never quiet for long: about 4.1 events a full run, the longest quiet
+## stretch about 4 nights.
 const EVENT_CHANCE := 0.3
-const EVENT_PITY := 0.1
+const EVENT_PITY := 0.03
 
 ## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
 ## with no forks, TRACKS_HEAL of max flame instead), and TRACKS_WRECK_CHANCE that the
