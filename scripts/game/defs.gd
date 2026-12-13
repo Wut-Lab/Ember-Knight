@@ -494,6 +494,15 @@ const OATHS := {
 		"short": "Steam Vent clouds 40% wider; Torches 15% less range.",
 		"desc": "The fog never lifts now. It hides the spirits, and the camp.\n\nEvery Steam Vent's cloud reaches 40% farther. Every Torch's range is 15% shorter.",
 	},
+	## The Crossroads Scarecrow's own Oath (scarecrow_only): only from its bargain.
+	"hollow_watcher": {
+		"name": "Oath of the Hollow Watcher",
+		"rarity": "unique",
+		"scarecrow_only": true,
+		"icon": "scarecrow",
+		"short": "Spirits close to the fire move 15% slower.",
+		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nSpirits within the fire's inner light move 15% slower.",
+	},
 	## Font Oaths (FONT_OATHS, font_only): sworn only at the Four Fonts in the Forest.
 	"ember_crown": {
 		"name": "Oath of the Ember Crown",
@@ -1114,7 +1123,7 @@ static func swamp_dawn_dice(rng: RandomNumberGenerator, dice_owned: Array, own: 
 static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("scarecrow_only", false) and not OATHS[id].get("merchant_only", false) and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var have := owned_faces()
 	var out := []
@@ -1131,6 +1140,25 @@ static func dawn_oaths(rng: RandomNumberGenerator, oaths_owned: Array, night_idx
 		left.erase(pick)
 		out.append(pick)
 	return out
+
+## The Crossroads Scarecrow's bargain: max flame given up for good (share of
+## max flame, by leg: permanent costs weigh less late), for one Oath of the two
+## it offers: a random unsworn Rare one, or its own Hollow Watcher.
+const SCARECROW_PRICE := [0.08, 0.08, 0.06]
+const WATCHER_R := 200.0      ## Hollow Watcher: spirits this close to the fire (world) ...
+const WATCHER_SLOW := 0.85    ## ... move at this share of their speed
+
+## A random unsworn Rare Oath for the Scarecrow's bargain ("" if none is left),
+## Oaths that fit no owned face weighted down as at dawn.
+static func scarecrow_rare(rng: RandomNumberGenerator, oaths_owned: Array) -> String:
+	var left := []
+	for id in OATHS:
+		var o: Dictionary = OATHS[id]
+		if o.get("rarity", "common") == "rare" and not id in oaths_owned and not o.get("mine_only", false) and not o.get("mist_only", false) \
+				and not o.get("font_only", false) and not o.get("merchant_only", false) and not o.get("scarecrow_only", false) \
+				and (not id in LOCKED_OATHS or Profile.is_unlocked(o.get("unlock", id))):
+			left.append(id)
+	return "" if left.is_empty() else _weighted_oath(rng, left, owned_faces())
 
 ## Faces (base kinds) and die kinds on the dice owned this run.
 static func owned_faces() -> Dictionary:
@@ -1165,7 +1193,7 @@ static func _weighted_oath(rng: RandomNumberGenerator, ids: Array, have: Diction
 static func woods_oaths(rng: RandomNumberGenerator, oaths_owned: Array, count: int) -> Array:
 	var left := []
 	for id in OATHS:
-		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("merchant_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
+		if not id in oaths_owned and not OATHS[id].get("mine_only", false) and not OATHS[id].get("mist_only", false) and not OATHS[id].get("font_only", false) and not OATHS[id].get("scarecrow_only", false) and not OATHS[id].get("merchant_only", false) and OATHS[id].get("rarity", "common") != "common" and (not id in LOCKED_OATHS or Profile.is_unlocked(OATHS[id].get("unlock", id))):
 			left.append(id)
 	var out := []
 	while out.size() < count and not left.is_empty():
@@ -1973,7 +2001,7 @@ static func woods_tradeable(oaths_owned: Array) -> Array:
 
 static func _woods_plain(id: String) -> bool:
 	var o: Dictionary = OATHS.get(id, {})
-	return not o.is_empty() and not o.get("mine_only", false) and not o.get("mist_only", false) and not o.get("font_only", false) and not o.get("merchant_only", false)
+	return not o.is_empty() and not o.get("mine_only", false) and not o.get("mist_only", false) and not o.get("font_only", false) and not o.get("scarecrow_only", false) and not o.get("merchant_only", false)
 
 ## The Old Ember Mine (repeatable, push your luck). Each dig is safe with
 ## MINE_SAFE[n] (n = digs so far) and adds MINE_GAIN + n * MINE_GAIN_STEP flame

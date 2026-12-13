@@ -592,9 +592,13 @@ func lake_point(ang: float) -> Vector2:
 	return lake_c + Vector2(cos(ang) * Defs.LAKE_RX, sin(ang) * Defs.LAKE_RY) * _lake_r(ang)
 
 
-## Spirits drift slower over open water.
+## Spirits drift slower over open water (and, under the Hollow Watcher's
+## Oath, near the fire).
 func speed_at(w: Vector2) -> float:
-	return Defs.LAKE_WATER_SPEED if in_lake(w) else 1.0
+	var k := Defs.LAKE_WATER_SPEED if in_lake(w) else 1.0
+	if w.length() < Defs.WATCHER_R and Run.has_oath("hollow_watcher"):
+		k *= Defs.WATCHER_SLOW
+	return k
 
 
 ## Quiet Lakeside: a lake fills one side. Lane 0 crosses the water dead

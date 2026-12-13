@@ -13,8 +13,41 @@ func _ready() -> void:
 	])
 
 
+## Strike a Bargain: it names its price (max flame, for good) and offers two
+## Oaths, a random unsworn Rare one or its own Hollow Watcher; or refuse.
 func _bargain() -> void:
-	_result("(The bargain isn't built yet.)")
+	var cut := _price()
+	var opts := []
+	var rare := Defs.scarecrow_rare(Run.rng, Run.oaths)
+	if rare != "":
+		opts.append([Defs.OATHS[rare]["name"], "Rare Oath. %s\n\nThe price: −%d max flame, for good." % [Defs.OATHS[rare]["short"], cut], _swear.bind(rare)])
+	if not Run.has_oath("hollow_watcher"):
+		var w: Dictionary = Defs.OATHS["hollow_watcher"]
+		opts.append([w["name"], "Its own Oath. %s\n\nThe price: −%d max flame, for good." % [w["short"], cut], _swear.bind("hollow_watcher")])
+	opts.append(["Refuse", "Keep your flame. Its grin doesn't change.", _refuse])
+	_eyes_to = 1.0
+	_reoffer("The burlap mouth doesn't move, but you hear it anyway. It knows what the fire needs... and what the fire can spare.", opts, 260.0)
+
+
+## Max flame given up for the bargain (Defs.SCARECROW_PRICE, by leg).
+func _price() -> int:
+	return roundi(Run.max_flame * Defs.SCARECROW_PRICE[Defs.leg_of(Run.night)])
+
+
+func _swear(id: String) -> void:
+	var cut := _price()
+	Run.max_flame -= cut
+	Run.flame = minf(Run.flame, Run.max_flame)
+	Run.oaths.append(id)
+	_eyes_to = 0.0
+	_gone = true
+	AudioDirector.play_sfx("chime", -6.0)
+	_result("A cold hand closes round the fire and takes its share (−%d max flame, for good). You swear the %s.\n\nWhen you look back, the post at the crossing is bare." % [cut, Defs.OATHS[id]["name"]])
+
+
+func _refuse() -> void:
+	_eyes_to = 0.0
+	_result("You keep walking. The rain fills the silence where its answer should be... and the head turns, slowly, to watch you go.")
 
 
 func _coat() -> void:
@@ -23,6 +56,16 @@ func _coat() -> void:
 
 func _burn() -> void:
 	_result("(Burning it isn't built yet.)")
+
+
+var _gone := false    ## it took its price: the post stands bare
+var _eyes := 0.0      ## how hard its eyes burn: up while it bargains
+var _eyes_to := 0.0
+
+
+func _process(delta: float) -> void:
+	_eyes = lerpf(_eyes, _eyes_to, minf(1.0, delta * 2.0))
+	super(delta)
 
 
 const MOON := Color("#b8c4e0")
@@ -65,23 +108,9 @@ func _draw_ambient(ci: CanvasItem, sz: Vector2, time: float) -> void:
 			var pc := Vector2(x + j * 70.0 - 70.0, y + sin(time * 0.3 + k + j) * 6.0)
 			for ring in 4:
 				_ellipse(ci, pc + Vector2(0, ring * 3.0), Vector2(170.0 - j * 20.0 - ring * 30.0, 52.0 - j * 6.0 - ring * 9.0), Color(cloud, 0.07))
-	if f > 0.05:   # the thing in the storm: a coil of limbs and a slit eye, there only while the sky is lit
-		var c := Vector2(sz.x * (0.16 if _bolt_x(time) > 0.5 else 0.84) + sin(time * 0.05) * 30.0, sz.y * 0.1)
-		var a := f * 0.3
-		for k in 7:
-			var pts := PackedVector2Array()
-			var base := PI * (0.1 + 0.8 * k / 6.0)
-			for j in 14:
-				var u := j / 13.0
-				var ang := base + sin(time * 0.6 + k * 1.7 + u * 3.0) * 0.35 * u
-				pts.append(c + Vector2(cos(ang) * (90.0 + 420.0 * u), -sin(ang) * 0.35 * (90.0 + 300.0 * u) + 40.0 * u))
-			ci.draw_polyline(pts, Color(0.03, 0.03, 0.05, a * 2.2), 22.0 - k * 1.5, true)
-		_ellipse(ci, c, Vector2(130, 44), Color(0.03, 0.03, 0.05, a * 2.6))
-		_ellipse(ci, c, Vector2(70, 12), Color(SICK, a * 0.6))   # the eye, glowing
-		_ellipse(ci, c, Vector2(52, 7), Color(SICK, a * 2.4))
-		_ellipse(ci, c + Vector2(sin(time * 0.4) * 10.0, 0), Vector2(5, 9), Color(0, 0, 0, minf(a * 3.5, 1.0)))   # its pupil, a slit
 	if f > 0.0:
 		ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(BOLT, 0.12 * f))
+	_draw_thing(ci, time, f)   # after the flash: a black shape against the lit sky
 	for k in 70:   # rain, driven slant by the wind
 		var life := fposmod(time * (1.1 + 0.15 * (k % 4)) + k * 0.0173, 1.0)
 		var x := fposmod(k * 97.0 + life * 260.0, sz.x + 200.0) - 100.0
@@ -204,7 +233,7 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 		ci.draw_line(sh - Vector2(away * 30.0, 2.0), sh - Vector2(away * 50.0, 10), Color(0, 0, 0, 0.4 * f), 4.0, true)
 		_ellipse(ci, sh + Vector2(away * 10.0, -2), Vector2(12, 5), Color(0, 0, 0, 0.45 * f))
 	# Roots: black, wet, too many, slithering out from under the hem.
-	for k in 7:
+	for k in (0 if _gone else 7):
 		var pts := PackedVector2Array()
 		var dir := -1.0 + 2.0 * k / 6.0
 		for j in 9:
@@ -215,6 +244,9 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	ci.draw_line(base, top, WOOD, 6.0)   # the post
 	ci.draw_line(base + Vector2(-2, 0), top + Vector2(-2, 0), Color(lit, 0.15 + 0.4 * f), 1.4)
 	ci.draw_line(Vector2(cx - 50.0, arm_y), Vector2(cx + 62.0, arm_y - 3.0), WOOD, 5.0, true)   # the crossbar
+	if _gone:   # it took its price and left: just the post, a rag of rope
+		ci.draw_line(Vector2(base.x, arm_y + 2), Vector2(base.x + 3, arm_y + 14), Color("#3a2f22"), 2.0, true)
+		return
 	# Its coat: tattered, hanging off the crossbar, hem ragged and stirring.
 	var coat := PackedVector2Array([Vector2(base.x - 22, arm_y - 6), Vector2(base.x + 24, arm_y - 7)])
 	for k in 11:
@@ -254,31 +286,51 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	var cyc := fposmod(time, 5.3)
 	if cyc > 4.9:   # a sudden jerk, then still again
 		tw = sin((cyc - 4.9) * 40.0) * 0.12
-	var tilt := -0.22 + sin(time * 0.35) * 0.06 + tw
+	var tilt := -0.34 + sin(time * 0.35) * 0.06 + tw
 	var hc := top + Vector2(2, 10)
 	ci.draw_set_transform(hc, tilt, Vector2.ONE)
-	_ellipse(ci, Vector2(0, -4), Vector2(17, 19), BURLAP.darkened(0.25))
-	_ellipse(ci, Vector2(-2, -6), Vector2(15, 17), BURLAP)
-	_ellipse(ci, Vector2(-7, -12), Vector2(7, 7), Color(lit, 0.08 + 0.3 * f))   # moon on its crown
-	_ellipse(ci, Vector2(6, 2), Vector2(9, 12), Color(0, 0, 0, 0.25))   # shade
-	for k in 5:   # coarse weave
-		ci.draw_line(Vector2(-14, -18 + k * 6), Vector2(12, -18 + k * 6 + 1), Color(0, 0, 0, 0.12), 1.0)
-	var look := sin(time * 0.5) * 2.0 - 1.5   # its gaze slides after the fire, low left
-	for side in [-1.0, 1.0]:   # eye holes: dark, ragged, a pinpoint deep inside
-		var e := Vector2(side * 6.0 - 1.0, -8.0)
-		_ellipse(ci, e, Vector2(4.5, 3.8), Color("#0a0806"))
-		ci.draw_circle(e + Vector2(look, 0.5), 3.4, Color(SICK, 0.12 + 0.12 * f))
-		ci.draw_circle(e + Vector2(look, 0.5), 1.2, Color(SICK, 0.9))
-	var grin := PackedVector2Array()   # a stitched grin, ear to ear and then some
+	var lump := PackedVector2Array()   # a lumpy sack, bulging low on one side
+	for k in 24:
+		var ang := TAU * k / 24.0
+		var rr := 1.0 + 0.08 * sin(ang * 3.0 + 1.0) + 0.06 * sin(ang * 5.0) + (0.12 if ang > 0.3 and ang < 1.6 else 0.0)
+		lump.append(Vector2(-2, -5) + Vector2(cos(ang) * 16.0, sin(ang) * 19.0) * rr)
+	ci.draw_colored_polygon(lump, BURLAP.darkened(0.3))
+	_ellipse(ci, Vector2(-3, -7), Vector2(14, 16), BURLAP)
+	_ellipse(ci, Vector2(-8, -13), Vector2(6, 6), Color(lit, 0.08 + 0.3 * f))   # moon on its crown
+	_ellipse(ci, Vector2(7, 3), Vector2(10, 13), Color(0, 0, 0, 0.28))   # shade under the bulge
+	for k in 5:   # coarse weave, warped round the lumps
+		ci.draw_polyline(PackedVector2Array([Vector2(-15, -18 + k * 6), Vector2(-2, -17 + k * 6 + sin(k) * 2.0), Vector2(13, -18 + k * 6 + k * 0.8)]), Color(0, 0, 0, 0.12), 1.0)
+	var burn := 1.0 + 1.5 * _eyes
+	var look := sin(time * 0.5) * 1.5 - 1.5   # its gaze slides after the fire, low left
+	# Its eyes don't match: the left a torn, sagging hole, the right a squint.
+	_ellipse(ci, Vector2(-8, -6), Vector2(5.5, 5.0), Color("#0a0806"))
+	ci.draw_line(Vector2(-12, -2), Vector2(-14, 4), Color("#0a0806"), 1.6, true)   # the tear running down from it
+	ci.draw_circle(Vector2(-8 + look, -5), 3.6 * burn, Color(SICK, 0.1 + 0.12 * f))
+	ci.draw_circle(Vector2(-8 + look, -5), 1.4, Color(SICK, 0.95))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(1, -12), Vector2(9, -13), Vector2(8, -10), Vector2(2, -10)]), Color("#0a0806"))
+	ci.draw_circle(Vector2(5 + look * 0.6, -11.5), 2.6 * burn, Color(SICK, 0.1 + 0.12 * f))
+	ci.draw_circle(Vector2(5 + look * 0.6, -11.5), 0.9, Color(SICK, 0.95))
+	# The grin: stitched, uneven, sagging open on the left and torn up toward the right eye.
+	var upper := PackedVector2Array()
+	var lower := PackedVector2Array()
 	for k in 13:
 		var u := k / 12.0
-		grin.append(Vector2(-15.0 + 30.0 * u, 2.0 + sin(u * PI) * 5.0))
-	ci.draw_polyline(grin, Color("#150f0b"), 1.8, true)
-	for k in range(1, 12, 2):
-		ci.draw_line(grin[k] + Vector2(0, -3), grin[k] + Vector2(0, 3), Color("#150f0b"), 1.2)
-	ci.draw_line(Vector2(-13, 12), Vector2(13, 13), Color("#3a2f22"), 3.0, true)   # the rope at the neck
+		var y := 4.0 + sin(u * PI) * 3.0 - pow(u, 3.0) * 13.0
+		upper.append(Vector2(-14.0 + 27.0 * u, y))
+		lower.append(Vector2(-14.0 + 27.0 * u, y + (4.5 - 3.5 * u) * (0.7 + 0.3 * sin(time * 1.3))))
+	var mouth := upper.duplicate()
+	for k in range(12, -1, -1):
+		mouth.append(lower[k])
+	ci.draw_colored_polygon(mouth, Color("#070504"))   # the dark inside
+	ci.draw_polyline(upper, Color("#150f0b"), 1.6, true)
+	for k in range(1, 12, 2):   # stitches of no two lengths
+		var hl := 2.0 + fposmod(k * 1.7, 2.5)
+		ci.draw_line(upper[k] + Vector2(0, -hl), lower[k] + Vector2(0, hl * 0.6), Color("#2a2016"), 1.1)
+	ci.draw_line(Vector2(9, -2), Vector2(12, 4), Color("#0a0806"), 2.0, true)   # a rip in the cheek, straw poking out
+	ci.draw_line(Vector2(11, 1), Vector2(15, 0), STRAW, 1.0)
+	ci.draw_line(Vector2(-13, 13), Vector2(12, 15), Color("#3a2f22"), 3.0, true)   # the rope at the neck, cinched askew
 	for k in 4:   # straw spilling from the neck
-		ci.draw_line(Vector2(-6 + k * 4, 13), Vector2(-8 + k * 5, 20 + (k % 2) * 3), STRAW, 1.2, true)
+		ci.draw_line(Vector2(-6 + k * 4, 14), Vector2(-8 + k * 5, 21 + (k % 2) * 3), STRAW, 1.2, true)
 	# The hat: a wide, sagging brim and a crooked crown.
 	ci.draw_colored_polygon(PackedVector2Array([Vector2(-24, -19), Vector2(24, -21), Vector2(20, -16), Vector2(-20, -15)]), Color("#1c1816"))
 	ci.draw_colored_polygon(PackedVector2Array([Vector2(-11, -19), Vector2(-9, -34), Vector2(4, -38), Vector2(11, -20)]), Color("#221d1a"))
@@ -287,6 +339,127 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# The caravan's lamplight just catches its lower left.
 	ci.draw_line(Vector2(base.x - 22, arm_y - 4), Vector2(base.x - 30, base.y - 36), Color(LANTERN, 0.18), 1.5, true)
+
+
+## The thing in the storm, high on the right: a heaving mass, barely there
+## in the dark and laid bare by each flash, its limbs growing out of it and
+## one reaching all the way down to the scarecrow; in its middle, one eye.
+func _draw_thing(ci: CanvasItem, time: float, f: float) -> void:
+	var sz := _ambient.size
+	var a := 0.08 + 0.84 * f
+	var c := Vector2(sz.x * 0.8 + sin(time * 0.05) * 20.0, sz.y * 0.12)
+	var flesh := Color(0.035, 0.03, 0.05)
+	var rim := Color(BOLT, 0.5 * f)
+	for k in 6:   # limbs, rooted deep in the mass so they grow out of it
+		var base := PI * (-0.1 + 1.2 * k / 5.0)
+		var pts := PackedVector2Array()
+		for j in 16:
+			var u := j / 15.0
+			var ang := base + sin(time * 0.5 + k * 1.7 + u * 3.5) * 0.45 * u
+			pts.append(c + Vector2(cos(ang), -sin(ang) * 0.5 + 0.3 * u) * (30.0 + 380.0 * u))
+		_limb(ci, pts, 40.0, Color(flesh, a), rim, f)
+	var tgt := _ambient.get_global_transform().affine_inverse() * (_art.get_global_transform() * Vector2(ART_SIZE.x * 0.5 + 6.0, -10.0))
+	var reach := PackedVector2Array()   # the one that reaches: down out of the clouds, over the field, curling round the scarecrow's hat
+	for j in 24:
+		var u := j / 23.0
+		var p := c.lerp(tgt, u) + Vector2(0, -sin(u * PI) * 120.0) + Vector2(sin(time * 0.7 + u * 6.0), cos(time * 0.6 + u * 5.0)) * 14.0 * u
+		if u > 0.85:   # the tip curls
+			var cu := (u - 0.85) / 0.15
+			p = tgt + Vector2(cos(cu * PI * 1.6 + PI) * 26.0, sin(cu * PI * 1.6 + PI) * 12.0 - 8.0)
+		reach.append(p)
+	_limb(ci, reach, 34.0, Color(flesh, a), rim, f)
+	for k in 7:   # the mass: soft-edged, layered, heaving slowly
+		var o := Vector2(cos(k * 2.4), sin(k * 1.9) * 0.6) * (40.0 + 14.0 * (k % 3)) + Vector2(0, sin(time * 0.4 + k) * 5.0)
+		for ring in 3:
+			_ellipse(ci, c + o, Vector2(120.0 - k * 6.0 - ring * 26.0, 60.0 - k * 3.0 - ring * 12.0), Color(flesh, a * (0.3 + 0.25 * ring)))
+	if f > 0.0:   # folds in its hide catch the flash
+		for k in 5:
+			var p := c + Vector2(-110.0 + k * 50.0, -36.0 + (k % 2) * 10.0)
+			ci.draw_arc(p, 30.0, PI * 1.1, PI * 1.8, 10, Color(BOLT, 0.25 * f), 2.0, true)
+	_thing_eye(ci, c + Vector2(-6, 6), clampf(0.14 + f, 0.0, 1.0), time)
+
+
+## A limb tapering from `w0` at its root to a point, rim-lit along its top by
+## the flash, a row of pale suckers underneath.
+func _limb(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, rim: Color, f: float) -> void:
+	var n := pts.size()
+	for j in range(1, n):
+		var u := float(j) / (n - 1)
+		ci.draw_line(pts[j - 1], pts[j], col, lerpf(w0, 3.0, u), true)
+	if f > 0.0:
+		for j in range(2, n - 1):
+			var u := float(j) / (n - 1)
+			var d := (pts[j] - pts[j - 1]).normalized()
+			var up := d.orthogonal() * (1.0 if d.orthogonal().y < 0.0 else -1.0)
+			var w := lerpf(w0, 3.0, u)
+			ci.draw_line(pts[j - 1] + up * w * 0.42, pts[j] + up * w * 0.42, rim, 1.5, true)
+			if j % 2 == 0 and w > 8.0:
+				ci.draw_circle(pts[j] - up * w * 0.3, w * 0.09, Color(0.8, 0.75, 0.85, 0.3 * f))
+
+
+## One vast eye, set deep in folds of hide: a wet, almond-shaped eyeball,
+## shaded round like a sphere, a veined sickly sclera, a ringed and striated
+## iris, a slit pupil turned toward the crossing, the upper lid's shadow
+## across its top, and a glint of the storm in it. `vis` 0..1.
+func _thing_eye(ci: CanvasItem, c: Vector2, vis: float, time: float) -> void:
+	var W := 70.0
+	var H := 24.0
+	var cyc := fposmod(time, 9.0)
+	var open := 1.0 - clampf(1.0 - absf(cyc - 8.6) / 0.25, 0.0, 1.0)   # a slow blink now and then
+	H *= maxf(open, 0.08)
+	_ellipse(ci, c + Vector2(0, 3), Vector2(W * 1.3, 24.0 * 1.7), Color(0, 0, 0, 0.5 * vis))   # the socket
+	var lid := Color("#2a2030")
+	_ellipse(ci, c + Vector2(0, -10), Vector2(W * 1.15, 22.0), Color(lid, 0.9 * vis))   # upper lid, heavy
+	_ellipse(ci, c + Vector2(0, 12), Vector2(W * 1.05, 14.0), Color(lid.darkened(0.2), 0.9 * vis))   # lower lid
+	var almond := PackedVector2Array()
+	for k in 33:
+		var u := k / 32.0
+		if u <= 0.5:   # along the top, left to right
+			var x := -W + 4.0 * W * u
+			almond.append(c + Vector2(x, -H * sqrt(maxf(0.0, 1.0 - pow(x / W, 2.0)))))
+		else:   # and back along the bottom
+			var x := W - 4.0 * W * (u - 0.5)
+			almond.append(c + Vector2(x, H * 0.85 * sqrt(maxf(0.0, 1.0 - pow(x / W, 2.0)))))
+	ci.draw_colored_polygon(almond, Color("#6e6a40", vis))   # the sclera's shaded edge
+	_ellipse(ci, c + Vector2(-4, -2), Vector2(W * 0.82, H * 0.75), Color("#a8a466", vis))
+	_ellipse(ci, c + Vector2(-8, -4), Vector2(W * 0.5, H * 0.5), Color("#c6c288", vis))   # rounded toward the light
+	for side in [-1.0, 1.0]:   # corners deep in shadow, veins crawling in from them
+		_ellipse(ci, c + Vector2(side * W * 0.86, 0), Vector2(W * 0.16, H * 0.55), Color("#3a3020", 0.8 * vis))
+		for v in 3:
+			var p0 := c + Vector2(side * W * 0.8, (v - 1) * H * 0.3)
+			var p1 := p0 + Vector2(-side * 14.0, sin(v * 2.0) * 4.0)
+			var p2 := p1 + Vector2(-side * 10.0, cos(v * 3.0) * 4.0)
+			ci.draw_polyline(PackedVector2Array([p0, p1, p2]), Color("#7a2a2a", 0.55 * vis), 1.0, true)
+	var look := Vector2(-14.0 + sin(time * 0.3) * 4.0, 4.0)   # turned toward the crossing below
+	var ir := minf(H * 0.92, 21.0)
+	if ir > 3.0:
+		ci.draw_circle(c + look, ir, Color("#2e3a10", vis))   # the limbal ring
+		ci.draw_circle(c + look, ir * 0.88, Color("#7a9a22", vis))
+		ci.draw_circle(c + look + Vector2(-2, -2), ir * 0.6, Color(SICK, vis))
+		for k in 16:   # striations
+			var d := Vector2.from_angle(TAU * k / 16.0)
+			ci.draw_line(c + look + d * ir * 0.25, c + look + d * ir * 0.85, Color("#3e4e12", 0.5 * vis), 1.0, true)
+		var slit := PackedVector2Array([c + look + Vector2(0, -ir * 0.85), c + look + Vector2(3.2, 0), c + look + Vector2(0, ir * 0.85), c + look + Vector2(-3.2, 0)])
+		ci.draw_colored_polygon(slit, Color(0, 0, 0, vis))
+	var shade := PackedVector2Array()   # the upper lid's shadow across the top of the eyeball
+	for k in 17:
+		var x := -W + 2.0 * W * k / 16.0
+		shade.append(c + Vector2(x, -H * sqrt(maxf(0.0, 1.0 - pow(x / W, 2.0)))))
+	for k in range(16, -1, -1):
+		var x := -W + 2.0 * W * k / 16.0
+		shade.append(c + Vector2(x, -H * sqrt(maxf(0.0, 1.0 - pow(x / W, 2.0))) + H * 0.35))
+	_fan(ci, shade, Color(0, 0, 0, 0.35 * vis))
+	ci.draw_polyline(almond.slice(17, 33), Color(1, 1, 1, 0.25 * vis), 1.2, true)   # wet lower rim
+	_ellipse(ci, c + look + Vector2(-ir * 0.45, -ir * 0.4), Vector2(4.0, 2.6), Color(1, 1, 1, 0.85 * vis))   # a glint of the storm
+	_ellipse(ci, c + look + Vector2(ir * 0.3, ir * 0.35), Vector2(1.6, 1.0), Color(1, 1, 1, 0.5 * vis))
+
+
+## Fills a band (top edge, then bottom edge back) as quads, so a curved band
+## never fails to triangulate.
+static func _fan(ci: CanvasItem, band: PackedVector2Array, col: Color) -> void:
+	var n := band.size() / 2
+	for k in range(n - 1):
+		ci.draw_colored_polygon(PackedVector2Array([band[k], band[k + 1], band[band.size() - 2 - k], band[band.size() - 1 - k]]), col)
 
 
 ## A thin post's shadow when the lightning flashes.
