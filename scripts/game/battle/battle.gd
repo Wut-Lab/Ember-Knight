@@ -338,7 +338,7 @@ func _layout() -> void:
 func _start_prep() -> void:
 	phase = Phase.PREP
 	if wave == 0:
-		_gates_left = (Run.gates + (1 if Run.fog_tracks and not ambush else 0)) if Defs.has_forks(Run.current_stop()) else 0   # Fog Cloud: wheel tracks
+		_gates_left = (Run.gates + (1 if Run.fog_tracks and not ambush else 0) + (1 if Run.field_burned and not ambush else 0)) if Defs.has_forks(Run.current_stop()) else 0   # Fog Cloud: wheel tracks
 	fighting = false
 	char_unit.set_mood("open")
 	_rerolls = mini(Defs.MAX_REROLLS, Defs.REROLLS_PER_WAVE + Run.bonus_rerolls)
@@ -1071,6 +1071,10 @@ func _plan_spawns(fix_lanes: bool) -> Array:
 			kinds.append("wisp")
 	if Run.scarecrow_walks and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:   # it wants its coat back
 		kinds.append("scarecrow")
+	if Run.field_burned and not ambush:   # the crossing burns all night: some spirits give it a wide berth
+		for i in Defs.SCARECROW_BURN_FEWER:
+			if kinds.count("wisp") > 1:
+				kinds.erase("wisp")
 	var q := []
 	for k in kinds:
 		var lane := _swarm_lane if mod == "swarmy" and Run.rng.randf() < Defs.SWARM_SHARE else -1
@@ -3062,6 +3066,8 @@ func _update_hud() -> void:
 		_wave_label.text += "  ·  Lost Passengers"
 	if Run.scarecrow_walks and not ambush and wave == Defs.WAVES_PER_NIGHT - 1:
 		_wave_label.text += "  ·  The Scarecrow Walks"
+	if Run.field_burned and not ambush:
+		_wave_label.text += "  ·  The Field Burns"
 	if Run.char_burned and not ambush:
 		_wave_label.text += "  ·  Burned Hands"
 	if Run.woods_wisp and not ambush:

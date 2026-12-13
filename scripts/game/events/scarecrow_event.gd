@@ -6,6 +6,7 @@ extends "res://scripts/game/events/road_event.gd"
 ## comes down off its post), or burn it (flame now, for an easier night).
 
 const DawnScreen := preload("res://scripts/game/screens/dawn_screen.gd")
+const Board := preload("res://scripts/game/battle/board.gd")
 
 
 func _ready() -> void:
@@ -86,11 +87,27 @@ func _coat() -> void:
 		false, "Onward", "Tonight, in the last wave, it comes for its coat.")
 
 
+## Burn It: Char spends flame (Defs.SCARECROW_BURN_COST) to set it alight.
+## The crossing burns all night: tonight every wave brings fewer plain Wisps,
+## and on a map that forks, the firelight shows a way for +1 gate.
 func _burn() -> void:
-	_result("(Burning it isn't built yet.)")
+	var cost := roundi(Defs.share(Defs.SCARECROW_BURN_COST))
+	Run.flame = maxf(1.0, Run.flame - cost)
+	Run.field_burned = true
+	_burn_to = 1.0
+	_eyes_to = 1.0
+	AudioDirector.play_sfx("flare", -2.0)
+	var text := "Char touches a burning hand to its coat (−%d flame). The straw goes up with a roar, and for a moment, inside the fire, it screams.\n\nThe crossing burns all night behind you. Fewer spirits will come near it" % cost
+	if Board.fork_count(Run.current_stop(), Run.layout_seed) > 0:
+		text += ", and by its light you find the way for one more gate (+1 gate tonight)."
+	else:
+		text += "."
+	_result(text, false, "Onward", "Tonight every wave brings %d fewer Wisps." % Defs.SCARECROW_BURN_FEWER)
 
 
 var _gone := false    ## it took its price: the post stands bare
+var _blaze := 0.0       ## it's burning: 0 .. 1
+var _burn_to := 0.0
 var _coatless := false   ## its coat taken: it stands bare-shouldered, then is gone
 var _eyes := 0.0      ## how hard its eyes burn: up while it bargains
 var _eyes_to := 0.0
@@ -98,6 +115,7 @@ var _eyes_to := 0.0
 
 func _process(delta: float) -> void:
 	_eyes = lerpf(_eyes, _eyes_to, minf(1.0, delta * 2.0))
+	_blaze = move_toward(_blaze, _burn_to, delta * 0.8)
 	if _coatless and _eyes > 0.95:   # it stares a moment longer... then the post is empty
 		_gone = true
 	super(delta)
@@ -378,6 +396,43 @@ func _draw_art(ci: CanvasItem, sz: Vector2, time: float) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# The caravan's lamplight just catches its lower left.
 	ci.draw_line(Vector2(base.x - 22, arm_y - 4), Vector2(base.x - 30, base.y - 36), Color(LANTERN, 0.18), 1.5, true)
+	if _blaze > 0.0:
+		_draw_blaze(ci, base, top, arm_y, time)
+
+
+## Burn It: the scarecrow ablaze, flames climbing it as _blaze rises, the
+## field lit orange round it, smoke and sparks pouring off into the rain.
+func _draw_blaze(ci: CanvasItem, base: Vector2, top: Vector2, arm_y: float, time: float) -> void:
+	var b := _blaze
+	var flick := 0.8 + 0.2 * sin(time * 13.0) * sin(time * 7.1)
+	for k in 5:   # firelight on the ground and the corn round it
+		_ellipse(ci, base + Vector2(0, 6), Vector2(60.0 + k * 34.0, 10.0 + k * 6.0), Color(1.0, 0.55, 0.2, 0.05 * b * flick))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(base.x - 24, arm_y - 6), Vector2(base.x + 24, arm_y - 7), Vector2(base.x + 30, base.y - 30), Vector2(base.x - 30, base.y - 30)]), Color(0.05, 0.03, 0.02, 0.6 * b))   # charring
+	for k in 4:   # the blaze's own glow, swallowing the figure
+		_ellipse(ci, Vector2(base.x, (arm_y + base.y) * 0.5 - 10.0), Vector2(46.0 + k * 16.0, 56.0 + k * 14.0), Color(1.0, 0.45, 0.12, 0.07 * b * flick))
+	for i in 26:   # tongues of flame over its whole shape, catching from the hem up
+		var u := float(i) / 26.0
+		var on := clampf(b * 1.5 - u, 0.0, 1.0)
+		if on <= 0.0:
+			continue
+		var p: Vector2
+		if i % 3 == 2:   # along the arms
+			p = Vector2(base.x + (-48.0 + fposmod(i * 37.0, 100.0)), arm_y + 2.0)
+		else:   # up the coat and head
+			p = Vector2(base.x + sin(i * 2.7) * 22.0 * (1.0 - u * 0.5), lerpf(base.y - 28.0, top.y + 14.0, u))
+		var h := (22.0 + 12.0 * fposmod(i * 0.61, 1.0)) * on * (0.8 + 0.2 * sin(time * 11.0 + i * 1.7))
+		var w := h * 0.42
+		var sway := sin(time * 6.0 + i * 1.3) * 4.0 + 5.0   # the wind bends it
+		for layer in 3:   # deep red outside, orange, a white-gold core
+			var k := 1.0 - layer * 0.3
+			var col: Color = [Color(0.85, 0.2, 0.05, 0.75), Color(1.0, 0.55, 0.12, 0.85), Color(1.0, 0.9, 0.55, 0.95)][layer]
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-w * k, 2), p + Vector2(-w * k * 0.5, -h * k * 0.5), p + Vector2(sway * k, -h * k), p + Vector2(w * k * 0.5, -h * k * 0.45), p + Vector2(w * k, 2)]), Color(col, col.a * on))
+	for k in 8:   # smoke, bent by the wind, and sparks
+		var life := fposmod(time * 0.25 + k / 8.0, 1.0)
+		var p := top + Vector2(life * 70.0 + sin(time + k) * 6.0, -life * 90.0)
+		ci.draw_circle(p, 8.0 + life * 20.0, Color(0.25, 0.22, 0.22, 0.25 * (1.0 - life) * b))
+		var sp := top + Vector2(sin(k * 2.3 + time) * 18.0 + life * 30.0, 20.0 - life * 110.0)
+		ci.draw_circle(sp, 1.4, Color(1.0, 0.75, 0.35, (1.0 - life) * b))
 
 
 ## The thing in the storm, high on the right: a heaving mass, barely there

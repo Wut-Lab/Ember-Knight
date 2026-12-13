@@ -71,6 +71,7 @@ var dev_setup := {}
 var dev_mode := false
 ## `-- --autoplay`: the game plays itself (for previews and balance checks).
 ## `-- --autoplay --quit-at-end` also prints the result and quits.
+var field_burned := false      ## burned the Crossroads Scarecrow: tonight +1 gate, and fewer Wisps every wave
 var scarecrow_walks := false   ## took its coat: tonight's wave 3 brings the Crossroads Scarecrow
 var quiet_gift := 0    ## Forest Edge: Essence paid at dawn tonight (no road event on the way)
 var test_stop := ""   ## --stop=<id>: every night uses this map (testing)
@@ -293,10 +294,11 @@ func is_modified(id: String) -> bool:
 	return dust.has(id) or charred.has(id) or fused.has(id) or stitched.has(id)
 
 
-## Can the Forge Widow weld this bag entry? Plain dice, and Stitched ones
-## (their new faces go into the weld).
+## Can the Forge Widow weld this bag entry? Anything but a Charred or an
+## already fused die (a Stitched or dusted die's faces go into the weld as
+## they are, "+"s and all).
 func fusable(id: String) -> bool:
-	return not dust.has(id) and not charred.has(id) and not fused.has(id)
+	return not charred.has(id) and not fused.has(id)
 
 
 ## Unique bag entries, in the game's die order (dusted copies after their kind).
@@ -354,8 +356,9 @@ func add_fused(a: String, b: String, faces: Array) -> String:
 		pool.erase(id)
 		loadout.erase(id)
 	var tag := _new_tag(a)
-	for id in [a, b]:   # a Stitched die's new faces are in `faces` now
+	for id in [a, b]:   # stitches and dust are in `faces` now
 		stitched.erase(id)
+		dust.erase(id)
 	fused[tag] = {"other": b, "faces": faces}
 	pool.append(tag)
 	return tag
