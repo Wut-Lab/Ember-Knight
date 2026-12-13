@@ -160,7 +160,7 @@ func _on_stop_chosen(id: String) -> void:
 	# likely after quiet nights), then one picked from the shared pool or this
 	# stop's pair pool (Defs.EVENT_SHARED_SHARE; once-per-run events drop out once seen).
 	var events := []
-	var stop: Dictionary = Defs.STOPS[id]
+	var stop: Dictionary = Defs.STOPS[Run.current_stop()]
 	var chance: float = stop.get("event_chance", Defs.EVENT_CHANCE) + Defs.EVENT_PITY * Run.quiet_nights   # Old Road: Well Travelled
 	if Run.night > 0 and Run.rng.randf() < chance:
 		var ids: Array = Defs.EVENT_POOLS[stop.pool]
@@ -182,10 +182,13 @@ func _on_stop_chosen(id: String) -> void:
 			events = [forced]
 	if Run.night > 0:
 		Run.quiet_nights = 0 if not events.is_empty() else Run.quiet_nights + 1
+	Run.quiet_gift = stop.get("quiet_essence", 0) if events.is_empty() else 0   # Forest Edge: Magical Edge
 	if events.is_empty():
 		_travel(_merchant_or_loadout)
 		return
-	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent else 1.0)
+	var fonts_w: float = stop.get("fonts_weight", 1.0)   # Forest Edge: Magical Edge
+	var weights := events.map(func(e): return Defs.MIST_WEIGHT if e == WeepEvent else Defs.FOG_WEIGHT if e == FogEvent \
+			else fonts_w if e == FRIENDLY["fonts"] or e == FRIENDLY["keeper"] else 1.0)
 	var ev: Script = events[Run.rng.rand_weighted(PackedFloat32Array(weights))]
 	_travel(func(): _show(_make_event(ev)))
 

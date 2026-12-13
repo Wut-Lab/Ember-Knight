@@ -70,6 +70,7 @@ var dev_setup := {}
 var dev_mode := false
 ## `-- --autoplay`: the game plays itself (for previews and balance checks).
 ## `-- --autoplay --quit-at-end` also prints the result and quits.
+var quiet_gift := 0    ## Forest Edge: Essence paid at dawn tonight (no road event on the way)
 var test_stop := ""   ## --stop=<id>: every night uses this map (testing)
 var autoplay := "--autoplay" in OS.get_cmdline_user_args()
 ## `-- --autoplay --speed=6` runs battles faster (balance checks only).
@@ -510,7 +511,8 @@ func dawn_heal() -> float:
 func roll_stop_options() -> Array:
 	var ids: Array = Defs.STOPS.keys().filter(func(id):
 		var S: Dictionary = Defs.STOPS[id]
-		return night >= int(S.get("min_night", 0)) and (not S.has("unlock") or Profile.is_unlocked(S["unlock"])))
+		return night >= int(S.get("min_night", 0)) and not S.get("hidden", false) \
+				and (not S.has("unlock") or Profile.is_unlocked(S["unlock"])))
 	for i in range(ids.size() - 1, 0, -1):   # shuffle with the run's RNG
 		var j := rng.randi_range(0, i)
 		var t = ids[i]; ids[i] = ids[j]; ids[j] = t

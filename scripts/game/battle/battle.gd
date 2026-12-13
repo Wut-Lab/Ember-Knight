@@ -636,8 +636,11 @@ func _wave_cleared() -> void:
 		# Wayfarer's Set (hidden): a night survived at the swamp and one at the chapel, any runs.
 		if Profile.stat("swamp_nights_won") > 0 and Profile.stat("chapel_nights_won") > 0 and not Profile.is_unlocked("wayfarers_set"):
 			Profile.add_stat("wayfarer_nights")
-		Profile.add_essence(gained)
-		_show_banner("Dawn breaks!  +%d Essence" % gained)
+		Profile.add_essence(gained + Run.quiet_gift)
+		if Run.quiet_gift > 0:   # Forest Edge: Magical Edge, a night with no road event
+			_show_banner("Dawn breaks!  +%d Essence  ·  the forest gives %d" % [gained, Run.quiet_gift])
+		else:
+			_show_banner("Dawn breaks!  +%d Essence" % gained)
 		AudioDirector.play_sfx("chime", -2.0)
 		get_tree().create_timer(2.0).timeout.connect(func(): night_over.emit(true))
 	else:
