@@ -39,6 +39,7 @@ var watch_t := 0.0         ## Watch bond: time left slowed (the first Wisp of a 
 var vine_t := 0.0          ## time left wrapped in the Forest Friend's vines
 var fear_t := 0.0          ## Oath of the Hollow Watcher: time left fleeing back up the trail
 var feared := false        ## has had its fright (once each)
+static var _fright_sfx_at := -1000   ## when a fright last shrieked (ms), shared
 var dead := false
 var revive_chance := 0.0   ## >0 (Mud Wisp): chance to get back up when banished (once)
 var down_t := 0.0          ## time left lying in the mud before it gets back up
@@ -604,9 +605,15 @@ func _process(delta: float) -> void:
 	if not feared and world.length() < Defs.WATCHER_R and Run.has_oath("hollow_watcher"):   # it sees what watches the camp
 		feared = true
 		fear_t = Defs.WATCHER_FLINCH if boss else Defs.WATCHER_FEAR
+		var now := Time.get_ticks_msec()
+		if now - _fright_sfx_at > 250:   # one shriek for a crowd, not a choir
+			_fright_sfx_at = now
+			AudioDirector.play_sfx("fright", -7.0, 0.12)
 	if fear_t > 0.0:   # and runs
 		fear_t -= delta
 		burst = -Defs.WATCHER_FLEE
+	elif feared:   # and comes back the worse for it
+		burst *= 1.0 + Defs.WATCHER_RAGE
 	dist += speed * burst * (1.0 - slow) * board.speed_at(world) * delta   # water slows them
 	dist = maxf(dist, 0.0)
 	if dig_at > 0.0 and mole == 0 and dist > dig_at:
@@ -898,6 +905,8 @@ func _helio_tick(delta: float) -> void:
 func _draw() -> void:
 	if smoulder_t > 0.0 and not dead:
 		_draw_smoulder()
+	if fear_t > 0.0 and not dead:
+		_draw_fright()
 	if dais_at > 0.0:
 		_draw_king()
 		return
@@ -1247,6 +1256,33 @@ func _draw_skull(s: float, alpha: float) -> void:
 		segs.append(Vector2(x, s * 0.5))
 		segs.append(Vector2(x, s * 0.66))
 	draw_multiline(segs, c, w)   # one batch instead of a dozen lines
+
+
+## Hollow Watcher: the moment it sees: a cold ring bursting off it, shiver
+## marks either side, and a few wisps of straw flung back the way it came.
+func _draw_fright() -> void:
+	var s: float = 15.0 * size_k * board.view_scale
+	var total := Defs.WATCHER_FLINCH if boss else Defs.WATCHER_FEAR
+	var e := clampf(1.0 - fear_t / total, 0.0, 1.0)   # 0 at the scare .. 1 as it turns back
+	var burst := clampf(e * 4.0, 0.0, 1.0)
+	var vs: float = board.view_scale
+	if burst < 1.0:   # the cold of what it saw, bursting off it, the Watcher's sickly green
+		draw_arc(Vector2.ZERO, s * (1.2 + 1.8 * burst), 0.0, TAU, 28, Color(0.05, 0.06, 0.03, 0.55 * (1.0 - burst)), 5.0 * vs, true)
+		draw_arc(Vector2.ZERO, s * (1.2 + 1.8 * burst), 0.0, TAU, 28, Color(0.78, 0.88, 0.35, 0.9 * (1.0 - burst)), 2.2 * vs, true)
+	var a := 1.0 - e
+	var sh: float = sin(_t * 60.0) * 1.8 * vs
+	for side in [-1.0, 1.0]:   # shiver marks, dark with a pale edge so they read on any glow
+		for k in 2:
+			var c := Vector2(side * s * (1.45 + 0.4 * k) + sh, -s * 0.15)
+			var a0 := PI * (0.7 if side < 0.0 else -0.3)
+			var a1 := PI * (1.3 if side < 0.0 else 0.3)
+			draw_arc(c, s * (0.5 + 0.2 * k), a0, a1, 7, Color(0.05, 0.04, 0.06, 0.8 * a), 3.2 * vs, true)
+			draw_arc(c, s * (0.5 + 0.2 * k), a0, a1, 7, Color(0.85, 0.92, 0.6, 0.85 * a), 1.3 * vs, true)
+	for k in 5:   # straw flung loose
+		var d := Vector2.from_angle(-PI * 0.5 + (k - 2.0) * 0.6)
+		var p := d * s * (1.0 + 2.4 * burst) + Vector2(0, s * e * 1.5)
+		draw_line(p, p + d.rotated(0.7) * 7.0 * vs, Color(0.2, 0.14, 0.05, 0.9 * a), 3.0 * vs, true)
+		draw_line(p, p + d.rotated(0.7) * 7.0 * vs, Color(0.86, 0.7, 0.36, a), 1.6 * vs, true)
 
 
 func _draw_smoulder() -> void:

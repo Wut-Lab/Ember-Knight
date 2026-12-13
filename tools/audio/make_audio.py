@@ -1286,11 +1286,29 @@ def sfx_bell_toll():
     return 0.75 * out + 0.35 * wet / (np.max(np.abs(wet)) + 1e-9) * np.max(np.abs(out))
 
 
+def sfx_fright():
+    """Hollow Watcher: a spirit sees it and bolts. A thin, breathy shriek that
+    falls away fast, over a dry rustle of straw (~0.5s)."""
+    dur = 0.55
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    f = np.geomspace(1500, 420, n)
+    ph = 2 * np.pi * np.cumsum(f * (1 + 0.02 * np.sin(2 * np.pi * 23 * t))) / SR
+    env = np.minimum(1, t / 0.015) * np.exp(-t / 0.16)
+    out += 0.45 * (np.sin(ph) + 0.3 * np.sin(2.01 * ph)) * env
+    breath = fft_filter(rng.standard_normal(n), lo=1200, hi=5000) * env
+    out += 0.18 * breath / (np.abs(breath).max() + 1e-9)
+    rustle = fft_filter(rng.standard_normal(n), lo=2500, hi=9000) * (rng.random(n) < 0.03) * np.exp(-t / 0.25)
+    out += 0.5 * fft_filter(rustle, lo=1800, hi=8000) / (np.abs(rustle).max() + 1e-9)
+    return out / np.abs(out).max() * 0.8
+
+
 def write_sfx(only=None):
     global OUT
     base = OUT
     OUT = os.path.join(base, "sfx")
-    for name, fn in [("dice_roll", sfx_dice_roll), ("place", sfx_place), ("bolt", sfx_bolt),
+    for name, fn in [("dice_roll", sfx_dice_roll), ("fright", sfx_fright), ("place", sfx_place), ("bolt", sfx_bolt),
                      ("flare", sfx_flare), ("pop", sfx_pop), ("hurt", sfx_hurt), ("tap", sfx_tap),
                      ("chime", sfx_chime), ("wave", sfx_wave), ("button", sfx_button),
                      ("charge_hum", sfx_charge_hum), ("zap", sfx_zap), ("wind", sfx_wind),

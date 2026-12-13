@@ -19,6 +19,7 @@ var _battle = null
 func _ready() -> void:
 	var boss := "dark_wisp"
 	var night := 2
+	var oaths: Array = []   ## --oaths=a,b: sworn for the bench fight
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--boss="): boss = a.trim_prefix("--boss=")
 		if a.begins_with("--night="): night = a.trim_prefix("--night=").to_int()
@@ -27,10 +28,11 @@ func _ready() -> void:
 		if a.begins_with("--secs="): _secs = a.trim_prefix("--secs=").to_float()
 		if a.begins_with("--swarm="): _swarm = a.trim_prefix("--swarm=")
 		if a.begins_with("--count="): _count = a.trim_prefix("--count=").to_int()
+		if a.begins_with("--oaths="): oaths.assign(a.trim_prefix("--oaths=").split(",", false))
 	if _swarm != "": boss = "none"
 	_label = boss if _swarm == "" else "%s x%d" % [_swarm, _count]
 	Run.dev_setup = {"night": night, "wave": 0 if boss == "none" else 2, "boss": "" if boss == "none" else boss,
-		"dice": ["ember", "ember", "ember", "ember", "ember", "ember"], "oaths": []}
+		"dice": ["ember", "ember", "ember", "ember", "ember", "ember"], "oaths": oaths}
 	get_parent().remove_child.call_deferred(self)
 	get_tree().root.add_child.call_deferred(self)
 	get_tree().change_scene_to_file.call_deferred("res://scenes/run.tscn")

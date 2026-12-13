@@ -500,8 +500,8 @@ const OATHS := {
 		"rarity": "unique",
 		"scarecrow_only": true,
 		"icon": "scarecrow",
-		"short": "Each spirit that comes close to the fire flees in terror, once.",
-		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nThe first time each spirit comes into the fire's inner light, it turns and flees back up its trail for 1.5 seconds. Bosses only flinch.",
+		"short": "Spirits near the fire flee in terror, once each, but come back 10% faster.",
+		"desc": "Something hollow stands watch over the camp now, and the spirits have seen it.\n\nThe first time each spirit comes into the fire's inner light, it turns and flees back up its trail for 1.5 seconds. Bosses only flinch.\n\nWhat it saw stays with it: once it turns back, it comes on 10% faster.",
 	},
 	## Font Oaths (FONT_OATHS, font_only): sworn only at the Four Fonts in the Forest.
 	"ember_crown": {
@@ -1148,7 +1148,8 @@ const SCARECROW_PRICE := [0.08, 0.08, 0.06]
 const WATCHER_R := 200.0      ## Hollow Watcher: a spirit first this close to the fire (world) ...
 const WATCHER_FEAR := 1.5     ## ... flees back up its trail this long (s) ...
 const WATCHER_FLINCH := 0.4   ## ... (a boss only this long) ...
-const WATCHER_FLEE := 0.7     ## ... at this share of its speed
+const WATCHER_FLEE := 0.7     ## ... at this share of its speed,
+const WATCHER_RAGE := 0.1     ## ... then comes on this much faster for good
 
 ## A random unsworn Rare Oath for the Scarecrow's bargain ("" if none is left),
 ## Oaths that fit no owned face weighted down as at dawn.
