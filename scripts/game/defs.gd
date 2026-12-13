@@ -1713,19 +1713,19 @@ static func essence_for_lost_night(night_idx: int) -> int:
 ## tougher spirits paid back in double Essence.
 const STOPS := {
 	"road": {"name": "Old Road", "desc": "A plain night on the road. Well Travelled: road events are more likely on the way.",
-		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45},
+		"hook": "Well Travelled", "hook_color": "#f2c14e", "event_chance": 0.45, "pool": "road", "wild": 0.5},
 	"hill": {"name": "Hillside Clearing", "desc": "Camp on a hilltop. 3 trails spiral round the stagecoach. High Ground: Char and the defenses near the fire reach 5% farther.",
-		"hook": "High Ground", "hook_color": "#9fd876"},
+		"hook": "High Ground", "hook_color": "#9fd876", "pool": "heights"},
 	"cliff": {"name": "Cliff Edge", "desc": "A sheer drop behind camp. 2-3 trails, front and sides. Barren Ledge: half Essence.",
-		"hook": "Barren Ledge", "hook_color": "#a3bce0", "essence": 0.5},
+		"hook": "Barren Ledge", "hook_color": "#a3bce0", "essence": 0.5, "pool": "heights"},
 	"lake": {"name": "Quiet Lakeside", "desc": "Camp by a calm lake. Spirits drift across the water; mist rises. Still Water: +7 flame at dawn.",
-		"hook": "Still Water", "hook_color": "#ff7a5c", "mist_bonus": 0.15, "dawn_heal": 7.0},
+		"hook": "Still Water", "hook_color": "#ff7a5c", "mist_bonus": 0.15, "dawn_heal": 7.0, "pool": "river"},
 	"swamp": {"name": "Swamp Turnpike", "desc": "A causeway through the bog. 3-4 trails wade murky pools under dead trees. Bog Toll: tougher spirits and Mud Wisps, for double Essence.",
-		"hook": "Bog Toll", "hook_color": "#b48cff", "icon": "swamp", "unlock": "swamp", "min_night": 4},
+		"hook": "Bog Toll", "hook_color": "#b48cff", "icon": "swamp", "unlock": "swamp", "min_night": 4, "pool": "cursed"},
 	"chapel": {"name": "Sunken Chapel", "desc": "A ruined chapel half sunk in the earth. 3-5 aisles between broken pews and a shattered altar. Tithe: tougher spirits and Bellringers, for double Essence and a stronger dawn heal.",
-		"hook": "Tithe", "hook_color": "#b48cff", "icon": "altar", "unlock": "chapel", "min_night": 8},
+		"hook": "Tithe", "hook_color": "#b48cff", "icon": "altar", "unlock": "chapel", "min_night": 8, "pool": "cursed"},
 	"town": {"name": "Abandoned Town", "desc": "A deserted town. 4-5 cobbled streets turn hard corners into the square round camp. Gates already hang at its crossroads, and spirits stop to read the signposts there. Scavenging: a free reroll of the dawn dice.",
-		"hook": "Scavenging", "hook_color": "#6fd6c8", "min_night": 2},
+		"hook": "Scavenging", "hook_color": "#6fd6c8", "min_night": 2, "pool": "river"},
 }
 ## Quiet Lakeside: a lake fills one side, its near shore this far from the fire.
 ## Spirits crossing the water drift slower. 2-3 land trails + 1 water crossing.
@@ -1817,6 +1817,20 @@ const GATE_COOLDOWN := 4.0
 ## stretch about 4 nights.
 const EVENT_CHANCE := 0.3
 const EVENT_PITY := 0.03
+## Which road event: EVENT_SHARED_SHARE of the time from the shared pool (any
+## stop), else from the stop's own pair pool (STOPS "pool"); if one side has
+## nothing left, the other. A stop's "wild" is the chance its pair pool is
+## swapped for every pair pool at once (Old Road: Well Travelled). Pools hold
+## event ids (once-per-run ones drop out once seen; Fonts and the Font-Keeper
+## sit in two pools but still happen once a run).
+const EVENT_SHARED := ["fog", "weep"]
+const EVENT_POOLS := {
+	"road": ["fonts", "keeper"],                    ## Old Road (+ Forest Edge, to come)
+	"heights": ["mine", "shrine", "woods"],         ## Hillside Clearing, Cliff Edge
+	"river": ["ferry", "coach", "wagon", "widow"],  ## Quiet Lakeside, Abandoned Town
+	"cursed": ["fonts", "keeper", "shrine"],        ## Swamp Turnpike, Sunken Chapel
+}
+const EVENT_SHARED_SHARE := 0.3   ## with FOG_WEIGHT / MIST_WEIGHT: Moira in ~16% of full runs
 
 ## Fog Cloud (repeatable). Follow the Wheel Tracks: +1 gate tonight (on a map
 ## with no forks, TRACKS_HEAL of max flame instead), and TRACKS_WRECK_CHANCE that the
@@ -1847,7 +1861,8 @@ const FRIENDLY_LIVE := ["fonts", "keeper"]
 ## current pool 1.0 / 3.25; Fonts 1.25 / 3.75; Fonts + Font-Keeper 1.5 / 4.25;
 ## + Burned Wagon 1.75 / 4.75; with EVENT_PITY 0.1 (more events, so Moira's
 ## condition is met more often) and the Forge Widow, 1.75 / 2.5 keeps her
-## at about 17% of full runs.
+## at about 17% of full runs. Since the pair pools (Fog and Moira alone in
+## EVENT_SHARED), these weigh only against each other: tune EVENT_SHARED_SHARE.
 const FOG_WEIGHT := 1.75
 
 ## Four Fonts in the Forest (friendly, pairs with the Font-Keeper): one font per final
