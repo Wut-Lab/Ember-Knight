@@ -8,7 +8,7 @@ extends "res://scripts/game/events/road_event.gd"
 func _ready() -> void:
 	_build("The Crossroads Scarecrow", Color("#b9c98a"), "Four roads meet in a dead field under a boiling storm. The signposts' names are scratched away. At the crossing a scarecrow hangs on its post... and as the caravan passes, its head turns to follow the fire.", [
 		["Strike a Bargain", "It knows what you need. It will name its price.", _bargain],
-		["Take Its Coat", "Something weighs down its pockets. It won't stay on its post.", _coat],
+		["Take Its Coat", "Its pockets are heavy: Essence and a die. It won't stay on its post.", _coat],
 		["Burn It", "Let Char put it to the torch, and light the roads.", _burn],
 	])
 
@@ -50,16 +50,25 @@ func _refuse() -> void:
 	_result("You keep walking. The rain fills the silence where its answer should be... and the head turns, slowly, to watch you go.")
 
 
-## Take Its Coat: Essence from its pockets now (Defs.SCARECROW_COAT, by leg),
+## Take Its Coat: Essence from its pockets now (Defs.SCARECROW_COAT, by leg)
+## and a random die from its lining,
 ## and tonight it comes down off its post for it (wave 3, an elite).
 func _coat() -> void:
 	var gain: int = Defs.SCARECROW_COAT[Defs.leg_of(Run.night)]
 	Profile.add_essence(gain)
+	var found := ""
+	var dice := Defs.dawn_dice(Run.rng, Run.pool, 1)   # and a die, rattling in the lining
+	if not dice.is_empty():
+		found = dice[0]
+		Run.pool.append(found)
 	Run.scarecrow_walks = true
 	_coatless = true
 	_eyes_to = 1.0
 	AudioDirector.play_sfx("gate_creak", -4.0, 0.0)
-	_result("You pull the coat off its shoulders. The pockets are heavy with old coins and something like teeth (+%d Essence).\n\nBehind you, wood creaks. When you look back, the post at the crossing is empty." % gain,
+	var loot := "+%d Essence" % gain
+	if found != "":
+		loot += ", and a %s rattling in the lining" % Defs.DICE[found]["name"]
+	_result("You pull the coat off its shoulders. The pockets are heavy with old coins and something like teeth (%s).\n\nBehind you, wood creaks. When you look back, the post at the crossing is empty." % loot,
 		false, "Onward", "Tonight, in the last wave, it comes for its coat.")
 
 
