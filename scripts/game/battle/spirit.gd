@@ -1355,7 +1355,8 @@ func _draw_scarecrow() -> void:
 		var dir := (-1.0 if k < 2 else 1.0) * (0.6 + 0.3 * (k % 2))
 		for j in 7:
 			var u := j / 6.0
-			pts.append(Vector2(dir * s * 1.4 * u + sin(_t * 2.0 + k * 2.0 + u * 5.0) * s * 0.12, hop - s * 0.1 + u * s * 0.1))
+			pts.append(Vector2(dir * s * 1.3 * u + sin(_t * 2.0 + k * 2.0 + u * 5.0) * s * 0.12,
+				hop - s * 0.35 * (1.0 - u) + u * s * (0.28 if k % 2 == 0 else 0.08) + sin(u * PI) * s * 0.08))   # out from under the hem, down into the dirt
 		draw_polyline(pts, Color(0.03, 0.03, 0.03, alpha), s * (0.14 - 0.05 * (k % 2)), true)
 	# The stake.
 	var top := Vector2(0, -H * 0.62)
